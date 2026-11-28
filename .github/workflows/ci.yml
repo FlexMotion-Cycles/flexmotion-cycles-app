@@ -62,6 +62,8 @@ jobs:
 
       - name: Run unit and integration tests
         working-directory: projFlexMotion
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: mvn -B verify
 
       - name: Import test results into Xray
