@@ -1,13 +1,25 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
     <title>FlexMotion Cycles</title>
 </head>
 <body>
-<main>
-    <h1>Electric bikes for everyone in Vale Claro</h1>
+<th:block th:replace="~{fragments/layout :: site-header(active='home')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container">
+        <p class="eyebrow" data-animate="enter">Vale Claro bike share</p>
+        <h1 class="page-hero__title" data-animate="enter">Electric bikes for everyone in Vale Claro</h1>
+        <p class="lead" data-animate="enter">Shared e-bikes at docked stations and adapted vehicles
+            at accessible hubs, with one account.</p>
+        <div class="page-hero__actions" data-animate="enter">
+            <a class="btn btn--primary btn--lg" th:href="@{/stations}">Find an e-bike</a>
+        </div>
+    </section>
 </main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
 </body>
 </html>

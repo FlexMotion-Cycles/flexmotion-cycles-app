@@ -1,0 +1,113 @@
+:root {
+    /* Palette (team reference image) */
+    --fm-paper: #f4f4f4;
+    --fm-mint: #c3e5dc;
+    --fm-sand: #d4ab7b;
+    --fm-ink: #003140;
+
+    /* Tints and shades of the palette */
+    --fm-white: #ffffff;
+    --fm-ink-soft: #0e4556;
+    --fm-ink-deep: #00222d;
+    --fm-mint-soft: #e2f2ee;
+    --fm-mint-strong: #8fcdbd;
+    --fm-sand-soft: #f3e6d6;
+    --fm-sand-deep: #8a5a26;
+
+    /* Semantic colours (contrast ratio on --color-bg in the comment) */
+    --color-bg: var(--fm-paper);
+    --color-surface: var(--fm-white);
+    --color-surface-muted: var(--fm-mint-soft);
+    --color-text: var(--fm-ink);                 /* 12.6:1 */
+    --color-text-muted: #4e6f7a;                 /* 4.9:1 */
+    --color-text-inverse: var(--fm-paper);
+    --color-primary: var(--fm-ink);
+    --color-primary-hover: var(--fm-ink-soft);
+    --color-accent: var(--fm-sand);              /* fills only, never text on light */
+    --color-accent-text: var(--fm-sand-deep);    /* 5.4:1 */
+    --color-highlight: var(--fm-mint);
+    --color-border: rgba(0, 49, 64, 0.14);
+    --color-border-strong: rgba(0, 49, 64, 0.32);
+    --color-focus: var(--fm-ink);
+    --color-focus-inverse: var(--fm-mint);
+    --color-success: #1f7a5c;                    /* 4.8:1 */
+    --color-success-soft: #dcefe8;
+    --color-warning: var(--fm-sand-deep);
+    --color-warning-soft: var(--fm-sand-soft);
+    --color-danger: #b3261e;                     /* 6.0:1 */
+    --color-danger-soft: #f9e3e1;
+    --color-danger-on-dark: #f28b82;
+    --color-hover: rgba(0, 49, 64, 0.06);
+    --color-header-bg: rgba(244, 244, 244, 0.86);
+    --color-backdrop: rgba(0, 34, 45, 0.45);
+    --color-line-on-dark: rgba(195, 229, 220, 0.18);
+
+    /* Typography (system fonts: no web font download) */
+    --font-display: "Segoe UI Variable Display", "SF Pro Display", -apple-system,
+            BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Segoe UI Variable Text", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+            "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-md: 1.0625rem;
+    --text-lg: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+    --text-xl: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+    --text-2xl: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem);
+    --text-3xl: clamp(2.25rem, 1.4rem + 3.6vw, 4.5rem);
+    --text-display: clamp(2.75rem, 1.2rem + 6.2vw, 6.5rem);
+
+    --leading-tight: 1.02;
+    --leading-snug: 1.2;
+    --leading-body: 1.6;
+    --tracking-tight: -0.035em;
+    --tracking-wide: 0.14em;
+
+    /* Spacing scale (4 px base) */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+    --space-9: 6rem;
+    --space-10: 8rem;
+
+    /* Shape and depth */
+    --radius-sm: 0.5rem;
+    --radius-md: 0.875rem;
+    --radius-lg: 1.5rem;
+    --radius-xl: 2.25rem;
+    --radius-pill: 999px;
+    --shadow-sm: 0 1px 2px rgba(0, 49, 64, 0.06), 0 1px 1px rgba(0, 49, 64, 0.04);
+    --shadow-md: 0 10px 24px -12px rgba(0, 49, 64, 0.22), 0 2px 6px rgba(0, 49, 64, 0.06);
+    --shadow-lg: 0 30px 60px -30px rgba(0, 49, 64, 0.35), 0 8px 20px -10px rgba(0, 49, 64, 0.12);
+
+    /* Layout */
+    --container: 75rem;
+    --gutter: clamp(1.25rem, 4vw, 3rem);
+    --header-height: 4.5rem;
+    --tap-target: 2.75rem;
+
+    /* Motion: one signature ease, three durations, one entrance pattern */
+    --motion-quick: 180ms;
+    --motion-standard: 350ms;
+    --motion-slow: 600ms;
+    --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+    --motion-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+    --motion-rise: 24px;
+    --motion-stagger: 60ms;
+    --motion-stagger-budget: 400ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --motion-quick: 0ms;
+        --motion-standard: 0ms;
+        --motion-slow: 0ms;
+        --motion-rise: 0px;
+    }
+}

@@ -1,5 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,29 @@ class WebUiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("stations"))
                 .andExpect(content().string(containsString("Find an e-bike")));
+    }
+
+    @Test
+    @Requirement("FM-54")
+    void navigationMarksOnlyTheCurrentPage() throws Exception {
+        String html = mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .containsPattern("href=\"/stations\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/\"\\s+aria-current");
+    }
+
+    @Test
+    @Requirement("FM-54")
+    void pagesLoadTheDesignSystemAndTheSharedScripts() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/css/tokens.css\"")))
+                .andExpect(content().string(containsString("gsap@3.15.1/dist/gsap.min.js")))
+                .andExpect(content().string(
+                        containsString("<script type=\"module\" src=\"/js/app.js\">")));
     }
 
     @Test

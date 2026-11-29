@@ -1,13 +1,21 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
     <title>Log in · FlexMotion Cycles</title>
 </head>
 <body>
-<main>
-    <h1>Log in</h1>
+<th:block th:replace="~{fragments/layout :: site-header(active='login')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container">
+        <p class="eyebrow" data-animate="enter">Your account</p>
+        <h1 class="page-hero__title" data-animate="enter">Log in</h1>
+        <p class="lead" data-animate="enter">Use your FlexMotion account to unlock e-bikes.</p>
+    </section>
 </main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
 </body>
 </html>

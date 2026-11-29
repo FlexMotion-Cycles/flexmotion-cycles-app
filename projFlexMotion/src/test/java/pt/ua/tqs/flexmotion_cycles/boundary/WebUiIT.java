@@ -1,15 +1,15 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import static io.restassured.RestAssured.given;
+import io.restassured.http.ContentType;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 
 /** Web UI served by the running application to an anonymous browser (no credentials). */
@@ -32,6 +32,18 @@ class WebUiIT {
                 .then().statusCode(200)
                 .contentType(ContentType.HTML)
                 .body(containsString("Find an e-bike"));
+    }
+    @Test
+    @Requirement("FM-54")
+    void designSystemFilesArePublic() {
+        given().port(port)
+                .when().get("/css/tokens.css")
+                .then().statusCode(200)
+                .contentType(containsString("text/css"));
+        given().port(port)
+                .when().get("/js/core/api.js")
+                .then().statusCode(200)
+                .contentType(containsString("javascript"));
     }
 
     @Test
