@@ -557,6 +557,7 @@
 /* ---------- Dialog (native <dialog>) ---------- */
 .dialog {
     width: min(28rem, calc(100vw - 2 * var(--gutter)));
+    margin: auto;
     padding: var(--space-6);
     border: none;
     border-radius: var(--radius-xl);

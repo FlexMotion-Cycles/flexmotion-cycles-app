@@ -20,7 +20,8 @@
 
             <!--/* Until US-01 the only account is spring.security.user (a username), so the
                    field accepts both; US-01 changes it to email. */-->
-            <form class="login__form stack" data-login-form novalidate data-animate="enter">
+            <form class="login__form stack" method="post" data-login-form novalidate
+                  data-animate="enter">
                 <div class="field">
                     <label class="field__label" for="login-username">Email or username</label>
                     <input class="field__input" id="login-username" name="username" type="text"
