@@ -80,6 +80,20 @@ class WebUiControllerTest {
 
     @Test
     @Requirement("FM-54")
+    void homePageLinksToFindAnEbikeAndLoadsItsOwnScript() throws Exception {
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .containsPattern("class=\"btn btn--primary btn--lg\"\\s+href=\"/stations\"")
+                .contains("href=\"#how-it-works\"", "id=\"how-it-works\"")
+                .contains("href=\"/css/pages/home.css\"")
+                .contains("<script type=\"module\" src=\"/js/pages/home.js\">");
+    }
+
+    @Test
+    @Requirement("FM-54")
     void loginPageHasALabelledFormAndItsOwnScript() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())

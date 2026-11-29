@@ -479,8 +479,6 @@
 }
 
 /* ---------- Alerts (inline messages) ---------- */
-
-/* ---------- Alerts (inline messages) ---------- */
 .alert {
     display: flex;
     gap: var(--space-3);
