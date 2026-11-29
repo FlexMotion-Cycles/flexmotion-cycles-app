@@ -80,6 +80,18 @@ class WebUiControllerTest {
 
     @Test
     @Requirement("FM-54")
+    void loginPageHasALabelledFormAndItsOwnScript() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("for=\"login-username\"")))
+                .andExpect(content().string(containsString("autocomplete=\"current-password\"")))
+                .andExpect(content().string(containsString("href=\"/css/pages/login.css\"")))
+                .andExpect(content().string(
+                        containsString("<script type=\"module\" src=\"/js/pages/login.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-54")
     void otherPathsStillRequireAuthentication() throws Exception {
         mockMvc.perform(get("/admin"))
                 .andExpect(status().isUnauthorized());

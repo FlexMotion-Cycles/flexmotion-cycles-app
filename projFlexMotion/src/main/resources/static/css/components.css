@@ -446,6 +446,40 @@
     color: var(--color-danger);
 }
 
+/* Input with a button inside it, on the right (e.g. "Show" password). */
+.field__control {
+    position: relative;
+}
+
+.field__control .field__input {
+    padding-right: calc(var(--tap-target) + var(--space-6));
+}
+
+.field__action {
+    position: absolute;
+    inset-block: 0;
+    right: var(--space-1);
+    min-width: var(--tap-target);
+    padding-inline: var(--space-3);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font-weight: 650;
+    font-size: var(--text-sm);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.field__action:hover {
+    color: var(--color-primary-hover);
+}
+
+.field__action:focus-visible {
+    outline-offset: -3px;
+}
+
+/* ---------- Alerts (inline messages) ---------- */
+
 /* ---------- Alerts (inline messages) ---------- */
 .alert {
     display: flex;
