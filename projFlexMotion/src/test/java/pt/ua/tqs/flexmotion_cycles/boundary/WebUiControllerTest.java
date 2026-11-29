@@ -94,6 +94,19 @@ class WebUiControllerTest {
 
     @Test
     @Requirement("FM-54")
+    void findAnEbikePageHasTheListTemplatesAndTheUnlockDialog() throws Exception {
+        mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-station-template")))
+                .andExpect(content().string(containsString("data-ebike-template")))
+                .andExpect(content().string(containsString("<dialog class=\"dialog\"")))
+                .andExpect(content().string(containsString("aria-live=\"polite\" data-summary")))
+                .andExpect(content().string(
+                        containsString("<script type=\"module\" src=\"/js/pages/stations.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-54")
     void loginPageHasALabelledFormAndItsOwnScript() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
