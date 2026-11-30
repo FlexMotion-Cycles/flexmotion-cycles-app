@@ -28,7 +28,9 @@ import pt.ua.tqs.flexmotion_cycles.domain.Role;
 @Import(JwtConfig.class)
 public class SecurityConfig {
 
-    private static final String[] PUBLIC_PAGES = {"/", "/login", "/stations"};
+    /** Web UI pages: public shells, their data comes from the (protected) REST API. */
+    private static final String[] PUBLIC_PAGES =
+            {"/", "/login", "/signup", "/confirm-email", "/stations"};
 
     /** Account endpoints called before having a token. */
     private static final String[] PUBLIC_ACCOUNT_ENDPOINTS =

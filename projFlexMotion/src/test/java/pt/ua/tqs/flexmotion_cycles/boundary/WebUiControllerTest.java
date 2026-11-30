@@ -119,6 +119,42 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-19")
+    void signUpPageAsksForTheFourRequiredFields() throws Exception {
+        mockMvc.perform(get("/signup"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("signup"))
+                .andExpect(content().string(containsString("for=\"signup-name\"")))
+                .andExpect(content().string(containsString("for=\"signup-email\"")))
+                .andExpect(content().string(containsString("for=\"signup-birth-date\"")))
+                .andExpect(content().string(containsString("for=\"signup-password\"")))
+                .andExpect(content().string(containsString("autocomplete=\"new-password\"")))
+                .andExpect(content().string(containsString("minlength=\"8\"")))
+                .andExpect(content().string(
+                        containsString("<script type=\"module\" src=\"/js/pages/signup.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void confirmEmailPageSendsTheTokenOnlyWhenTheUserConfirms() throws Exception {
+        mockMvc.perform(get("/confirm-email").param("token", "one-time-token"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("confirm-email"))
+                .andExpect(content().string(containsString("data-confirm-form")))
+                .andExpect(content().string(containsString("Confirm my email")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/confirm-email.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void loginPageLinksToTheSignUpPage() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/signup\"")));
+    }
+
+    @Test
     @Requirement("FM-54")
     void otherPathsStillRequireAuthentication() throws Exception {
         mockMvc.perform(get("/admin"))

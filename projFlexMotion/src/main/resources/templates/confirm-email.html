@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Confirm your email · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/login.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='confirm-email')}"/>
+
+<main id="main" tabindex="-1">
+    <div class="container login login--single">
+        <!--/* The token is sent only when the button is pressed: a mail scanner that opens the
+               link does not use it up (the link works only once, BR2). */-->
+        <section class="card login__panel" aria-labelledby="confirm-title">
+            <p class="eyebrow" data-animate="enter">Your account</p>
+            <h1 id="confirm-title" class="login__title" data-animate="enter">Confirm your email</h1>
+            <p class="lead" data-animate="enter">Confirm your email to reserve e-bikes and start
+                trips.</p>
+
+            <form class="login__form stack" method="post" data-confirm-form novalidate
+                  data-animate="enter">
+                <p class="alert alert--error" role="alert" data-confirm-error hidden></p>
+                <button type="submit" class="btn btn--primary btn--lg btn--block">
+                    Confirm my email</button>
+            </form>
+
+            <div class="login__done stack" data-confirm-done tabindex="-1" hidden>
+                <p class="alert" role="status">Your email is confirmed. You can now reserve and
+                    unlock e-bikes.</p>
+                <a class="btn btn--primary btn--lg" th:href="@{/login}">Log in</a>
+            </div>
+        </section>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/confirm-email.js}"></script>
+</body>
+</html>
