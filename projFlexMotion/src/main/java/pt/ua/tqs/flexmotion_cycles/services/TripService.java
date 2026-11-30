@@ -43,12 +43,15 @@ public class TripService {
     private final TripProperties tripProperties;
     private final Clock clock;
     private final DepositService depositService;
+    private final TripPaymentService tripPayments;
+    private final PendingPaymentService pendingPayments;
 
     public TripService(VehicleRepository vehicleRepository,
             ConventionalVehicleEligibility eligibility, ReservationService reservationService,
             TripRepository tripRepository, StationRepository stationRepository,
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
-            TripProperties tripProperties, Clock clock, DepositService depositService) {
+            TripProperties tripProperties, Clock clock, DepositService depositService,
+            TripPaymentService tripPayments, PendingPaymentService pendingPayments) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -59,12 +62,15 @@ public class TripService {
         this.tripProperties = tripProperties;
         this.clock = clock;
         this.depositService = depositService;
+        this.tripPayments = tripPayments;
+        this.pendingPayments = pendingPayments;
     }
 
     /**
      * Unlock for immediate use or of the user's reserved vehicle (BR5): checks the vehicle
-     * rules, requires a linked card (BR2), records the request, authorizes the deposit (BR16)
-     * and only then sends the unlock command, so the vehicle never opens on a refused trip.
+     * rules, refuses a user with a pending payment (BR8), requires a linked card (BR2), records
+     * the request, authorizes the deposit (BR16) and only then sends the unlock command, so the
+     * vehicle never opens on a refused trip.
      * The trip only starts when the lock opens (BR7).
      */
     @Transactional
@@ -74,6 +80,7 @@ public class TripService {
         if (tripRepository.existsByUsernameAndStatusIn(username, ConventionalUseRules.TRIP_IN_PROGRESS)) {
             throw new UnlockRefusedException("User already has a trip in progress");
         }
+        pendingPayments.requireNoPendingPayment(username);
         Instant now = clock.instant();
         Optional<Reservation> reservation = reservationService.fulfilForUnlock(username, vehicle, now);
         if (reservation.isEmpty() && !eligibility.isEligible(vehicle)) {
@@ -106,8 +113,9 @@ public class TripService {
     }
 
     /**
-     * Telemetry: the lock closed. At an official dock the trip ends with its cost and the vehicle
-     * is AVAILABLE there; anywhere else the trip keeps running and being charged (BR9).
+     * Telemetry: the lock closed. At an official dock the trip ends with its cost, which is
+     * charged at once (BR8), and the vehicle is AVAILABLE there; anywhere else the trip keeps
+     * running and being charged (BR9).
      */
     @EventListener
     @Transactional
@@ -124,6 +132,7 @@ public class TripService {
                 Duration.between(trip.getStartedAt(), closedAt), reservationFeeOf(trip));
         trip.end(closedAt, dock, cost);
         trip.getVehicle().endUse(dock);
+        tripPayments.chargeTrip(trip);
     }
 
     /** BR6: a trip that fulfils a reservation adds its fee; an immediate use adds nothing. */

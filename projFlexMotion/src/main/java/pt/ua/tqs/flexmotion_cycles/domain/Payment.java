@@ -36,7 +36,8 @@ public class Payment {
             PaymentStatus.AUTHORIZED,
             EnumSet.of(PaymentStatus.CAPTURED, PaymentStatus.RELEASED),
             PaymentStatus.CAPTURED, EnumSet.of(PaymentStatus.REFUNDED),
-            PaymentStatus.DECLINED, EnumSet.noneOf(PaymentStatus.class),
+            // A declined payment is still owed until a later charge settles it (BR8).
+            PaymentStatus.DECLINED, EnumSet.of(PaymentStatus.CAPTURED),
             PaymentStatus.RELEASED, EnumSet.noneOf(PaymentStatus.class),
             PaymentStatus.REFUNDED, EnumSet.noneOf(PaymentStatus.class));
 
@@ -117,6 +118,37 @@ public class Payment {
         String reference = requireText(gatewayRef);
         moveTo(PaymentStatus.CAPTURED);
         this.gatewayRef = reference;
+    }
+
+    /**
+     * BR16: the gateway captured part or all of an authorization (e.g. the deposit covering a
+     * declined trip payment); the amount becomes what was actually taken.
+     */
+    public void markCaptured(String gatewayRef, BigDecimal capturedAmount) {
+        String reference = requireText(gatewayRef);
+        Objects.requireNonNull(capturedAmount, "capturedAmount");
+        if (status != PaymentStatus.AUTHORIZED) {
+            throw new IllegalStateException("Payment " + id + " is " + status + ", not AUTHORIZED");
+        }
+        if (capturedAmount.signum() <= 0 || capturedAmount.compareTo(amount) > 0) {
+            throw new IllegalArgumentException(
+                    "A capture must be positive and at most the authorized " + amount);
+        }
+        moveTo(PaymentStatus.CAPTURED);
+        this.gatewayRef = reference;
+        this.amount = capturedAmount;
+    }
+
+    /** BR8: a later charge on the given card paid a declined payment, so nothing is owed. */
+    public void markSettled(String gatewayRef, PaymentMethod card) {
+        String reference = requireText(gatewayRef);
+        Objects.requireNonNull(card, "card");
+        if (status != PaymentStatus.DECLINED) {
+            throw new IllegalStateException("Payment " + id + " is " + status + ", not DECLINED");
+        }
+        moveTo(PaymentStatus.CAPTURED);
+        this.gatewayRef = reference;
+        this.paymentMethod = card;
     }
 
     public void markDeclined() {

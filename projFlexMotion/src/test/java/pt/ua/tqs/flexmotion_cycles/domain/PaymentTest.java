@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -136,6 +137,81 @@ class PaymentTest {
 
         assertThatThrownBy(() -> payment.markAuthorized(" "))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void aDeclinedPaymentIsSettledByANewChargeOnTheGivenCard() {
+        Payment payment = deposit();
+        payment.markDeclined();
+        PaymentMethod defaultCard = new PaymentMethod("ines", "pm_token_456", "4444");
+
+        payment.markSettled("pi_settle", defaultCard);
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(payment.getGatewayRef()).isEqualTo("pi_settle");
+        assertThat(payment.getPaymentMethod()).isSameAs(defaultCard);
+    }
+
+    @ParameterizedTest
+    @Requirement("FM-33")
+    @EnumSource(value = PaymentStatus.class, names = "DECLINED", mode = EnumSource.Mode.EXCLUDE)
+    void onlyADeclinedPaymentCanBeSettled(PaymentStatus status) {
+        Payment payment = paymentIn(status);
+
+        assertThatThrownBy(() -> payment.markSettled("pi_settle", card))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(payment.getStatus()).isEqualTo(status);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void refusesASettlementWithoutAGatewayReferenceOrACard() {
+        Payment payment = deposit();
+        payment.markDeclined();
+
+        assertThatThrownBy(() -> payment.markSettled(" ", card))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> payment.markSettled("pi_settle", null))
+                .isInstanceOf(NullPointerException.class);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DECLINED);
+    }
+
+    @ParameterizedTest
+    @Requirement("FM-33")
+    @ValueSource(strings = {"0.01", "9.99", "10.00"})
+    void anAuthorizedDepositIsCapturedUpToItsAmount(String captured) {
+        Payment payment = deposit();
+        payment.markAuthorized("pi_1");
+
+        payment.markCaptured("pi_1", new BigDecimal(captured));
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(payment.getAmount()).isEqualByComparingTo(captured);
+    }
+
+    @ParameterizedTest
+    @Requirement("FM-33")
+    @ValueSource(strings = {"10.01", "0.00", "-0.01"})
+    void refusesACaptureAboveTheAuthorizedAmountOrNotPositive(String captured) {
+        Payment payment = deposit();
+        payment.markAuthorized("pi_1");
+        BigDecimal amount = new BigDecimal(captured);
+
+        assertThatThrownBy(() -> payment.markCaptured("pi_1", amount))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
+        assertThat(payment.getAmount()).isEqualByComparingTo(DEPOSIT);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void onlyAnAuthorizedPaymentCanBeCapturedForAnAmount() {
+        Payment payment = deposit();
+
+        assertThatThrownBy(() -> payment.markCaptured("pi_1", DEPOSIT))
+                .isInstanceOf(IllegalStateException.class);
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
     }
 

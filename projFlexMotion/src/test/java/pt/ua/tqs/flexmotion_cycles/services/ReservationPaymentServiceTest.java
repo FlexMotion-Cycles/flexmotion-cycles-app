@@ -54,7 +54,8 @@ class ReservationPaymentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReservationPaymentService(depositService, paymentRepository, paymentPort);
+        service = new ReservationPaymentService(depositService, paymentRepository, paymentPort,
+                new GatewayCompensation(paymentPort));
         Station central = new Station("Central", 40.6405, -8.6538, 10, StationType.CONVENTIONAL);
         Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
         reservation = new Reservation(USERNAME, ebike, CREATED_AT, Duration.ofMinutes(15), FEE);

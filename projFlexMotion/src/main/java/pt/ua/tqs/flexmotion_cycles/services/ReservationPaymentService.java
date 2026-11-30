@@ -1,10 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
@@ -21,12 +18,15 @@ public class ReservationPaymentService {
     private final DepositService depositService;
     private final PaymentRepository paymentRepository;
     private final PaymentPort paymentPort;
+    private final GatewayCompensation compensation;
 
     public ReservationPaymentService(DepositService depositService,
-            PaymentRepository paymentRepository, PaymentPort paymentPort) {
+            PaymentRepository paymentRepository, PaymentPort paymentPort,
+            GatewayCompensation compensation) {
         this.depositService = depositService;
         this.paymentRepository = paymentRepository;
         this.paymentPort = paymentPort;
+        this.compensation = compensation;
     }
 
     /** BR2: reserving needs a linked card, like unlocking. */
@@ -46,24 +46,10 @@ public class ReservationPaymentService {
         PaymentResult result = paymentPort.charge(card.getGatewayToken(), fee.getAmount());
         if (result.approved()) {
             fee.markCaptured(result.gatewayRef());
-            refundIfRolledBack(result.gatewayRef(), fee.getAmount());
+            compensation.refundIfRolledBack(result.gatewayRef(), fee.getAmount());
         } else {
             fee.markDeclined();
         }
         return paymentRepository.save(fee);
-    }
-
-    private void refundIfRolledBack(String gatewayRef, BigDecimal amount) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) {
-                    paymentPort.refund(gatewayRef, amount);
-                }
-            }
-        });
     }
 }

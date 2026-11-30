@@ -123,4 +123,33 @@ class FakePaymentAdapterTest {
 
         assertThat(payments.openAuthorizations()).isEmpty();
     }
+
+    @Test
+    @Requirement("FM-33")
+    void declinesTheChargesOfACardSetToDeclineButStillAuthorizesItsDeposit() {
+        payments.declineChargesFor(FakePaymentAdapter.APPROVED_CARD);
+
+        assertThat(payments.charge(FakePaymentAdapter.APPROVED_CARD, DEPOSIT).approved()).isFalse();
+        assertThat(payments.authorize(FakePaymentAdapter.APPROVED_CARD, DEPOSIT).approved()).isTrue();
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void acceptsTheChargesOfACardAgain() {
+        payments.declineChargesFor(FakePaymentAdapter.APPROVED_CARD);
+
+        payments.acceptChargesFor(FakePaymentAdapter.APPROVED_CARD);
+
+        assertThat(payments.charge(FakePaymentAdapter.APPROVED_CARD, DEPOSIT).approved()).isTrue();
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void resetAcceptsTheChargesAgain() {
+        payments.declineChargesFor(FakePaymentAdapter.APPROVED_CARD);
+
+        payments.reset();
+
+        assertThat(payments.charge(FakePaymentAdapter.APPROVED_CARD, DEPOSIT).approved()).isTrue();
+    }
 }

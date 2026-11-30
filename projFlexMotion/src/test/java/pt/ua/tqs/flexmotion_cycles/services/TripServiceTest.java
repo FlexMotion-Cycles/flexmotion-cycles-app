@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,6 +52,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
@@ -87,6 +89,12 @@ class TripServiceTest {
 
     @Mock
     private DepositService depositService;
+
+    @Mock
+    private TripPaymentService tripPayments;
+
+    @Mock
+    private PendingPaymentService pendingPayments;
 
     private TripService service;
     private Station central;
@@ -416,10 +424,63 @@ class TripServiceTest {
         verify(depositService, never()).requireDefaultCard(any());
     }
 
+    @Test
+    @Requirement("FM-33")
+    void refusesUnlockWhileAPaymentIsPending() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        doThrow(new PendingPaymentException()).when(pendingPayments)
+                .requireNoPendingPayment(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(PendingPaymentException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void checksPendingPaymentsBeforeHoldingTheDeposit() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        savedTripsAreReturned();
+        PaymentMethod card = cardLinked();
+
+        Trip trip = service.requestUnlock(USERNAME, "EB-01");
+
+        InOrder order = inOrder(pendingPayments, depositService);
+        order.verify(pendingPayments).requireNoPendingPayment(USERNAME);
+        order.verify(depositService).authorizeDeposit(trip, card);
+    }
+
     private PaymentMethod cardLinked() {
         PaymentMethod card = new PaymentMethod(USERNAME, "pm_card_visa", "4242");
         when(depositService.requireDefaultCard(USERNAME)).thenReturn(card);
         return card;
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void lockClosingAtADockChargesTheEndedTrip() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void lockClosingOutsideADockChargesNothing() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        verify(tripPayments, never()).chargeTrip(any());
     }
 
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
@@ -445,7 +506,8 @@ class TripServiceTest {
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
-                Clock.fixed(NOW, ZoneOffset.UTC), depositService);
+                Clock.fixed(NOW, ZoneOffset.UTC), depositService, tripPayments,
+                pendingPayments);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

@@ -3,6 +3,8 @@ package pt.ua.tqs.flexmotion_cycles.adapters.payment;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -34,6 +36,7 @@ public class FakePaymentAdapter implements PaymentPort {
 
     private final AtomicLong nextReference = new AtomicLong(1);
     private final List<String> authorizations = new CopyOnWriteArrayList<>();
+    private final Set<String> decliningCharges = ConcurrentHashMap.newKeySet();
 
     @Override
     public CardLinkResult linkCard(String cardToken) {
@@ -65,7 +68,7 @@ public class FakePaymentAdapter implements PaymentPort {
 
     @Override
     public PaymentResult charge(String gatewayToken, BigDecimal amount) {
-        return APPROVED_CARD.equals(gatewayToken)
+        return APPROVED_CARD.equals(gatewayToken) && !decliningCharges.contains(gatewayToken)
                 ? PaymentResult.approved(newReference())
                 : PaymentResult.declined();
     }
@@ -79,8 +82,22 @@ public class FakePaymentAdapter implements PaymentPort {
         return List.copyOf(authorizations);
     }
 
+    /**
+     * From now on direct charges on this card are declined while its authorizations (the deposit)
+     * still pass: the case of a trip payment that fails at the end (BR8). The Stripe sandbox has
+     * no test card that behaves like this.
+     */
+    public void declineChargesFor(String gatewayToken) {
+        decliningCharges.add(gatewayToken);
+    }
+
+    public void acceptChargesFor(String gatewayToken) {
+        decliningCharges.remove(gatewayToken);
+    }
+
     public void reset() {
         authorizations.clear();
+        decliningCharges.clear();
         nextReference.set(1);
     }
 

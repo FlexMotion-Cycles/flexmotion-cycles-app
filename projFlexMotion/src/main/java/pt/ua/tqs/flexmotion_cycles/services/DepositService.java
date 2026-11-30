@@ -3,8 +3,6 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import java.time.Clock;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import pt.ua.tqs.flexmotion_cycles.config.PaymentProperties;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
@@ -26,15 +24,17 @@ public class DepositService {
     private final PaymentPort paymentPort;
     private final PaymentProperties paymentProperties;
     private final Clock clock;
+    private final GatewayCompensation compensation;
 
     public DepositService(PaymentMethodRepository paymentMethodRepository,
             PaymentRepository paymentRepository, PaymentPort paymentPort,
-            PaymentProperties paymentProperties, Clock clock) {
+            PaymentProperties paymentProperties, Clock clock, GatewayCompensation compensation) {
         this.paymentMethodRepository = paymentMethodRepository;
         this.paymentRepository = paymentRepository;
         this.paymentPort = paymentPort;
         this.paymentProperties = paymentProperties;
         this.clock = clock;
+        this.compensation = compensation;
     }
 
     /** BR2: without a linked payment method a trip is refused. */
@@ -56,21 +56,7 @@ public class DepositService {
             throw new UnlockRefusedException("The deposit authorization was declined");
         }
         deposit.markAuthorized(result.gatewayRef());
-        releaseIfRolledBack(result.gatewayRef());
+        compensation.releaseIfRolledBack(result.gatewayRef());
         return paymentRepository.save(deposit);
-    }
-
-    private void releaseIfRolledBack(String gatewayRef) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) {
-                    paymentPort.release(gatewayRef);
-                }
-            }
-        });
     }
 }
