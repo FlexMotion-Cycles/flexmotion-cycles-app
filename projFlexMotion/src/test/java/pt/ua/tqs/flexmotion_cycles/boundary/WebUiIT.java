@@ -33,6 +33,22 @@ class WebUiIT {
                 .contentType(ContentType.HTML)
                 .body(containsString("Find an e-bike"));
     }
+
+    @Test
+    @Requirement("FM-19")
+    void signUpAndEmailConfirmationPagesOpenWithoutLogin() {
+        given().port(port)
+                .when().get("/signup")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("Create an account"));
+        given().port(port)
+                .when().get("/confirm-email?token=one-time-token")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("Confirm my email"));
+    }
+
     @Test
     @Requirement("FM-54")
     void designSystemFilesArePublic() {
