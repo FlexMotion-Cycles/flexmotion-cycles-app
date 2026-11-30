@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -70,7 +72,8 @@ class TelemetryServiceTest {
     void setUp() {
         telemetryService = new TelemetryService(vehicleRepository, stationRepository,
                 maintenanceTicketRepository, eventPublisher,
-                Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS);
+                Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
+                new MaintenanceProperties(Duration.ofHours(48)));
     }
 
     @Test

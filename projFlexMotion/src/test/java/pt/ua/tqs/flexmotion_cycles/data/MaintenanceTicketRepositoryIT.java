@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 class MaintenanceTicketRepositoryIT {
 
     private static final Instant OPENED_AT = Instant.parse("2026-11-22T16:05:00Z");
+    private static final Duration SLA = Duration.ofHours(48);
 
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final TestEntityManager entityManager;
@@ -53,7 +55,8 @@ class MaintenanceTicketRepositoryIT {
     @Test
     @Requirement("FM-26")
     void findsOpenFaultTicketOfTheVehicle() {
-        entityManager.persist(MaintenanceTicket.forFaultEvent(vehicle, "BRAKE_FAILURE", OPENED_AT));
+        entityManager.persist(
+                MaintenanceTicket.forFaultEvent(vehicle, "BRAKE_FAILURE", OPENED_AT, SLA));
 
         assertThat(openFaultTicketExists(vehicle)).isTrue();
     }
@@ -61,7 +64,7 @@ class MaintenanceTicketRepositoryIT {
     @Test
     @Requirement("FM-26")
     void ignoresOpenTicketOfAnotherOrigin() {
-        entityManager.persist(new MaintenanceTicket(vehicle, TicketOrigin.STAFF, OPENED_AT));
+        entityManager.persist(new MaintenanceTicket(vehicle, TicketOrigin.STAFF, OPENED_AT, SLA));
 
         assertThat(openFaultTicketExists(vehicle)).isFalse();
     }
@@ -70,7 +73,7 @@ class MaintenanceTicketRepositoryIT {
     @Requirement("FM-26")
     void ignoresFaultTicketOfAnotherVehicle() {
         entityManager.persist(
-                MaintenanceTicket.forFaultEvent(otherVehicle, "BRAKE_FAILURE", OPENED_AT));
+                MaintenanceTicket.forFaultEvent(otherVehicle, "BRAKE_FAILURE", OPENED_AT, SLA));
 
         assertThat(openFaultTicketExists(vehicle)).isFalse();
     }

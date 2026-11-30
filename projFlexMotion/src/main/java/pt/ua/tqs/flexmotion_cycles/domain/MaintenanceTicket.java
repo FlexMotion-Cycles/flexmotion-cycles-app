@@ -11,9 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 
-/** Prototype: only what FM-27 needs (an open ticket blocks the vehicle, BR4). */
 @Entity
 @Table(name = "maintenance_tickets")
 public class MaintenanceTicket {
@@ -39,22 +39,27 @@ public class MaintenanceTicket {
 
     private String faultCode;
 
+    @Column(nullable = false)
+    private Instant deadline;
+
     protected MaintenanceTicket() {
         // Required by JPA.
     }
 
     /** A new ticket starts OPEN. */
-    public MaintenanceTicket(Vehicle vehicle, TicketOrigin origin, Instant openedAt) {
+    public MaintenanceTicket(Vehicle vehicle, TicketOrigin origin, Instant openedAt,
+            Duration sla) {
         this.vehicle = vehicle;
         this.origin = origin;
         this.openedAt = openedAt;
+        this.deadline = openedAt.plus(sla);
         this.status = TicketStatus.OPEN;
     }
 
     public static MaintenanceTicket forFaultEvent(Vehicle vehicle, String faultCode,
-            Instant openedAt) {
+            Instant openedAt, Duration sla) {
         MaintenanceTicket ticket = new MaintenanceTicket(vehicle, TicketOrigin.FAULT_EVENT,
-                openedAt);
+                openedAt, sla);
         ticket.faultCode = faultCode;
         return ticket;
     }
@@ -81,5 +86,9 @@ public class MaintenanceTicket {
 
     public String getFaultCode() {
         return faultCode;
+    }
+
+    public Instant getDeadline() {
+        return deadline;
     }
 }
