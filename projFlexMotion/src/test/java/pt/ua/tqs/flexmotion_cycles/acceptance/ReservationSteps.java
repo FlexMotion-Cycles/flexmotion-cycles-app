@@ -29,7 +29,7 @@ import pt.ua.tqs.flexmotion_cycles.services.ReservationService;
 public class ReservationSteps {
 
     private static final String USERNAME = TestAccounts.INES;
-    private static final String OTHER_USER = "rui";
+    private static final String OTHER_USER = "rui@valeclaro.test";
 
     private final MutableClock clock;
     private final ReservationService reservationService;
@@ -82,6 +82,7 @@ public class ReservationSteps {
     /** Through the services: in these scenarios only Inês acts through the API. */
     @Given("another user reserved {string}")
     public void anotherUserReserved(String code) {
+        accounts.endUser(OTHER_USER);
         paymentMethodService.link(OTHER_USER, FakePaymentAdapter.APPROVED_CARD);
         reservationService.reserve(OTHER_USER, code);
     }

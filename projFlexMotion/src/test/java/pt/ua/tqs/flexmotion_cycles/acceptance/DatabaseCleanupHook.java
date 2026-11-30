@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
 import io.cucumber.java.Before;
+import pt.ua.tqs.flexmotion_cycles.adapters.notification.FakeNotificationAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
@@ -9,11 +10,13 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 
 /**
  * Clears the shared database before every scenario, children before parents (foreign keys),
- * and gives the scenario the system clock back.
+ * empties the fake mailbox and gives the scenario the system clock back. Accounts are removed
+ * too, so each scenario creates the ones it needs (US-01).
  */
 public class DatabaseCleanupHook {
 
@@ -24,8 +27,10 @@ public class DatabaseCleanupHook {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
+    private final UserRepository userRepository;
     private final FakeTelemetryAdapter telemetry;
     private final FakePaymentAdapter payments;
+    private final FakeNotificationAdapter notifications;
     private final MutableClock clock;
 
     public DatabaseCleanupHook(PaymentRepository paymentRepository,
@@ -33,7 +38,9 @@ public class DatabaseCleanupHook {
             ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
-            FakeTelemetryAdapter telemetry, FakePaymentAdapter payments, MutableClock clock) {
+            UserRepository userRepository, FakeTelemetryAdapter telemetry,
+            FakePaymentAdapter payments, FakeNotificationAdapter notifications,
+            MutableClock clock) {
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
         this.tripRepository = tripRepository;
@@ -41,8 +48,10 @@ public class DatabaseCleanupHook {
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
+        this.userRepository = userRepository;
         this.telemetry = telemetry;
         this.payments = payments;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -55,8 +64,10 @@ public class DatabaseCleanupHook {
         maintenanceTicketRepository.deleteAll();
         vehicleRepository.deleteAll();
         stationRepository.deleteAll();
+        userRepository.deleteAll();
         telemetry.reset();
         payments.reset();
+        notifications.reset();
         clock.reset();
     }
 }

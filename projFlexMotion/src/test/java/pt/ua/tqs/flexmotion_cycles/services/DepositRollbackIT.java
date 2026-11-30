@@ -1,7 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
@@ -20,8 +20,8 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
-import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
@@ -35,7 +35,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 @ActiveProfiles("it")
 class DepositRollbackIT {
 
-    private static final String USERNAME = "deposit-it-user";
+    private static final String USERNAME = "deposit-it@valeclaro.test";
     private static final String VEHICLE_CODE = "EB-DEP";
 
     private final TripService tripService;
@@ -47,13 +47,15 @@ class DepositRollbackIT {
     private final FakePaymentAdapter payments;
     private final FakeTelemetryAdapter telemetry;
     private final TransactionTemplate transaction;
+    private final TestAccounts accounts;
 
     @Autowired
     DepositRollbackIT(TripService tripService, PaymentRepository paymentRepository,
             PaymentMethodRepository paymentMethodRepository, TripRepository tripRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
             FakePaymentAdapter payments, FakeTelemetryAdapter telemetry,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, UserRepository userRepository,
+            TokenService tokenService) {
         this.tripService = tripService;
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
@@ -63,11 +65,13 @@ class DepositRollbackIT {
         this.payments = payments;
         this.telemetry = telemetry;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.accounts = new TestAccounts(userRepository, tokenService);
     }
 
     @BeforeEach
     void setUp() {
         cleanUp();
+        accounts.endUser(USERNAME);
         Station station = stationRepository.save(
                 new Station("Deposit Central", 40.6405, -8.6538, 10, StationType.CONVENTIONAL));
         vehicleRepository.save(new Vehicle(VEHICLE_CODE, VehicleType.E_BIKE, 80, station));

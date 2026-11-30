@@ -47,6 +47,10 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified;
 
+    /** One-time token of the confirmation link; removed once used, so it works only once. */
+    @Column(unique = true)
+    private String emailConfirmationToken;
+
     /** Consecutive failed logins (BR3). */
     @Column(nullable = false)
     private int failedLogins;
@@ -106,6 +110,10 @@ public class User {
         return emailVerified;
     }
 
+    public String getEmailConfirmationToken() {
+        return emailConfirmationToken;
+    }
+
     public int getFailedLogins() {
         return failedLogins;
     }
@@ -129,6 +137,17 @@ public class User {
 
     public void changeRole(Role newRole) {
         this.role = newRole;
+    }
+
+    /** BR2: the email waits for the link with this one-time token to be opened. */
+    public void awaitEmailConfirmation(String token) {
+        this.emailConfirmationToken = token;
+    }
+
+    /** BR2: the email is verified and the token removed, so the link works only once. */
+    public void confirmEmail() {
+        this.emailVerified = true;
+        this.emailConfirmationToken = null;
     }
 
     /** BR3: locked before lockedUntil; from that instant on, the account is unlocked. */

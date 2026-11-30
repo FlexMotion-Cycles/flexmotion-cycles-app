@@ -15,6 +15,7 @@ class UserTest {
     private static final int MAX_FAILED_ATTEMPTS = 3;
     private static final Duration LOCK_DURATION = Duration.ofMinutes(15);
     private static final Instant LOCKED_AT = Instant.parse("2026-11-30T10:00:00Z");
+    private static final String CONFIRMATION_TOKEN = "confirmation-token";
 
     @Test
     @Requirement("FM-20")
@@ -83,6 +84,35 @@ class UserTest {
 
         assertThat(user.getFailedLogins()).isEqualTo(2);
         assertThat(user.isLockedAt(LOCKED_AT)).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void newAccountWaitsForItsEmailConfirmation() {
+        User user = newUser();
+
+        user.awaitEmailConfirmation(CONFIRMATION_TOKEN);
+
+        assertThat(user.isEmailVerified()).isFalse();
+        assertThat(user.getEmailConfirmationToken()).isEqualTo(CONFIRMATION_TOKEN);
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void confirmingTheEmailVerifiesItAndUsesTheTokenUp() {
+        User user = newUser();
+        user.awaitEmailConfirmation(CONFIRMATION_TOKEN);
+
+        user.confirmEmail();
+
+        assertThat(user.isEmailVerified()).isTrue();
+        assertThat(user.getEmailConfirmationToken()).isNull();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void emailIsNormalizedTrimmedAndInLowerCase() {
+        assertThat(User.normalizeEmail("  Ines@ValeClaro.TEST ")).isEqualTo("ines@valeclaro.test");
     }
 
     private static User newUser() {

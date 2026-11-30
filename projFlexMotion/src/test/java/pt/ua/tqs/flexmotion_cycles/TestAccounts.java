@@ -28,10 +28,16 @@ public class TestAccounts {
         this.tokenService = tokenService;
     }
 
-    /** The END_USER account with this email, created when missing (tests share the database). */
+    /**
+     * The END_USER account with this email and a verified email (BR2), created when missing
+     * (tests share the database).
+     */
     public User endUser(String email) {
-        return userRepository.findByEmail(email).orElseGet(() -> userRepository.save(
-                new User(NAME, email, UNUSED_PASSWORD_HASH, ADULT_BIRTH_DATE)));
+        return userRepository.findByEmail(email).orElseGet(() -> {
+            User user = new User(NAME, email, UNUSED_PASSWORD_HASH, ADULT_BIRTH_DATE);
+            user.confirmEmail();
+            return userRepository.save(user);
+        });
     }
 
     /** A valid access token of the END_USER account with this email, as the login returns. */
