@@ -30,13 +30,14 @@ public class ReservationService {
     private final ReservationPaymentService reservationPayments;
     private final ReservationProperties properties;
     private final Clock clock;
+    private final PendingPaymentService pendingPayments;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public ReservationService(VehicleRepository vehicleRepository,
             ReservationRepository reservationRepository, TripRepository tripRepository,
             ConventionalVehicleEligibility eligibility,
             ReservationPaymentService reservationPayments, ReservationProperties properties,
-            Clock clock) {
+            Clock clock, PendingPaymentService pendingPayments) {
         this.vehicleRepository = vehicleRepository;
         this.reservationRepository = reservationRepository;
         this.tripRepository = tripRepository;
@@ -44,11 +45,13 @@ public class ReservationService {
         this.reservationPayments = reservationPayments;
         this.properties = properties;
         this.clock = clock;
+        this.pendingPayments = pendingPayments;
     }
 
     /**
-     * Holds the vehicle exclusively for the user (BR5) for a fixed fee (BR6). The vehicle is
-     * loaded with optimistic locking, so of two concurrent reservations only one commits.
+     * Holds the vehicle exclusively for the user (BR5) for a fixed fee (BR6); a user with a
+     * pending payment is refused (BR8). The vehicle is loaded with optimistic locking, so of two
+     * concurrent reservations only one commits.
      */
     @Transactional
     public Reservation reserve(String username, String vehicleCode) {
@@ -73,6 +76,7 @@ public class ReservationService {
         if (!eligibility.isEligible(vehicle)) {
             throw new ReservationRefusedException("Vehicle " + vehicleCode + " cannot be reserved");
         }
+        pendingPayments.requireNoPendingPayment(username);
         reservationPayments.requireCard(username);
         lifecycle.apply(vehicle, VehicleState.RESERVED);
         return reservationRepository.save(

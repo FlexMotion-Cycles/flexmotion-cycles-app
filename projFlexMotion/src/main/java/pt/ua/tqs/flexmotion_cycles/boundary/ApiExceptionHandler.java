@@ -15,6 +15,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionExc
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleChangeNotAllowedException;
@@ -71,7 +72,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({StationFullException.class, DuplicateVehicleCodeException.class,
             InvalidStateTransitionException.class, ReservationRefusedException.class,
-            PaymentMethodRequiredException.class})
+            PaymentMethodRequiredException.class, PendingPaymentException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
