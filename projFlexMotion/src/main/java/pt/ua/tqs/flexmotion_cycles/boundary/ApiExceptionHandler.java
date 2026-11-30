@@ -9,18 +9,27 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleChangeNotAllowedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleNotAssignableException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 
 /** Maps service exceptions to HTTP status codes (RFC 9457 problem details). */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class})
+    @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
+            UserNotFoundException.class, ReservationNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
@@ -30,10 +39,24 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    /** The request is valid but the sandbox declined the card (BR2), as Stripe reports it. */
+    @ExceptionHandler(CardDeclinedException.class)
+    public ProblemDetail handleCardDeclined(CardDeclinedException exception) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.PAYMENT_REQUIRED, exception.getMessage());
+    }
+
+    /** The payment gateway could not answer; this is not a declined card. */
+    @ExceptionHandler(PaymentGatewayException.class)
+    public ProblemDetail handlePaymentGatewayFailure(PaymentGatewayException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "The payment gateway is not available, please try again later");
+    }
+
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ProblemDetail handleConcurrentChange(OptimisticLockingFailureException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "The vehicle was changed by another request, please try again");
+                "The data was changed by another request, please try again");
     }
   
     @ExceptionHandler(InvalidStationException.class)
@@ -47,8 +70,19 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({StationFullException.class, DuplicateVehicleCodeException.class,
-            InvalidStateTransitionException.class})
+            InvalidStateTransitionException.class, ReservationRefusedException.class,
+            PaymentMethodRequiredException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(RoleChangeNotAllowedException.class)
+    ProblemDetail handleRoleChangeNotAllowed(RoleChangeNotAllowedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    @ExceptionHandler(RoleNotAssignableException.class)
+    ProblemDetail handleRoleNotAssignable(RoleNotAssignableException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 }
