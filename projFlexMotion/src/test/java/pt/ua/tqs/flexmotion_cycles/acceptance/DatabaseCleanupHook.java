@@ -50,9 +50,9 @@ public class DatabaseCleanupHook {
     public void cleanDatabase() {
         paymentRepository.deleteAll();
         paymentMethodRepository.deleteAll();
+        maintenanceTicketRepository.deleteAll();
         tripRepository.deleteAll();
         reservationRepository.deleteAll();
-        maintenanceTicketRepository.deleteAll();
         vehicleRepository.deleteAll();
         stationRepository.deleteAll();
         telemetry.reset();

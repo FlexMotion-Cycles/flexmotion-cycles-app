@@ -1,0 +1,137 @@
+import { ApiError } from '../core/api.js';
+import { auth } from '../core/auth.js';
+import {
+    checkRequired,
+    clearErrorsOnInput,
+    initCapsLockHint,
+    initPasswordToggle,
+} from '../core/forms.js';
+import {
+    DURATION,
+    EASE,
+    budgetedStagger,
+    gsap,
+    isMotionEnabled,
+    leavePage,
+    shake,
+    show,
+} from '../core/motion.js';
+import { setBusy } from '../core/ui.js';
+
+/** Page opened after logging in when the URL has no ?next= page. */
+const AFTER_LOGIN_PAGE = '/stations';
+
+/** Messages for ?reason= (set by auth.redirectToLogin). Unknown reasons show nothing. */
+const REASON_MESSAGES = {
+    required: 'Please log in to continue.',
+    expired: 'Please log in again. Your session ended or your details were not accepted.',
+};
+
+const REQUIRED_MESSAGES = {
+    username: 'Enter your email or username.',
+    password: 'Enter your password.',
+};
+
+const LOGIN_REFUSED_MESSAGE = 'The email, username or password is not correct.';
+const LOGIN_FAILED_MESSAGE = 'We could not log you in. Please try again.';
+
+const form = document.querySelector('[data-login-form]');
+const submitButton = form.querySelector('[type="submit"]');
+const errorAlert = form.querySelector('[data-login-error]');
+
+function showAlert(alert, message) {
+    alert.textContent = message;
+    alert.hidden = false;
+}
+
+function hideAlert(alert) {
+    alert.hidden = true;
+    alert.textContent = '';
+}
+
+/** Explains why the visitor is here, or who is already logged in. */
+function showNotice() {
+    const notice = document.querySelector('[data-login-notice]');
+    const user = auth.currentUser();
+    const message = REASON_MESSAGES[auth.loginReason()]
+            ?? (user && `You are logged in as ${user.username}. Log in again to switch account.`);
+    if (notice && message) {
+        showAlert(notice, message);
+    }
+}
+
+function errorMessage(error) {
+    if (error instanceof ApiError) {
+        // ApiError messages are written for users; a 401 here means wrong details.
+        return error.isUnauthorized ? LOGIN_REFUSED_MESSAGE : error.message;
+    }
+    return LOGIN_FAILED_MESSAGE;
+}
+
+async function logIn(event) {
+    event.preventDefault();
+    hideAlert(errorAlert);
+    const invalid = checkRequired(form, REQUIRED_MESSAGES);
+    if (invalid.length) {
+        invalid[0].focus();
+        shake(form);
+        return;
+    }
+    setBusy(submitButton, true);
+    try {
+        await auth.login(form.elements.username.value.trim(), form.elements.password.value);
+        leavePage(auth.nextPage(AFTER_LOGIN_PAGE));
+    } catch (error) {
+        setBusy(submitButton, false);
+        showAlert(errorAlert, errorMessage(error));
+        shake(form);
+    }
+}
+
+/** Illustration: the roads fade in, the stations pop up, then the trip is drawn. */
+function drawMap(map) {
+    if (!map) {
+        return;
+    }
+    if (!isMotionEnabled()) {
+        show(map);
+        return;
+    }
+    const roads = map.querySelectorAll('[data-map-road]');
+    const stations = map.querySelectorAll('[data-map-station]');
+    const route = map.querySelector('[data-map-route]');
+    gsap.timeline({ delay: DURATION.standard })
+            .set(map, { autoAlpha: 1 })
+            .from(roads, {
+                autoAlpha: 0,
+                duration: DURATION.slow,
+                stagger: budgetedStagger(roads.length),
+            })
+            .from(stations, {
+                scale: 0,
+                transformOrigin: '50% 50%',
+                ease: 'back.out(1.7)',
+                stagger: budgetedStagger(stations.length),
+            }, '<50%')
+            // The route has pathLength="1", so a dash of length 1 covers all of it.
+            .fromTo(route, { strokeDasharray: 1, strokeDashoffset: 1 }, {
+                strokeDashoffset: 0,
+                duration: DURATION.slow * 2,
+                ease: EASE.move,
+            });
+}
+
+form.addEventListener('submit', logIn);
+clearErrorsOnInput(form);
+initPasswordToggle(form.querySelector('[data-password-toggle]'));
+initCapsLockHint(form.elements.password, form.querySelector('[data-capslock]'));
+showNotice();
+drawMap(document.querySelector('[data-login-map]'));
+
+// The back button can restore this page from memory after logging in: reset the form.
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        setBusy(submitButton, false);
+        form.elements.password.value = '';
+    }
+});

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Find an e-bike · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/stations.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='stations')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container stations-hero">
+        <p class="eyebrow" data-animate="enter">Conventional service</p>
+        <h1 class="page-hero__title" data-animate="enter">Find an e-bike</h1>
+        <p class="lead" data-animate="enter">Stations with free docks and the e-bikes you can
+            unlock right now.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/stations.js from GET /api/stations (US-09). */-->
+    <section class="container" aria-labelledby="stations-title">
+        <h2 id="stations-title" class="sr-only">Stations</h2>
+        <div class="stations-toolbar" data-animate="enter">
+            <div class="chip-group" role="group" aria-label="Type of e-bike">
+                <button type="button" class="chip" aria-pressed="true"
+                        data-filter="ALL">All stations</button>
+                <button type="button" class="chip" aria-pressed="false"
+                        data-filter="E_BIKE">E-bikes</button>
+                <button type="button" class="chip" aria-pressed="false"
+                        data-filter="CARGO_E_BIKE">Cargo e-bikes</button>
+            </div>
+            <div class="stations-toolbar__end">
+                <p class="stations-summary" aria-live="polite" data-summary>Loading stations…</p>
+                <button type="button" class="btn btn--ghost btn--sm" data-refresh>Refresh</button>
+            </div>
+        </div>
+
+        <div class="alert alert--error stations-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="stations-layout">
+            <figure class="stations-map" data-animate="enter" data-map-card>
+                <svg class="stations-map__svg" viewBox="0 0 400 300" aria-hidden="true"
+                     focusable="false" data-map>
+                    <path class="stations-map__river"
+                          d="M-20 250C80 210 150 280 240 240S360 170 420 200"/>
+                    <path class="stations-map__road"
+                          d="M-10 80H410M-10 170H410M90 -10V310M210 -10V310M320 -10V310"/>
+                    <path class="stations-map__road stations-map__road--minor"
+                          d="M-10 -10 410 310M150 -10V310M-10 125H410"/>
+                    <g data-map-markers></g>
+                </svg>
+                <figcaption class="stations-map__caption">Each circle is a station, with the number
+                    of e-bikes you can unlock there.</figcaption>
+            </figure>
+
+            <div class="stations-list" aria-busy="true" data-list>
+                <div class="skeleton stations-skeleton"></div>
+                <div class="skeleton stations-skeleton"></div>
+                <div class="skeleton stations-skeleton"></div>
+            </div>
+        </div>
+    </section>
+
+    <template data-station-template>
+        <article class="card stations-card" data-station>
+            <header class="stations-card__header">
+                <div>
+                    <h3 class="stations-card__name" data-field="name"></h3>
+                    <p class="stations-card__docks" data-field="docks"></p>
+                </div>
+                <span class="badge" data-field="count"></span>
+            </header>
+            <p class="stations-card__none" data-field="none" hidden>No e-bikes here right now.</p>
+            <ul class="stations-card__ebikes" role="list" data-ebikes></ul>
+        </article>
+    </template>
+
+    <template data-ebike-template>
+        <li class="ebike" data-ebike>
+            <div>
+                <span class="ebike__code mono" data-field="code"></span>
+                <span class="ebike__type" data-field="type"></span>
+            </div>
+            <span class="battery" data-battery>
+                <span class="sr-only">Battery</span>
+                <span class="battery__track" aria-hidden="true">
+                    <span class="battery__fill"></span>
+                </span>
+                <span data-field="battery"></span>
+            </span>
+            <!--/* aria-label "Unlock <code>" is set by stations.js, so every button gets its own
+                   name. */-->
+            <button type="button" class="btn btn--primary btn--sm" data-unlock>Unlock</button>
+        </li>
+    </template>
+
+    <dialog class="dialog" aria-labelledby="unlock-title" aria-describedby="unlock-text"
+            data-unlock-dialog>
+        <p class="eyebrow" data-unlock-station></p>
+        <h2 id="unlock-title" class="dialog__title">Unlock <span class="mono"
+                data-unlock-code></span></h2>
+        <p class="stations-dialog__details" data-unlock-details></p>
+        <p id="unlock-text" class="stations-dialog__text">Your trip starts when the lock opens. You
+            pay an unlock fee and a rate per minute until you lock the e-bike at an official
+            dock.</p>
+        <p class="alert alert--error" role="alert" data-unlock-error hidden></p>
+        <div class="alert alert--success" role="status" data-unlock-success hidden>
+            <svg class="stations-dialog__check" viewBox="0 0 24 24" aria-hidden="true"
+                 focusable="false" data-unlock-check>
+                <path d="M5 12.5 10 17 19 7"/>
+            </svg>
+            <span data-unlock-success-text></span>
+        </div>
+        <div class="dialog__actions">
+            <button type="button" class="btn btn--ghost" data-dialog-close
+                    data-unlock-cancel>Cancel</button>
+            <button type="button" class="btn btn--primary" data-unlock-confirm>Unlock</button>
+        </div>
+    </dialog>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/stations.js}"></script>
+</body>
+</html>
