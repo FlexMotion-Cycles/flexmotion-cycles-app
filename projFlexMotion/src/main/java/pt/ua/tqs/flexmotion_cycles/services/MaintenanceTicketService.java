@@ -1,0 +1,61 @@
+package pt.ua.tqs.flexmotion_cycles.services;
+
+import java.time.Clock;
+import java.time.Instant;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
+import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.Trip;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
+
+@Service
+public class MaintenanceTicketService {
+
+    private final TripRepository tripRepository;
+    private final MaintenanceTicketRepository maintenanceTicketRepository;
+    private final MaintenanceProperties maintenanceProperties;
+    private final Clock clock;
+    private final VehicleLifecycle lifecycle = new VehicleLifecycle();
+
+    public MaintenanceTicketService(TripRepository tripRepository,
+            MaintenanceTicketRepository maintenanceTicketRepository,
+            MaintenanceProperties maintenanceProperties, Clock clock) {
+        this.tripRepository = tripRepository;
+        this.maintenanceTicketRepository = maintenanceTicketRepository;
+        this.maintenanceProperties = maintenanceProperties;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public MaintenanceTicket reportDamage(String username, Long tripId, String description) {
+        Trip trip = tripRepository.findByIdAndUsername(tripId, username)
+                .orElseThrow(() -> new TripNotFoundException(tripId));
+        Instant now = clock.instant();
+        if (!withinReportWindow(trip.getStartedAt(), now)
+                && !withinReportWindow(trip.getEndedAt(), now)) {
+            throw new DamageReportRefusedException(tripId);
+        }
+        MaintenanceTicket ticket = maintenanceTicketRepository.save(
+                MaintenanceTicket.forDamageReport(trip, description, now,
+                        maintenanceProperties.ticketSla()));
+        Vehicle vehicle = trip.getVehicle();
+        if (vehicle.getState() == VehicleState.AVAILABLE) {
+            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
+        }
+        return ticket;
+    }
+
+    private boolean withinReportWindow(Instant from, Instant now) {
+        return from != null && !now.isBefore(from)
+                && !now.isAfter(from.plus(maintenanceProperties.damageReportWindow()));
+    }
+}

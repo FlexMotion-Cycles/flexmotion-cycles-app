@@ -1,0 +1,134 @@
+package pt.ua.tqs.flexmotion_cycles.services;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
+import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
+import pt.ua.tqs.flexmotion_cycles.domain.Trip;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
+
+@ExtendWith(MockitoExtension.class)
+class MaintenanceTicketServiceTest {
+
+    private static final String USERNAME = "ines";
+    private static final Long TRIP_ID = 7L;
+    private static final String DESCRIPTION = "Broken brake lever";
+    private static final Instant STARTED_AT = Instant.parse("2026-11-30T10:00:00Z");
+    private static final Instant ENDED_AT = Instant.parse("2026-11-30T10:30:00Z");
+    private static final Duration FIVE_MINUTES = Duration.ofMinutes(5);
+    private static final Duration ONE_SECOND = Duration.ofSeconds(1);
+
+    @Mock
+    private TripRepository tripRepository;
+
+    @Mock
+    private MaintenanceTicketRepository maintenanceTicketRepository;
+
+    private final Station central = new Station("Central", 40.6405, -8.6538, 10, StationType.CONVENTIONAL);
+    private final Vehicle vehicle = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+
+    @Test
+    @Requirement("FM-38")
+    void acceptsReportFiveMinutesAfterUnlockAndKeepsVehicleInUse() {
+        activeTrip();
+        when(maintenanceTicketRepository.save(any(MaintenanceTicket.class)))
+                .then(returnsFirstArg());
+
+        MaintenanceTicket ticket = serviceAt(STARTED_AT.plus(FIVE_MINUTES))
+                .reportDamage(USERNAME, TRIP_ID, DESCRIPTION);
+
+        assertThat(ticket.getOrigin()).isEqualTo(TicketOrigin.USER_REPORT);
+        assertThat(ticket.getDescription()).isEqualTo(DESCRIPTION);
+        assertThat(vehicle.getState()).isEqualTo(VehicleState.IN_USE);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void refusesReportFiveMinutesAndOneSecondAfterUnlock() {
+        activeTrip();
+        MaintenanceTicketService service = serviceAt(STARTED_AT.plus(FIVE_MINUTES).plus(ONE_SECOND));
+
+        assertThatThrownBy(() -> service.reportDamage(USERNAME, TRIP_ID, DESCRIPTION))
+                .isInstanceOf(DamageReportRefusedException.class);
+        verify(maintenanceTicketRepository, never()).save(any(MaintenanceTicket.class));
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void acceptsReportFiveMinutesAfterTheTripEndsAndMovesVehicleToMaintenance() {
+        endedTrip();
+
+        serviceAt(ENDED_AT.plus(FIVE_MINUTES)).reportDamage(USERNAME, TRIP_ID, DESCRIPTION);
+
+        assertThat(vehicle.getState()).isEqualTo(VehicleState.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void refusesReportFiveMinutesAndOneSecondAfterTheTripEnds() {
+        endedTrip();
+        MaintenanceTicketService service =
+                serviceAt(ENDED_AT.plus(FIVE_MINUTES).plus(ONE_SECOND));
+
+        assertThatThrownBy(() -> service.reportDamage(USERNAME, TRIP_ID, DESCRIPTION))
+                .isInstanceOf(DamageReportRefusedException.class);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void refusesReportOnAnotherUsersTrip() {
+        when(tripRepository.findByIdAndUsername(TRIP_ID, "bruno")).thenReturn(Optional.empty());
+        MaintenanceTicketService service = serviceAt(STARTED_AT);
+
+        assertThatThrownBy(() -> service.reportDamage("bruno", TRIP_ID, DESCRIPTION))
+                .isInstanceOf(TripNotFoundException.class);
+    }
+
+    private void activeTrip() {
+        Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
+        trip.start(STARTED_AT);
+        vehicle.setState(VehicleState.IN_USE);
+        when(tripRepository.findByIdAndUsername(TRIP_ID, USERNAME)).thenReturn(Optional.of(trip));
+    }
+
+    private void endedTrip() {
+        Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
+        trip.start(STARTED_AT);
+        ReflectionTestUtils.setField(trip, "endedAt", ENDED_AT);
+        when(tripRepository.findByIdAndUsername(TRIP_ID, USERNAME)).thenReturn(Optional.of(trip));
+    }
+
+    private MaintenanceTicketService serviceAt(Instant now) {
+        return new MaintenanceTicketService(tripRepository, maintenanceTicketRepository,
+                new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES),
+                Clock.fixed(now, ZoneOffset.UTC));
+    }
+}

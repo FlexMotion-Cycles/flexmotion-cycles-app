@@ -42,6 +42,12 @@ public class MaintenanceTicket {
     @Column(nullable = false)
     private Instant deadline;
 
+    private String description;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "trip_id")
+    private Trip trip;
+
     protected MaintenanceTicket() {
         // Required by JPA.
     }
@@ -61,6 +67,15 @@ public class MaintenanceTicket {
         MaintenanceTicket ticket = new MaintenanceTicket(vehicle, TicketOrigin.FAULT_EVENT,
                 openedAt, sla);
         ticket.faultCode = faultCode;
+        return ticket;
+    }
+
+    public static MaintenanceTicket forDamageReport(Trip trip, String description,
+            Instant openedAt, Duration sla) {
+        MaintenanceTicket ticket = new MaintenanceTicket(trip.getVehicle(),
+                TicketOrigin.USER_REPORT, openedAt, sla);
+        ticket.trip = trip;
+        ticket.description = description;
         return ticket;
     }
 
@@ -90,5 +105,13 @@ public class MaintenanceTicket {
 
     public Instant getDeadline() {
         return deadline;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Trip getTrip() {
+        return trip;
     }
 }

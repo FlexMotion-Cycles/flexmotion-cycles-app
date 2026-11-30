@@ -10,6 +10,7 @@ import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
@@ -34,8 +35,8 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler(UnlockRefusedException.class)
-    public ProblemDetail handleUnlockRefused(UnlockRefusedException exception) {
+    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class})
+    public ProblemDetail handleUnlockRefused(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 

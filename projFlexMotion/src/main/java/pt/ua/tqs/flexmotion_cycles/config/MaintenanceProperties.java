@@ -10,5 +10,7 @@ import jakarta.validation.constraints.NotNull;
 
 @Validated
 @ConfigurationProperties("flexmotion.maintenance")
-public record MaintenanceProperties(@NotNull @DurationMin(hours = 1) Duration ticketSla) {
+public record MaintenanceProperties(
+        @NotNull @DurationMin(hours = 1) Duration ticketSla,
+        @NotNull @DurationMin(seconds = 1) Duration damageReportWindow) {
 }
