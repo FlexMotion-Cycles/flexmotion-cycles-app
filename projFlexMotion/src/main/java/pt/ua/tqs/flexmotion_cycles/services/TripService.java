@@ -43,12 +43,14 @@ public class TripService {
     private final TripProperties tripProperties;
     private final Clock clock;
     private final DepositService depositService;
+    private final TripPaymentService tripPayments;
 
     public TripService(VehicleRepository vehicleRepository,
             ConventionalVehicleEligibility eligibility, ReservationService reservationService,
             TripRepository tripRepository, StationRepository stationRepository,
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
-            TripProperties tripProperties, Clock clock, DepositService depositService) {
+            TripProperties tripProperties, Clock clock, DepositService depositService,
+            TripPaymentService tripPayments) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -59,6 +61,7 @@ public class TripService {
         this.tripProperties = tripProperties;
         this.clock = clock;
         this.depositService = depositService;
+        this.tripPayments = tripPayments;
     }
 
     /**
@@ -106,8 +109,9 @@ public class TripService {
     }
 
     /**
-     * Telemetry: the lock closed. At an official dock the trip ends with its cost and the vehicle
-     * is AVAILABLE there; anywhere else the trip keeps running and being charged (BR9).
+     * Telemetry: the lock closed. At an official dock the trip ends with its cost, which is
+     * charged at once (BR8), and the vehicle is AVAILABLE there; anywhere else the trip keeps
+     * running and being charged (BR9).
      */
     @EventListener
     @Transactional
@@ -124,6 +128,7 @@ public class TripService {
                 Duration.between(trip.getStartedAt(), closedAt), reservationFeeOf(trip));
         trip.end(closedAt, dock, cost);
         trip.getVehicle().endUse(dock);
+        tripPayments.chargeTrip(trip);
     }
 
     /** BR6: a trip that fulfils a reservation adds its fee; an immediate use adds nothing. */

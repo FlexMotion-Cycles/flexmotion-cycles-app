@@ -88,6 +88,9 @@ class TripServiceTest {
     @Mock
     private DepositService depositService;
 
+    @Mock
+    private TripPaymentService tripPayments;
+
     private TripService service;
     private Station central;
 
@@ -422,6 +425,31 @@ class TripServiceTest {
         return card;
     }
 
+    @Test
+    @Requirement("FM-33")
+    void lockClosingAtADockChargesTheEndedTrip() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void lockClosingOutsideADockChargesNothing() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        verify(tripPayments, never()).chargeTrip(any());
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -445,7 +473,7 @@ class TripServiceTest {
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
-                Clock.fixed(NOW, ZoneOffset.UTC), depositService);
+                Clock.fixed(NOW, ZoneOffset.UTC), depositService, tripPayments);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */
