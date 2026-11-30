@@ -25,7 +25,6 @@ class WebUiIT {
     }
 
     @Test
-    @Requirement("FM-54")
     void findAnEbikePageOpensWithoutLogin() {
         given().port(port)
                 .when().get("/stations")
@@ -50,7 +49,6 @@ class WebUiIT {
     }
 
     @Test
-    @Requirement("FM-54")
     void designSystemFilesArePublic() {
         given().port(port)
                 .when().get("/css/tokens.css")
@@ -63,7 +61,6 @@ class WebUiIT {
     }
 
     @Test
-    @Requirement("FM-54")
     void missingStaticFileIsNotFoundInsteadOfUnauthorized() {
         given().port(port)
                 .when().get("/css/missing.css")

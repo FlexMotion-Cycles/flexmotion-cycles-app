@@ -29,7 +29,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void homePageIsPublic() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
@@ -38,7 +37,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void loginPageIsPublic() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
@@ -47,7 +45,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void findAnEbikePageIsPublic() throws Exception {
         mockMvc.perform(get("/stations"))
                 .andExpect(status().isOk())
@@ -56,7 +53,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void navigationMarksOnlyTheCurrentPage() throws Exception {
         String html = mockMvc.perform(get("/stations"))
                 .andExpect(status().isOk())
@@ -68,7 +64,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void pagesLoadTheDesignSystemAndTheSharedScripts() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
@@ -79,7 +74,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void homePageLinksToFindAnEbikeAndLoadsItsOwnScript() throws Exception {
         String html = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
@@ -93,7 +87,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void findAnEbikePageHasTheListTemplatesAndTheUnlockDialog() throws Exception {
         mockMvc.perform(get("/stations"))
                 .andExpect(status().isOk())
@@ -106,7 +99,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void loginPageHasALabelledFormAndItsOwnScript() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
@@ -155,7 +147,6 @@ class WebUiControllerTest {
     }
 
     @Test
-    @Requirement("FM-54")
     void otherPathsStillRequireAuthentication() throws Exception {
         mockMvc.perform(get("/admin"))
                 .andExpect(status().isUnauthorized());
