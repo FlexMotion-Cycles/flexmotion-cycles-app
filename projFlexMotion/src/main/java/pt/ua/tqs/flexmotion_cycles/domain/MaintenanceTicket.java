@@ -79,6 +79,14 @@ public class MaintenanceTicket {
         return ticket;
     }
 
+    public static MaintenanceTicket forStaff(Vehicle vehicle, String description,
+            Instant openedAt, Duration sla) {
+        MaintenanceTicket ticket = new MaintenanceTicket(vehicle, TicketOrigin.STAFF,
+                openedAt, sla);
+        ticket.description = description;
+        return ticket;
+    }
+
     public Long getId() {
         return id;
     }

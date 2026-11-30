@@ -24,6 +24,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
@@ -48,6 +49,9 @@ class MaintenanceTicketServiceTest {
 
     @Mock
     private TripRepository tripRepository;
+
+    @Mock
+    private VehicleRepository vehicleRepository;
 
     @Mock
     private MaintenanceTicketRepository maintenanceTicketRepository;
@@ -112,6 +116,19 @@ class MaintenanceTicketServiceTest {
                 .isInstanceOf(TripNotFoundException.class);
     }
 
+    @Test
+    @Requirement("FM-38")
+    void staffTicketMovesAvailableVehicleToMaintenance() {
+        when(vehicleRepository.findByCode("EB-01")).thenReturn(Optional.of(vehicle));
+        when(maintenanceTicketRepository.save(any(MaintenanceTicket.class)))
+                .then(returnsFirstArg());
+
+        MaintenanceTicket ticket = serviceAt(STARTED_AT).openByStaff("EB-01", DESCRIPTION);
+
+        assertThat(ticket.getOrigin()).isEqualTo(TicketOrigin.STAFF);
+        assertThat(vehicle.getState()).isEqualTo(VehicleState.MAINTENANCE);
+    }
+
     private void activeTrip() {
         Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
         trip.start(STARTED_AT);
@@ -127,7 +144,8 @@ class MaintenanceTicketServiceTest {
     }
 
     private MaintenanceTicketService serviceAt(Instant now) {
-        return new MaintenanceTicketService(tripRepository, maintenanceTicketRepository,
+        return new MaintenanceTicketService(tripRepository, vehicleRepository,
+                maintenanceTicketRepository,
                 new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
