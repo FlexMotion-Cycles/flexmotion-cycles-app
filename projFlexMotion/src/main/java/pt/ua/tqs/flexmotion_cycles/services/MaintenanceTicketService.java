@@ -103,7 +103,7 @@ public class MaintenanceTicketService {
     }
 
     private MaintenanceTicket findTicket(Long ticketId) {
-        return maintenanceTicketRepository.findById(ticketId)
+        return maintenanceTicketRepository.findWithVehicleAndTechnicianById(ticketId)
                 .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
     }
 

@@ -193,7 +193,8 @@ class MaintenanceTicketServiceTest {
     private MaintenanceTicket staffTicketWithId(Long id) {
         MaintenanceTicket ticket = MaintenanceTicket.forStaff(vehicle, DESCRIPTION, STARTED_AT,
                 Duration.ofHours(48));
-        when(maintenanceTicketRepository.findById(id)).thenReturn(Optional.of(ticket));
+        when(maintenanceTicketRepository.findWithVehicleAndTechnicianById(id))
+                .thenReturn(Optional.of(ticket));
         return ticket;
     }
 
