@@ -20,6 +20,18 @@ public class WebUiController {
         return "login";
     }
 
+    /** Sign-up (US-01): name, email, date of birth and password. */
+    @GetMapping("/signup")
+    public String signUp() {
+        return "signup";
+    }
+
+    /** Page the confirmation link opens; it sends the token only when the user confirms. */
+    @GetMapping("/confirm-email")
+    public String confirmEmail() {
+        return "confirm-email";
+    }
+
     /** Find an e-bike (US-09): stations with free docks and the e-bikes that can be unlocked. */
     @GetMapping("/stations")
     public String stations() {

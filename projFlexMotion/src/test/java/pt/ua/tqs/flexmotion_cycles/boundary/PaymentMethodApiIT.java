@@ -1,10 +1,8 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,13 +12,17 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import static io.restassured.RestAssured.given;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
+import pt.ua.tqs.flexmotion_cycles.services.TokenService;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
@@ -28,24 +30,22 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 class PaymentMethodApiIT {
 
     private static final String PAYMENT_METHODS_URL = "/api/payment-methods";
+    private static final String USERNAME = TestAccounts.INES;
 
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     @Autowired
     PaymentMethodApiIT(PaymentRepository paymentRepository,
-            PaymentMethodRepository paymentMethodRepository,
-            @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            PaymentMethodRepository paymentMethodRepository, UserRepository userRepository,
+            TokenService tokenService,
+            @Value("${local.server.port}") int port) {
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = new TestAccounts(userRepository, tokenService);
     }
 
     @BeforeEach
@@ -66,7 +66,7 @@ class PaymentMethodApiIT {
                 .statusCode(200)
                 .body("$", hasSize(1))
                 .body("[0].last4", equalTo("4242"));
-        assertThat(paymentMethodRepository.findByUsernameAndDefaultMethodTrue(username))
+        assertThat(paymentMethodRepository.findByUsernameAndDefaultMethodTrue(USERNAME))
                 .hasValueSatisfying(card -> assertThat(card.getGatewayToken())
                         .isEqualTo(FakePaymentAdapter.APPROVED_CARD));
     }
@@ -76,7 +76,7 @@ class PaymentMethodApiIT {
     void aCardDeclinedByTheSandboxIsRefusedAndNotStored() {
         link(FakePaymentAdapter.DECLINED_CARD).statusCode(402);
 
-        assertThat(paymentMethodRepository.existsByUsername(username)).isFalse();
+        assertThat(paymentMethodRepository.existsByUsername(USERNAME)).isFalse();
     }
 
     @Test
@@ -99,6 +99,6 @@ class PaymentMethodApiIT {
     }
 
     private RequestSpecification authenticated() {
-        return given().port(port).auth().preemptive().basic(username, password);
+        return given().port(port).auth().oauth2(accounts.tokenOf(USERNAME));
     }
 }

@@ -42,6 +42,15 @@ services:
     networks:
       - flexmotion
 
+  # Fake mail server (US-01): catches every email; its web UI is on MAILPIT_UI_HOST_PORT.
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_HOST_PORT}:8025"
+    networks:
+      - flexmotion
+
   backend:
     build:
       context: ./projFlexMotion
@@ -63,8 +72,11 @@ services:
       PAYMENT_ADAPTER: ${PAYMENT_ADAPTER}
       GEOLOCATION_BASE_URL: ${GEOLOCATION_BASE_URL}
       JWT_SECRET: ${JWT_SECRET}
-      SPRING_SECURITY_USER_NAME: ${DEMO_USER_NAME}
-      SPRING_SECURITY_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+      NOTIFICATION_ADAPTER: ${NOTIFICATION_ADAPTER}
+      SPRING_MAIL_HOST: ${MAIL_HOST}
+      SPRING_MAIL_PORT: ${MAIL_PORT}
+      MAIL_FROM: ${MAIL_FROM}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
       JAVA_OPTS: ${JAVA_OPTS}
     ports:
       - "${BACKEND_HOST_PORT}:${BACKEND_PORT}"
@@ -72,6 +84,8 @@ services:
       db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:$${SERVER_PORT}/actuator/health || exit 1"]

@@ -23,6 +23,7 @@ import io.restassured.RestAssured;
 import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
@@ -31,6 +32,7 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
@@ -40,6 +42,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.TokenService;
 
 /** US-15 (FM-33): listing and settling pending payments through the API, on a real database. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -48,6 +51,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 class PaymentApiIT {
 
     private static final String PENDING_URL = "/api/payments/pending";
+    private static final String USERNAME = TestAccounts.INES;
+    private static final String OTHER_USER = "rui@valeclaro.test";
     private static final BigDecimal PENDING_AMOUNT = new BigDecimal("0.15");
     private static final Instant ENDED_AT = Instant.parse("2026-11-22T11:00:01Z");
 
@@ -60,8 +65,7 @@ class PaymentApiIT {
     private final PaymentMethodRepository paymentMethodRepository;
     private final FakePaymentAdapter payments;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     private Station central;
 
@@ -70,10 +74,9 @@ class PaymentApiIT {
             MaintenanceTicketRepository maintenanceTicketRepository,
             TripRepository tripRepository, ReservationRepository reservationRepository,
             PaymentRepository paymentRepository, PaymentMethodRepository paymentMethodRepository,
-            FakePaymentAdapter payments,
-            @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            FakePaymentAdapter payments, UserRepository userRepository,
+            TokenService tokenService,
+            @Value("${local.server.port}") int port) {
         this.stationRepository = stationRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
@@ -83,8 +86,7 @@ class PaymentApiIT {
         this.paymentMethodRepository = paymentMethodRepository;
         this.payments = payments;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = new TestAccounts(userRepository, tokenService);
     }
 
     @BeforeEach
@@ -104,7 +106,7 @@ class PaymentApiIT {
     @Test
     @Requirement("FM-33")
     void aPendingPaymentIsListedThenSettledAndGone() {
-        Payment pending = pendingTripPaymentOf(username, "EB-01");
+        Payment pending = pendingTripPaymentOf(USERNAME, "EB-01");
 
         authenticated().when().get(PENDING_URL).then()
                 .statusCode(200)
@@ -126,7 +128,7 @@ class PaymentApiIT {
     @Test
     @Requirement("FM-33")
     void aDeclinedSettlementKeepsThePaymentPending() {
-        Payment pending = pendingTripPaymentOf(username, "EB-01");
+        Payment pending = pendingTripPaymentOf(USERNAME, "EB-01");
         payments.declineChargesFor(FakePaymentAdapter.APPROVED_CARD);
 
         settle(pending.getId()).statusCode(402);
@@ -140,8 +142,8 @@ class PaymentApiIT {
     @Test
     @Requirement("FM-33")
     void anotherUsersPaymentIsNotFound() {
-        defaultCardOf(username);
-        Payment othersPayment = pendingTripPaymentOf("rui", "EB-02");
+        defaultCardOf(USERNAME);
+        Payment othersPayment = pendingTripPaymentOf(OTHER_USER, "EB-02");
 
         settle(othersPayment.getId()).statusCode(404);
     }
@@ -173,7 +175,7 @@ class PaymentApiIT {
 
     private RequestSpecification authenticated() {
         return given().port(port)
-                .auth().preemptive().basic(username, password)
+                .auth().oauth2(accounts.tokenOf(USERNAME))
                 .config(RestAssured.config().jsonConfig(
                         jsonConfig().numberReturnType(JsonPathConfig.NumberReturnType.BIG_DECIMAL)));
     }

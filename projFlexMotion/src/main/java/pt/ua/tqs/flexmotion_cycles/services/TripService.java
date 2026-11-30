@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Optional;
+
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,7 @@ public class TripService {
     private final TripProperties tripProperties;
     private final Clock clock;
     private final DepositService depositService;
+    private final AccountService accountService;
     private final TripPaymentService tripPayments;
     private final PendingPaymentService pendingPayments;
 
@@ -51,7 +53,8 @@ public class TripService {
             TripRepository tripRepository, StationRepository stationRepository,
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
             TripProperties tripProperties, Clock clock, DepositService depositService,
-            TripPaymentService tripPayments, PendingPaymentService pendingPayments) {
+            AccountService accountService, TripPaymentService tripPayments,
+            PendingPaymentService pendingPayments) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -62,19 +65,21 @@ public class TripService {
         this.tripProperties = tripProperties;
         this.clock = clock;
         this.depositService = depositService;
+        this.accountService = accountService;
         this.tripPayments = tripPayments;
         this.pendingPayments = pendingPayments;
     }
 
     /**
-     * Unlock for immediate use or of the user's reserved vehicle (BR5): checks the vehicle
-     * rules, refuses a user with a pending payment (BR8), requires a linked card (BR2), records
-     * the request, authorizes the deposit (BR16) and only then sends the unlock command, so the
-     * vehicle never opens on a refused trip.
+     * Unlock for immediate use or of the user's reserved vehicle (BR5): requires a verified
+     * email (BR2), checks the vehicle rules, refuses a user with a pending payment (BR8),
+     * requires a linked card (BR2), records the request, authorizes the deposit (BR16) and only
+     * then sends the unlock command, so the vehicle never opens on a refused trip.
      * The trip only starts when the lock opens (BR7).
      */
     @Transactional
     public Trip requestUnlock(String username, String vehicleCode) {
+        accountService.requireVerifiedEmail(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
         if (tripRepository.existsByUsernameAndStatusIn(username, ConventionalUseRules.TRIP_IN_PROGRESS)) {

@@ -1,20 +1,22 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
-import static io.restassured.RestAssured.given;
-import static io.restassured.config.JsonConfig.jsonConfig;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.RestAssured;
+import static io.restassured.RestAssured.given;
+import static io.restassured.config.JsonConfig.jsonConfig;
 import io.restassured.path.json.JsonPath;
 import io.restassured.path.json.config.JsonPathConfig;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
@@ -22,6 +24,9 @@ import pt.ua.tqs.flexmotion_cycles.domain.Station;
 
 
 public class EndTripSteps {
+
+    private static final String USERNAME = TestAccounts.INES;
+
     /** Metres in one degree of latitude, on the same Earth radius as GeoPoint (6 371 km). */
     private static final double METRES_PER_DEGREE_OF_LATITUDE = 111_195;
 
@@ -29,20 +34,17 @@ public class EndTripSteps {
     private final FakeTelemetryAdapter telemetry;
     private final JdbcTemplate jdbcTemplate;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     public EndTripSteps(StationRepository stationRepository, FakeTelemetryAdapter telemetry,
             JdbcTemplate jdbcTemplate,
             @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            TestAccounts accounts) {
         this.stationRepository = stationRepository;
         this.telemetry = telemetry;
         this.jdbcTemplate = jdbcTemplate;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = accounts;
     }
 
     @When("the telemetry reports the lock of {string} closed at {string} at {string}")
@@ -83,7 +85,7 @@ public class EndTripSteps {
         JsonPath trip = given().port(port)
                 .config(RestAssured.config().jsonConfig(
                         jsonConfig().numberReturnType(JsonPathConfig.NumberReturnType.BIG_DECIMAL)))
-                .auth().preemptive().basic(username, password)
+                .auth().oauth2(accounts.tokenOf(USERNAME))
                 .when().get("/api/trips/" + tripIdOf(code))
                 .then().statusCode(HttpStatus.OK.value())
                 .extract().jsonPath();

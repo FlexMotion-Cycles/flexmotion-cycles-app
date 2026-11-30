@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class ReservationService {
     private final ReservationPaymentService reservationPayments;
     private final ReservationProperties properties;
     private final Clock clock;
+    private final AccountService accountService;
     private final PendingPaymentService pendingPayments;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
@@ -37,7 +39,8 @@ public class ReservationService {
             ReservationRepository reservationRepository, TripRepository tripRepository,
             ConventionalVehicleEligibility eligibility,
             ReservationPaymentService reservationPayments, ReservationProperties properties,
-            Clock clock, PendingPaymentService pendingPayments) {
+            Clock clock, AccountService accountService,
+            PendingPaymentService pendingPayments) {
         this.vehicleRepository = vehicleRepository;
         this.reservationRepository = reservationRepository;
         this.tripRepository = tripRepository;
@@ -45,16 +48,19 @@ public class ReservationService {
         this.reservationPayments = reservationPayments;
         this.properties = properties;
         this.clock = clock;
+        this.accountService = accountService;
         this.pendingPayments = pendingPayments;
     }
 
     /**
-     * Holds the vehicle exclusively for the user (BR5) for a fixed fee (BR6); a user with a
-     * pending payment is refused (BR8). The vehicle is loaded with optimistic locking, so of two
-     * concurrent reservations only one commits.
+     * Holds the vehicle exclusively for the user (BR5) for a fixed fee (BR6). The user needs a
+     * verified email and a linked card (BR2); a user with a pending payment is refused (BR8).
+     * The vehicle is loaded with optimistic locking, so of two concurrent reservations only
+     * one commits.
      */
     @Transactional
     public Reservation reserve(String username, String vehicleCode) {
+        accountService.requireVerifiedEmail(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
         Instant now = clock.instant();

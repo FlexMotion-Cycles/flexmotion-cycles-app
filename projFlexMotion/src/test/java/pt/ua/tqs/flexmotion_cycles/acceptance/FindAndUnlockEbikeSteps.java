@@ -1,22 +1,24 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
-import static io.restassured.RestAssured.given;
-import static org.assertj.core.api.Assertions.assertThat;
-
-import io.cucumber.java.en.Given;
-import io.cucumber.java.en.Then;
-import io.cucumber.java.en.When;
-import io.restassured.http.ContentType;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import static io.restassured.RestAssured.given;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
@@ -34,6 +36,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 /** Steps for find_and_unlock_ebike.feature (FM-27): user actions go through the REST API. */
 public class FindAndUnlockEbikeSteps {
 
+    private static final String USERNAME = TestAccounts.INES;
+
     private static final double LATITUDE = 40.6405;
     private static final double LONGITUDE = -8.6538;
     private static final int DOCKED_VEHICLE_BATTERY = 80;
@@ -47,8 +51,7 @@ public class FindAndUnlockEbikeSteps {
     private final FakeTelemetryAdapter telemetry;
     private final JdbcTemplate jdbcTemplate;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     private final Map<String, Station> stations = new HashMap<>();
     private final Map<String, Vehicle> vehicles = new HashMap<>();
@@ -61,8 +64,7 @@ public class FindAndUnlockEbikeSteps {
             TripRepository tripRepository, FakeTelemetryAdapter telemetry,
             JdbcTemplate jdbcTemplate,
             @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            TestAccounts accounts) {
         this.stationRepository = stationRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
@@ -70,8 +72,7 @@ public class FindAndUnlockEbikeSteps {
         this.telemetry = telemetry;
         this.jdbcTemplate = jdbcTemplate;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = accounts;
     }
 
     @Given("a conventional station {string} with capacity {int}")
@@ -118,7 +119,7 @@ public class FindAndUnlockEbikeSteps {
     @When("Inês searches for available e-bikes")
     public void inesSearchesForAvailableEbikes() {
         response = given().port(port)
-                .auth().preemptive().basic(username, password)
+                .auth().oauth2(accounts.tokenOf(USERNAME))
                 .when().get("/api/stations");
     }
 
@@ -128,7 +129,7 @@ public class FindAndUnlockEbikeSteps {
                 .contentType(ContentType.JSON)
                 .body("{\"vehicleCode\": \"" + code + "\"}");
         if (loggedIn) {
-            request = request.auth().preemptive().basic(username, password);
+            request = request.auth().oauth2(accounts.tokenOf(USERNAME));
         }
         response = request.when().post("/api/trips");
     }
@@ -186,7 +187,7 @@ public class FindAndUnlockEbikeSteps {
     public void hasAnActiveTrip(String code, String startedAt) {
         assertThat(tripRepository.findByVehicleCodeAndStatus(code, TripStatus.ACTIVE))
                 .hasValueSatisfying(trip -> {
-                    assertThat(trip.getUsername()).isEqualTo(username);
+                    assertThat(trip.getUsername()).isEqualTo(USERNAME);
                     assertThat(trip.getStartedAt()).isEqualTo(Instant.parse(startedAt));
                 });
     }

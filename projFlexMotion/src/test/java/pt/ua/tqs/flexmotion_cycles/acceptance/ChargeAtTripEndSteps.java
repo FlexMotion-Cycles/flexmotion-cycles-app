@@ -18,6 +18,7 @@ import io.restassured.RestAssured;
 import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
@@ -27,25 +28,22 @@ import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
 /** Steps of US-15 (FM-33): the trip total charged at the end and settling what is pending. */
 public class ChargeAtTripEndSteps {
 
+    private static final String USERNAME = TestAccounts.INES;
     private static final String PENDING_URL = "/api/payments/pending";
 
     private final FakePaymentAdapter payments;
     private final PaymentRepository paymentRepository;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     private Response settleResponse;
 
     public ChargeAtTripEndSteps(FakePaymentAdapter payments, PaymentRepository paymentRepository,
-            @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            @Value("${local.server.port}") int port, TestAccounts accounts) {
         this.payments = payments;
         this.paymentRepository = paymentRepository;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = accounts;
     }
 
     /** The deposit hold still passes; only charges fail (the 4242 card of the scenarios). */
@@ -110,7 +108,7 @@ public class ChargeAtTripEndSteps {
     /** The payment of this type for Inês's trip on the vehicle (one trip per scenario). */
     private Payment paymentOfTrip(PaymentType type, String vehicleCode) {
         return paymentRepository
-                .findByTypeAndTripUsernameAndTripVehicleCode(type, username, vehicleCode)
+                .findByTypeAndTripUsernameAndTripVehicleCode(type, USERNAME, vehicleCode)
                 .orElseThrow();
     }
 
@@ -122,7 +120,7 @@ public class ChargeAtTripEndSteps {
 
     /** Amounts are read as BigDecimal, never as floating point. */
     private RequestSpecification authenticated() {
-        return given().port(port).auth().preemptive().basic(username, password)
+        return given().port(port).auth().oauth2(accounts.tokenOf(USERNAME))
                 .config(RestAssured.config().jsonConfig(
                         jsonConfig().numberReturnType(JsonPathConfig.NumberReturnType.BIG_DECIMAL)));
     }

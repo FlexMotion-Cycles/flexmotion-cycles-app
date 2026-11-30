@@ -48,8 +48,8 @@ function renderAccount(header, user) {
     anonymous.hidden = Boolean(user);
     userArea.hidden = !user;
     if (user) {
-        header.querySelector('[data-account-name]').textContent = user.username;
-        header.querySelector('[data-account-initial]').textContent = user.username.charAt(0);
+        header.querySelector('[data-account-name]').textContent = user.name;
+        header.querySelector('[data-account-initial]').textContent = user.name.charAt(0);
     } else {
         anonymous.setAttribute('href', auth.loginUrl());
     }

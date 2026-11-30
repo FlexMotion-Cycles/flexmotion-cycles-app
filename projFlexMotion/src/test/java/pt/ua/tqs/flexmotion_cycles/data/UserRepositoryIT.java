@@ -24,6 +24,7 @@ class UserRepositoryIT {
 
     private static final LocalDate ADULT_BIRTH_DATE = LocalDate.of(1995, 3, 14);
     private static final String INES_EMAIL = "ines@valeclaro.test";
+    private static final String CONFIRMATION_TOKEN = "one-time-token";
 
     @Autowired
     private UserRepository userRepository;
@@ -70,6 +71,43 @@ class UserRepositoryIT {
 
         assertThatThrownBy(() -> userRepository.saveAndFlush(newUser(INES_EMAIL)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void findsAccountByItsConfirmationToken() {
+        User ines = newUser(INES_EMAIL);
+        ines.awaitEmailConfirmation(CONFIRMATION_TOKEN);
+        userRepository.save(ines);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.findByEmailConfirmationToken(CONFIRMATION_TOKEN))
+                .get()
+                .extracting(User::getEmail)
+                .isEqualTo(INES_EMAIL);
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void usedConfirmationTokenFindsNoAccount() {
+        User ines = newUser(INES_EMAIL);
+        ines.awaitEmailConfirmation(CONFIRMATION_TOKEN);
+        ines.confirmEmail();
+        userRepository.save(ines);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.findByEmailConfirmationToken(CONFIRMATION_TOKEN)).isEmpty();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void tellsWhetherAnEmailIsRegistered() {
+        userRepository.saveAndFlush(newUser(INES_EMAIL));
+
+        assertThat(userRepository.existsByEmail(INES_EMAIL)).isTrue();
+        assertThat(userRepository.existsByEmail("nobody@valeclaro.test")).isFalse();
     }
 
     private static User newUser(String email) {

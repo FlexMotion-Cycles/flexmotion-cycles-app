@@ -1,15 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -17,13 +7,22 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.ReservationProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
@@ -38,6 +37,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationNotFoundException;
@@ -69,6 +69,9 @@ class ReservationServiceTest {
 
     @Mock
     private ReservationPaymentService reservationPayments;
+
+    @Mock
+    private AccountService accountService;
 
     @Mock
     private PendingPaymentService pendingPayments;
@@ -140,6 +143,18 @@ class ReservationServiceTest {
                 .isInstanceOf(PaymentMethodRequiredException.class);
         verify(reservationRepository, never()).save(any());
         assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void refusesUserWithAnUnverifiedEmail() {
+        doThrow(new EmailNotVerifiedException())
+                .when(accountService).requireVerifiedEmail(USERNAME);
+
+        assertThatThrownBy(() -> service.reserve(USERNAME, "EB-01"))
+                .isInstanceOf(EmailNotVerifiedException.class);
+        verify(reservationRepository, never()).save(any());
+        verify(reservationPayments, never()).requireCard(any());
     }
 
     @Test
@@ -355,7 +370,7 @@ class ReservationServiceTest {
         return new ReservationService(vehicleRepository, reservationRepository, tripRepository,
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
                 reservationPayments, RESERVATION, Clock.fixed(now, ZoneOffset.UTC),
-                pendingPayments);
+                accountService, pendingPayments);
     }
 
     /** A vehicle already RESERVED, as it is while its reservation is ACTIVE. */

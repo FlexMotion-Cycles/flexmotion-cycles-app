@@ -28,12 +28,14 @@ const REASON_MESSAGES = {
 };
 
 const REQUIRED_MESSAGES = {
-    username: 'Enter your email or username.',
+    email: 'Enter your email.',
     password: 'Enter your password.',
 };
 
-const LOGIN_REFUSED_MESSAGE = 'The email, username or password is not correct.';
+const LOGIN_REFUSED_MESSAGE = 'The email or password is not correct.';
 const LOGIN_FAILED_MESSAGE = 'We could not log you in. Please try again.';
+const ACCOUNT_LOCKED = 423;
+const MINUTE_MS = 60 * 1000;
 
 const form = document.querySelector('[data-login-form]');
 const submitButton = form.querySelector('[type="submit"]');
@@ -54,14 +56,28 @@ function showNotice() {
     const notice = document.querySelector('[data-login-notice]');
     const user = auth.currentUser();
     const message = REASON_MESSAGES[auth.loginReason()]
-            ?? (user && `You are logged in as ${user.username}. Log in again to switch account.`);
+            ?? (user && `You are logged in as ${user.email}. Log in again to switch account.`);
     if (notice && message) {
         showAlert(notice, message);
     }
 }
 
+/** BR3: the account is locked; the time is rounded up so it is never shown too early. */
+function lockedMessage(lockedUntil) {
+    const end = Date.parse(lockedUntil);
+    if (Number.isNaN(end)) {
+        return 'Too many failed attempts. Please try again in 15 minutes.';
+    }
+    const time = new Date(Math.ceil(end / MINUTE_MS) * MINUTE_MS)
+            .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `Too many failed attempts. You can try again at ${time}.`;
+}
+
 function errorMessage(error) {
     if (error instanceof ApiError) {
+        if (error.status === ACCOUNT_LOCKED) {
+            return lockedMessage(error.problem?.lockedUntil);
+        }
         // ApiError messages are written for users; a 401 here means wrong details.
         return error.isUnauthorized ? LOGIN_REFUSED_MESSAGE : error.message;
     }
@@ -79,7 +95,7 @@ async function logIn(event) {
     }
     setBusy(submitButton, true);
     try {
-        await auth.login(form.elements.username.value.trim(), form.elements.password.value);
+        await auth.login(form.elements.email.value.trim(), form.elements.password.value);
         leavePage(auth.nextPage(AFTER_LOGIN_PAGE));
     } catch (error) {
         setBusy(submitButton, false);

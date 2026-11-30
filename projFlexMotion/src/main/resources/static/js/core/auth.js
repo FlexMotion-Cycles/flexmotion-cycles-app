@@ -1,3 +1,5 @@
+import { api } from './api.js';
+
 const STORAGE_KEY = 'fm.session';
 const LOGIN_PAGE = '/login';
 const NEXT_PARAM = 'next';
@@ -5,22 +7,24 @@ const REASON_PARAM = 'reason';
 
 const listeners = new Set();
 
+/** The stored session, or null when there is none or its token has expired. */
 function readSession() {
+    let session;
     try {
-        return JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
+        session = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
     } catch {
+        session = null;
+    }
+    if (session && !(session.token && Date.parse(session.expiresAt) > Date.now())) {
+        window.sessionStorage.removeItem(STORAGE_KEY);
         return null;
     }
+    return session;
 }
 
 function notify() {
     const user = auth.currentUser();
     listeners.forEach((listener) => listener(user));
-}
-
-function basicAuthorization(username, password) {
-    const bytes = new TextEncoder().encode(`${username}:${password}`);
-    return `Basic ${btoa(String.fromCharCode(...bytes))}`;
 }
 
 /** Only a path on this site, so ?next= cannot send the user to another website. */
@@ -30,12 +34,16 @@ function isSafeLocalPath(path) {
 }
 
 export const auth = {
-    /** Keeps the credentials for this tab. Async so the JWT version can call the API. */
-    async login(username, password) {
-        const session = { username, authorization: basicAuthorization(username, password) };
-        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    /** Logs in through the API (US-01) and keeps the access token for this tab. */
+    async login(email, password) {
+        const session = await api.post('/auth/login', { email, password }, { anonymous: true });
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+            token: session.token,
+            expiresAt: session.expiresAt,
+            user: session.user,
+        }));
         notify();
-        return { username };
+        return session.user;
     },
 
     logout() {
@@ -43,10 +51,9 @@ export const auth = {
         notify();
     },
 
-    /** { username } of the logged-in user, or null. */
+    /** { id, name, email, role } of the logged-in user, or null. */
     currentUser() {
-        const session = readSession();
-        return session ? { username: session.username } : null;
+        return readSession()?.user ?? null;
     },
 
     isLoggedIn() {
@@ -55,7 +62,8 @@ export const auth = {
 
     /** Value of the Authorization header for the API, or null when nobody is logged in. */
     authorizationHeader() {
-        return readSession()?.authorization ?? null;
+        const session = readSession();
+        return session ? `Bearer ${session.token}` : null;
     },
 
     /** Login page URL that brings the user back to the current page afterwards. */

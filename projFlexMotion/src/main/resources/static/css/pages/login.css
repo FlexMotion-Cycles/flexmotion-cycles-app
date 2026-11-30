@@ -1,4 +1,5 @@
-/* Login page: the form card next to an illustrated panel (one column on small screens). */
+/* Login, sign-up and email confirmation pages: the form card next to an illustrated panel
+   (one column on small screens). */
 
 .login {
     display: grid;
@@ -107,4 +108,25 @@
     fill: var(--fm-ink-soft);
     stroke: var(--fm-mint-strong);
     stroke-width: 2;
+}
+/* Sign-up and email confirmation pages (US-01) reuse this layout. */
+@media (min-width: 960px) {
+    .login--single {
+        grid-template-columns: minmax(0, 40rem);
+        justify-content: center;
+    }
+}
+
+.login__switch {
+    margin-top: var(--space-5);
+    color: var(--color-text-muted);
+}
+
+.login__done {
+    max-width: 26rem;
+    margin-top: var(--space-6);
+}
+
+.login__done:focus {
+    outline: none;
 }

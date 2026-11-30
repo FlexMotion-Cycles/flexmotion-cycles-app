@@ -1,18 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,16 +8,28 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
@@ -52,6 +51,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
@@ -89,6 +89,9 @@ class TripServiceTest {
 
     @Mock
     private DepositService depositService;
+
+    @Mock
+    private AccountService accountService;
 
     @Mock
     private TripPaymentService tripPayments;
@@ -425,6 +428,19 @@ class TripServiceTest {
     }
 
     @Test
+    @Requirement("FM-19")
+    void refusesUnlockWhenTheEmailIsNotVerified() {
+        doThrow(new EmailNotVerifiedException())
+                .when(accountService).requireVerifiedEmail(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(EmailNotVerifiedException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
     @Requirement("FM-33")
     void refusesUnlockWhileAPaymentIsPending() {
         vehicleFound("EB-01", VehicleType.E_BIKE, 80);
@@ -506,8 +522,8 @@ class TripServiceTest {
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
-                Clock.fixed(NOW, ZoneOffset.UTC), depositService, tripPayments,
-                pendingPayments);
+                Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
+                tripPayments, pendingPayments);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

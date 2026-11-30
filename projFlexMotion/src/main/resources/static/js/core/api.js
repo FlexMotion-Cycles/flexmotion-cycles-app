@@ -73,11 +73,7 @@ function toApiError(status, body) {
 }
 
 function send(method, path, body, authorization, signal) {
-    const headers = {
-        Accept: 'application/json',
-        // Asks Spring Security for a plain 401 instead of the browser's Basic login popup.
-        'X-Requested-With': 'XMLHttpRequest',
-    };
+    const headers = { Accept: 'application/json' };
     if (authorization) {
         headers.Authorization = authorization;
     }
@@ -92,10 +88,11 @@ function send(method, path, body, authorization, signal) {
     });
 }
 
-async function request(method, path, { body, signal } = {}) {
+
+async function request(method, path, { body, signal, anonymous = false } = {}) {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    const authorization = auth.authorizationHeader();
+    const authorization = anonymous ? null : auth.authorizationHeader();
     let response;
     try {
         response = await send(method, path, body, authorization, combinedSignal);
