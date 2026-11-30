@@ -1,0 +1,110 @@
+/* Login page: the form card next to an illustrated panel (one column on small screens). */
+
+.login {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: clamp(var(--space-6), 6vw, var(--space-8));
+}
+
+@media (min-width: 960px) {
+    .login {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+}
+
+.login__panel {
+    padding: clamp(var(--space-5), 5vw, var(--space-8));
+    border-radius: var(--radius-xl);
+}
+
+.login__title {
+    margin-block: var(--space-3);
+}
+
+.login__notice {
+    max-width: 26rem;
+    margin-top: var(--space-5);
+}
+
+.login__form {
+    max-width: 26rem;
+    margin-top: var(--space-6);
+}
+
+.login__form .btn {
+    margin-top: var(--space-6);
+}
+
+/* Illustrated panel */
+.login__aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: clamp(var(--space-5), 4vw, var(--space-7));
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+}
+
+.login__aside-title {
+    font-size: var(--text-xl);
+}
+
+.login__services {
+    display: grid;
+    gap: var(--space-4);
+    padding: 0;
+    list-style: none;
+    color: var(--fm-mint);
+    font-size: var(--text-sm);
+}
+
+.login__services strong {
+    display: block;
+    color: var(--fm-paper);
+    font-size: var(--text-md);
+}
+
+/* Map illustration (decorative, animated by js/pages/login.js) */
+.login-map {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+}
+
+.login-map__river {
+    fill: none;
+    stroke: var(--color-line-on-dark);
+    stroke-width: 24;
+    stroke-linecap: round;
+}
+
+.login-map__road {
+    fill: none;
+    stroke: var(--fm-ink-soft);
+    stroke-width: 12;
+}
+
+.login-map__route {
+    fill: none;
+    stroke: var(--fm-sand);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.login-map__station {
+    fill: var(--fm-mint);
+    stroke: var(--fm-ink);
+    stroke-width: 4;
+}
+
+.login-map__station--goal {
+    fill: var(--fm-sand);
+}
+
+.login-map__station--muted {
+    fill: var(--fm-ink-soft);
+    stroke: var(--fm-mint-strong);
+    stroke-width: 2;
+}

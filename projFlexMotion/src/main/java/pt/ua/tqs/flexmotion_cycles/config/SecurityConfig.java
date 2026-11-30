@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.config;
 
+import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -11,6 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
+import jakarta.servlet.DispatcherType;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 
 /**
@@ -21,6 +23,9 @@ import pt.ua.tqs.flexmotion_cycles.domain.Role;
 @Configuration
 public class SecurityConfig {
 
+    /** Web UI pages: public shells, their data comes from the (protected) REST API. */
+    private static final String[] PUBLIC_PAGES = {"/", "/login", "/stations"};
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Stateless REST API authenticated per request, no session cookie to protect.
@@ -28,10 +33,16 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
+                        // Error pages (404, 500) of public requests must not turn into 401.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Used by the Docker Compose and CI health checks.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                                 .permitAll()
+                        // CSS, JS, images and favicon of the web UI.
+                        .requestMatchers(PathRequest.toStaticResources().atCommonLocations())
+                                .permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_PAGES).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/stations/**").hasRole(Role.END_USER.name())
                         .requestMatchers("/api/stations/**", "/api/vehicles/**")
                                 .hasRole(Role.OPERATOR.name())
