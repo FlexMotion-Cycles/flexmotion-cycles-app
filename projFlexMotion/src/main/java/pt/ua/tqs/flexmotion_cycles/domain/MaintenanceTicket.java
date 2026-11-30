@@ -48,6 +48,10 @@ public class MaintenanceTicket {
     @JoinColumn(name = "trip_id")
     private Trip trip;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "technician_id")
+    private User technician;
+
     protected MaintenanceTicket() {
         // Required by JPA.
     }
@@ -87,6 +91,13 @@ public class MaintenanceTicket {
         return ticket;
     }
 
+    public void assignTo(User technician) {
+        if (status == TicketStatus.CLOSED) {
+            throw new IllegalStateException("Ticket " + id + " is already closed");
+        }
+        this.technician = technician;
+    }
+
     public Long getId() {
         return id;
     }
@@ -121,5 +132,9 @@ public class MaintenanceTicket {
 
     public Trip getTrip() {
         return trip;
+    }
+
+    public User getTechnician() {
+        return technician;
     }
 }

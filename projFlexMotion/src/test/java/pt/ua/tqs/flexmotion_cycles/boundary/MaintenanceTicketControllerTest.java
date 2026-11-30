@@ -3,11 +3,13 @@ package pt.ua.tqs.flexmotion_cycles.boundary;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +24,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.SecurityConfig;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.MaintenanceTicketService;
@@ -46,10 +50,7 @@ class MaintenanceTicketControllerTest {
     @WithMockUser(username = "sofia", roles = "OPERATOR")
     @Requirement("FM-38")
     void operatorOpensTicket() throws Exception {
-        when(maintenanceTicketService.openByStaff("EB-01", DESCRIPTION))
-                .thenReturn(MaintenanceTicket.forStaff(
-                        new Vehicle("EB-01", VehicleType.E_BIKE, null), DESCRIPTION,
-                        Instant.parse("2026-11-30T10:00:00Z"), Duration.ofHours(48)));
+        when(maintenanceTicketService.openByStaff("EB-01", DESCRIPTION)).thenReturn(staffTicket());
 
         open()
                 .andExpect(status().isCreated())
@@ -64,6 +65,28 @@ class MaintenanceTicketControllerTest {
         open().andExpect(status().isForbidden());
 
         verifyNoInteractions(maintenanceTicketService);
+    }
+
+    @Test
+    @WithMockUser(username = "sofia", roles = "OPERATOR")
+    @Requirement("FM-38")
+    void operatorAssignsTechnician() throws Exception {
+        User bruno = new User("Bruno", "bruno@flexmotion.test", "hash", LocalDate.of(1990, 1, 1));
+        bruno.changeRole(Role.OPERATOR);
+        MaintenanceTicket ticket = staffTicket();
+        ticket.assignTo(bruno);
+        when(maintenanceTicketService.assignTechnician(1L, 2L)).thenReturn(ticket);
+
+        mockMvc.perform(put("/api/maintenance-tickets/{id}/technician", 1L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technicianId\": 2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.technician").value("bruno@flexmotion.test"));
+    }
+
+    private static MaintenanceTicket staffTicket() {
+        return MaintenanceTicket.forStaff(new Vehicle("EB-01", VehicleType.E_BIKE, null),
+                DESCRIPTION, Instant.parse("2026-11-30T10:00:00Z"), Duration.ofHours(48));
     }
 
     private ResultActions open() throws Exception {

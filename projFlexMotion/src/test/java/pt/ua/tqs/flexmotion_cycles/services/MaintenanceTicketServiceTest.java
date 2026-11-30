@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
@@ -24,16 +25,20 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +57,9 @@ class MaintenanceTicketServiceTest {
 
     @Mock
     private VehicleRepository vehicleRepository;
+
+    @Mock
+    private UserRepository userRepository;
 
     @Mock
     private MaintenanceTicketRepository maintenanceTicketRepository;
@@ -129,6 +137,44 @@ class MaintenanceTicketServiceTest {
         assertThat(vehicle.getState()).isEqualTo(VehicleState.MAINTENANCE);
     }
 
+    @Test
+    @Requirement("FM-38")
+    void assignsAnOperatorAsTechnician() {
+        MaintenanceTicket ticket = staffTicketWithId(1L);
+        User bruno = user("bruno@flexmotion.test", Role.OPERATOR);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bruno));
+
+        serviceAt(STARTED_AT).assignTechnician(1L, 2L);
+
+        assertThat(ticket.getTechnician()).isSameAs(bruno);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void refusesTechnicianWhoIsNotAnOperator() {
+        MaintenanceTicket ticket = staffTicketWithId(1L);
+        when(userRepository.findById(3L))
+                .thenReturn(Optional.of(user("ines@flexmotion.test", Role.END_USER)));
+        MaintenanceTicketService service = serviceAt(STARTED_AT);
+
+        assertThatThrownBy(() -> service.assignTechnician(1L, 3L))
+                .isInstanceOf(TechnicianNotEligibleException.class);
+        assertThat(ticket.getTechnician()).isNull();
+    }
+
+    private MaintenanceTicket staffTicketWithId(Long id) {
+        MaintenanceTicket ticket = MaintenanceTicket.forStaff(vehicle, DESCRIPTION, STARTED_AT,
+                Duration.ofHours(48));
+        when(maintenanceTicketRepository.findById(id)).thenReturn(Optional.of(ticket));
+        return ticket;
+    }
+
+    private static User user(String email, Role role) {
+        User user = new User("Test", email, "hash", LocalDate.of(1990, 1, 1));
+        user.changeRole(role);
+        return user;
+    }
+
     private void activeTrip() {
         Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
         trip.start(STARTED_AT);
@@ -144,7 +190,7 @@ class MaintenanceTicketServiceTest {
     }
 
     private MaintenanceTicketService serviceAt(Instant now) {
-        return new MaintenanceTicketService(tripRepository, vehicleRepository,
+        return new MaintenanceTicketService(tripRepository, vehicleRepository, userRepository,
                 maintenanceTicketRepository,
                 new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES),
                 Clock.fixed(now, ZoneOffset.UTC));

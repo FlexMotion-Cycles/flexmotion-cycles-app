@@ -9,31 +9,39 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 
 @Service
 public class MaintenanceTicketService {
 
     private final TripRepository tripRepository;
     private final VehicleRepository vehicleRepository;
+    private final UserRepository userRepository;
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final MaintenanceProperties maintenanceProperties;
     private final Clock clock;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public MaintenanceTicketService(TripRepository tripRepository,
-            VehicleRepository vehicleRepository,
+            VehicleRepository vehicleRepository, UserRepository userRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             MaintenanceProperties maintenanceProperties, Clock clock) {
         this.tripRepository = tripRepository;
         this.vehicleRepository = vehicleRepository;
+        this.userRepository = userRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.maintenanceProperties = maintenanceProperties;
         this.clock = clock;
@@ -64,6 +72,23 @@ public class MaintenanceTicketService {
                         maintenanceProperties.ticketSla()));
         moveToMaintenanceIfAvailable(vehicle);
         return ticket;
+    }
+
+    @Transactional
+    public MaintenanceTicket assignTechnician(Long ticketId, Long technicianId) {
+        MaintenanceTicket ticket = findTicket(ticketId);
+        User technician = userRepository.findById(technicianId)
+                .orElseThrow(() -> new UserNotFoundException(technicianId));
+        if (technician.getRole() != Role.OPERATOR) {
+            throw new TechnicianNotEligibleException(technicianId);
+        }
+        ticket.assignTo(technician);
+        return ticket;
+    }
+
+    private MaintenanceTicket findTicket(Long ticketId) {
+        return maintenanceTicketRepository.findById(ticketId)
+                .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
     }
 
     private void moveToMaintenanceIfAvailable(Vehicle vehicle) {
