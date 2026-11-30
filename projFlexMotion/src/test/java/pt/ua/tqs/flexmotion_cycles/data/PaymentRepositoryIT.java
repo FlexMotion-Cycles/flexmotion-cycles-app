@@ -3,6 +3,7 @@ package pt.ua.tqs.flexmotion_cycles.data;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
+import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
@@ -32,6 +34,9 @@ class PaymentRepositoryIT {
 
     private static final Instant REQUESTED_AT = Instant.parse("2026-11-22T10:00:00Z");
     private static final BigDecimal DEPOSIT = new BigDecimal("10.00");
+    private static final BigDecimal PENDING_REMAINDER = new BigDecimal("0.15");
+    private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
+    private static final Duration HOLD = Duration.ofMinutes(15);
 
     private final PaymentRepository paymentRepository;
     private final TestEntityManager entityManager;
@@ -78,6 +83,82 @@ class PaymentRepositoryIT {
                 PaymentType.DEPOSIT, PaymentStatus.AUTHORIZED, "ines")).isFalse();
         assertThat(paymentRepository.existsByTypeAndStatusAndTripUsername(
                 PaymentType.DEPOSIT, PaymentStatus.AUTHORIZED, "rui")).isTrue();
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void findsThePaymentOfATypeForAGivenTrip() {
+        Payment deposit = persistDeposit("ines", "EB-01", PaymentStatus.AUTHORIZED);
+        persistDeposit("ines", "EB-02", PaymentStatus.AUTHORIZED);
+        entityManager.clear();
+        Trip trip = entityManager.find(Trip.class, deposit.getTrip().getId());
+
+        assertThat(paymentRepository.findByTripAndType(trip, PaymentType.DEPOSIT))
+                .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(deposit.getId()));
+        assertThat(paymentRepository.findByTripAndType(trip, PaymentType.TRIP)).isEmpty();
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void aDeclinedReservationFeeIsAPendingPaymentOfItsUser() {
+        persistDeclinedReservationFee("ines", "EB-01", REQUESTED_AT);
+        persistDeposit("rui", "EB-02", PaymentStatus.AUTHORIZED);
+
+        assertThat(paymentRepository.existsByStatusAndPaymentMethodUsername(
+                PaymentStatus.DECLINED, "ines")).isTrue();
+        assertThat(paymentRepository.existsByStatusAndPaymentMethodUsername(
+                PaymentStatus.DECLINED, "rui")).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void listsOnlyTheUsersDeclinedPaymentsOldestFirst() {
+        Payment tripPayment = persistDeclinedTripPayment("ines", "EB-01", REQUESTED_AT.plusSeconds(3600));
+        Payment fee = persistDeclinedReservationFee("ines", "EB-02", REQUESTED_AT);
+        persistDeposit("ines", "EB-03", PaymentStatus.AUTHORIZED);
+        persistDeclinedTripPayment("rui", "EB-04", REQUESTED_AT);
+
+        assertThat(paymentRepository.findByStatusAndPaymentMethodUsernameOrderByCreatedAtAsc(
+                PaymentStatus.DECLINED, "ines"))
+                .extracting(Payment::getId)
+                .containsExactly(fee.getId(), tripPayment.getId());
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void findsAPaymentOnlyForTheUserWhoOwesIt() {
+        Payment payment = persistDeclinedTripPayment("ines", "EB-01", REQUESTED_AT);
+
+        assertThat(paymentRepository.findByIdAndPaymentMethodUsername(payment.getId(), "ines"))
+                .isPresent();
+        assertThat(paymentRepository.findByIdAndPaymentMethodUsername(payment.getId(), "rui"))
+                .isEmpty();
+    }
+
+    private Payment persistDeclinedTripPayment(String username, String vehicleCode,
+            Instant createdAt) {
+        Vehicle vehicle = entityManager.persist(
+                new Vehicle(vehicleCode, VehicleType.E_BIKE, 80, central));
+        Trip trip = entityManager.persist(new Trip(username, vehicle, REQUESTED_AT));
+        PaymentMethod card = entityManager.persist(
+                new PaymentMethod(username, "pm_gateway_" + vehicleCode, "4242"));
+        Payment payment = new Payment(PaymentType.TRIP, PENDING_REMAINDER, card, trip, createdAt);
+        payment.markDeclined();
+        return entityManager.persistFlushFind(payment);
+    }
+
+    private Payment persistDeclinedReservationFee(String username, String vehicleCode,
+            Instant createdAt) {
+        Vehicle vehicle = entityManager.persist(
+                new Vehicle(vehicleCode, VehicleType.E_BIKE, 80, central));
+        Reservation reservation = entityManager.persist(
+                new Reservation(username, vehicle, createdAt, HOLD, RESERVATION_FEE));
+        PaymentMethod card = entityManager.persist(
+                new PaymentMethod(username, "pm_gateway_" + vehicleCode, "4242"));
+        Payment fee = new Payment(PaymentType.RESERVATION_FEE, RESERVATION_FEE, card,
+                reservation, createdAt);
+        fee.markDeclined();
+        return entityManager.persistFlushFind(fee);
     }
 
     private Payment persistDeposit(String username, String vehicleCode, PaymentStatus status) {
