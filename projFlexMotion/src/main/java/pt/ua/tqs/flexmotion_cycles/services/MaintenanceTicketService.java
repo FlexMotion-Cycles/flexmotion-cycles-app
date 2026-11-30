@@ -21,6 +21,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 
@@ -83,6 +84,21 @@ public class MaintenanceTicketService {
             throw new TechnicianNotEligibleException(technicianId);
         }
         ticket.assignTo(technician);
+        return ticket;
+    }
+
+    @Transactional
+    public MaintenanceTicket close(String technicianEmail, Long ticketId) {
+        MaintenanceTicket ticket = findTicket(ticketId);
+        User technician = ticket.getTechnician();
+        if (technician == null || !technician.getEmail().equals(technicianEmail)) {
+            throw new TicketCloseNotAllowedException(ticketId);
+        }
+        ticket.close(clock.instant());
+        Vehicle vehicle = ticket.getVehicle();
+        if (vehicle.getState() == VehicleState.MAINTENANCE) {
+            lifecycle.apply(vehicle, VehicleState.AVAILABLE);
+        }
         return ticket;
     }
 

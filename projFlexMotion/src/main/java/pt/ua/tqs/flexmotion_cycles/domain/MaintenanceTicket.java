@@ -52,6 +52,8 @@ public class MaintenanceTicket {
     @JoinColumn(name = "technician_id")
     private User technician;
 
+    private Instant closedAt;
+
     protected MaintenanceTicket() {
         // Required by JPA.
     }
@@ -98,6 +100,14 @@ public class MaintenanceTicket {
         this.technician = technician;
     }
 
+    public void close(Instant closedAt) {
+        if (status == TicketStatus.CLOSED) {
+            throw new IllegalStateException("Ticket " + id + " is already closed");
+        }
+        this.status = TicketStatus.CLOSED;
+        this.closedAt = closedAt;
+    }
+
     public Long getId() {
         return id;
     }
@@ -136,5 +146,9 @@ public class MaintenanceTicket {
 
     public User getTechnician() {
         return technician;
+    }
+
+    public Instant getClosedAt() {
+        return closedAt;
     }
 }

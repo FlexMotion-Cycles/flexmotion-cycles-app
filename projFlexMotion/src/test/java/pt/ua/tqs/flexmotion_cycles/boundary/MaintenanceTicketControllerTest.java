@@ -84,6 +84,19 @@ class MaintenanceTicketControllerTest {
                 .andExpect(jsonPath("$.technician").value("bruno@flexmotion.test"));
     }
 
+    @Test
+    @WithMockUser(username = "bruno@flexmotion.test", roles = "OPERATOR")
+    @Requirement("FM-38")
+    void technicianClosesTicket() throws Exception {
+        MaintenanceTicket ticket = staffTicket();
+        ticket.close(Instant.parse("2026-11-30T12:00:00Z"));
+        when(maintenanceTicketService.close("bruno@flexmotion.test", 1L)).thenReturn(ticket);
+
+        mockMvc.perform(post("/api/maintenance-tickets/{id}/close", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
     private static MaintenanceTicket staffTicket() {
         return MaintenanceTicket.forStaff(new Vehicle("EB-01", VehicleType.E_BIKE, null),
                 DESCRIPTION, Instant.parse("2026-11-30T10:00:00Z"), Duration.ofHours(48));

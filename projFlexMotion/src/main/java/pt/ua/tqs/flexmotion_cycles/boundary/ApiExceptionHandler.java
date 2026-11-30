@@ -24,6 +24,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleNotAssignableExceptio
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 
@@ -80,8 +81,8 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    @ExceptionHandler(RoleChangeNotAllowedException.class)
-    ProblemDetail handleRoleChangeNotAllowed(RoleChangeNotAllowedException exception) {
+    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class})
+    ProblemDetail handleRoleChangeNotAllowed(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 

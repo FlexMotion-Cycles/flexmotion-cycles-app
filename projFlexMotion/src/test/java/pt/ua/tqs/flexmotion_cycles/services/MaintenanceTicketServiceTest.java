@@ -29,6 +29,7 @@ import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
@@ -39,6 +40,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
@@ -160,6 +162,32 @@ class MaintenanceTicketServiceTest {
         assertThatThrownBy(() -> service.assignTechnician(1L, 3L))
                 .isInstanceOf(TechnicianNotEligibleException.class);
         assertThat(ticket.getTechnician()).isNull();
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void assignedTechnicianClosesTicketAndVehicleIsAvailable() {
+        MaintenanceTicket ticket = staffTicketWithId(1L);
+        ticket.assignTo(user("bruno@flexmotion.test", Role.OPERATOR));
+        vehicle.setState(VehicleState.MAINTENANCE);
+
+        serviceAt(ENDED_AT).close("bruno@flexmotion.test", 1L);
+
+        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
+        assertThat(ticket.getClosedAt()).isEqualTo(ENDED_AT);
+        assertThat(vehicle.getState()).isEqualTo(VehicleState.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void otherOperatorCannotCloseTicket() {
+        MaintenanceTicket ticket = staffTicketWithId(1L);
+        ticket.assignTo(user("bruno@flexmotion.test", Role.OPERATOR));
+        MaintenanceTicketService service = serviceAt(ENDED_AT);
+
+        assertThatThrownBy(() -> service.close("sofia@flexmotion.test", 1L))
+                .isInstanceOf(TicketCloseNotAllowedException.class);
+        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
     }
 
     private MaintenanceTicket staffTicketWithId(Long id) {

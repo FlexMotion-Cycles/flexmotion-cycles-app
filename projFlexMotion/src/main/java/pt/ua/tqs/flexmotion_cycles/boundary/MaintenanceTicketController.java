@@ -1,5 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import java.security.Principal;
+
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +29,12 @@ public class MaintenanceTicketController {
     public MaintenanceTicketDto open(@Valid @RequestBody MaintenanceTicketRequest request) {
         return MaintenanceTicketDto.from(maintenanceTicketService.openByStaff(
                 request.vehicleCode(), request.description()));
+    }
+
+    @PostMapping("/{id}/close")
+    public MaintenanceTicketDto close(@PathVariable Long id, Principal principal) {
+        return MaintenanceTicketDto.from(
+                maintenanceTicketService.close(principal.getName(), id));
     }
 
     @PutMapping("/{id}/technician")
