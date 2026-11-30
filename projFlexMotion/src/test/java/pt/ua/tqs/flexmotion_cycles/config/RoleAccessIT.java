@@ -47,6 +47,8 @@ class RoleAccessIT {
         UNLOCK_VEHICLE(HttpMethod.POST, "/api/trips", Role.END_USER),
         VIEW_TRIP(HttpMethod.GET, "/api/trips/" + ANY_ID, Role.END_USER),
         RESERVE_VEHICLE(HttpMethod.POST, "/api/reservations", Role.END_USER),
+        LIST_PENDING_PAYMENTS(HttpMethod.GET, "/api/payments/pending", Role.END_USER),
+        SETTLE_PAYMENT(HttpMethod.POST, "/api/payments/" + ANY_ID + "/settle", Role.END_USER),
         CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN);
 
         private final HttpMethod method;

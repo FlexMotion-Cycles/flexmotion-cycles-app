@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +42,7 @@ public class FindAndUnlockEbikeSteps {
     private static final double LONGITUDE = -8.6538;
     private static final int DOCKED_VEHICLE_BATTERY = 80;
     private static final Instant TICKET_OPENED_AT = Instant.parse("2026-11-22T09:00:00Z");
+    private static final Duration TICKET_SLA = Duration.ofHours(48);
 
     private final StationRepository stationRepository;
     private final VehicleRepository vehicleRepository;
@@ -97,7 +99,8 @@ public class FindAndUnlockEbikeSteps {
     @Given("{string} has an open maintenance ticket")
     public void hasAnOpenMaintenanceTicket(String code) {
         maintenanceTicketRepository.save(
-                new MaintenanceTicket(vehicles.get(code), TicketOrigin.STAFF, TICKET_OPENED_AT));
+                new MaintenanceTicket(vehicles.get(code), TicketOrigin.STAFF, TICKET_OPENED_AT,
+                        TICKET_SLA));
     }
 
     @Given("{int} vehicles are docked at {string}")

@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -197,7 +198,7 @@ class VehicleRepositoryIT {
     void excludesVehicleWithOpenTicket() {
         Vehicle vehicle = persistVehicle("EB-03", VehicleType.E_BIKE, 80);
         entityManager.persist(new MaintenanceTicket(vehicle, TicketOrigin.STAFF,
-                Instant.parse("2026-11-22T09:00:00Z")));
+                Instant.parse("2026-11-22T09:00:00Z"), Duration.ofHours(48)));
 
         assertThat(findEligibleCodes()).isEmpty();
     }

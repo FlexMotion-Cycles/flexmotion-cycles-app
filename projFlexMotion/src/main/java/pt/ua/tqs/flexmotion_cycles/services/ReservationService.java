@@ -32,13 +32,15 @@ public class ReservationService {
     private final ReservationProperties properties;
     private final Clock clock;
     private final AccountService accountService;
+    private final PendingPaymentService pendingPayments;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public ReservationService(VehicleRepository vehicleRepository,
             ReservationRepository reservationRepository, TripRepository tripRepository,
             ConventionalVehicleEligibility eligibility,
             ReservationPaymentService reservationPayments, ReservationProperties properties,
-            Clock clock, AccountService accountService) {
+            Clock clock, AccountService accountService,
+            PendingPaymentService pendingPayments) {
         this.vehicleRepository = vehicleRepository;
         this.reservationRepository = reservationRepository;
         this.tripRepository = tripRepository;
@@ -47,12 +49,14 @@ public class ReservationService {
         this.properties = properties;
         this.clock = clock;
         this.accountService = accountService;
+        this.pendingPayments = pendingPayments;
     }
 
     /**
      * Holds the vehicle exclusively for the user (BR5) for a fixed fee (BR6). The user needs a
-     * verified email and a linked card (BR2). The vehicle is loaded with optimistic locking, so
-     * of two concurrent reservations only one commits.
+     * verified email and a linked card (BR2); a user with a pending payment is refused (BR8).
+     * The vehicle is loaded with optimistic locking, so of two concurrent reservations only
+     * one commits.
      */
     @Transactional
     public Reservation reserve(String username, String vehicleCode) {
@@ -78,6 +82,7 @@ public class ReservationService {
         if (!eligibility.isEligible(vehicle)) {
             throw new ReservationRefusedException("Vehicle " + vehicleCode + " cannot be reserved");
         }
+        pendingPayments.requireNoPendingPayment(username);
         reservationPayments.requireCard(username);
         lifecycle.apply(vehicle, VehicleState.RESERVED);
         return reservationRepository.save(

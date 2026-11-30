@@ -39,6 +39,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationRefusedException;
 
@@ -71,6 +72,9 @@ class ReservationServiceTest {
 
     @Mock
     private AccountService accountService;
+
+    @Mock
+    private PendingPaymentService pendingPayments;
 
     private ReservationService service;
     private Station central;
@@ -342,6 +346,19 @@ class ReservationServiceTest {
     }
 
     /** The given user's ACTIVE reservation, found as the one holding the vehicle. */
+    @Test
+    @Requirement("FM-33")
+    void refusesReservationWhileAPaymentIsPending() {
+        Vehicle ebike = vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        doThrow(new PendingPaymentException()).when(pendingPayments)
+                .requireNoPendingPayment(USERNAME);
+
+        assertThatThrownBy(() -> service.reserve(USERNAME, "EB-01"))
+                .isInstanceOf(PendingPaymentException.class);
+        verify(reservationRepository, never()).save(any());
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    }
+
     private Reservation holdingReservation(String username, Vehicle vehicle) {
         Reservation reservation = reservedBy(username, vehicle);
         when(reservationRepository.findByVehicleAndStatus(vehicle, ReservationStatus.ACTIVE))
@@ -353,7 +370,7 @@ class ReservationServiceTest {
         return new ReservationService(vehicleRepository, reservationRepository, tripRepository,
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
                 reservationPayments, RESERVATION, Clock.fixed(now, ZoneOffset.UTC),
-                accountService);
+                accountService, pendingPayments);
     }
 
     /** A vehicle already RESERVED, as it is while its reservation is ACTIVE. */

@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
+import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
@@ -17,4 +19,17 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     /** Whether the user has a payment of this type in this state (e.g. a deposit still held). */
     boolean existsByTypeAndStatusAndTripUsername(PaymentType type, PaymentStatus status,
             String username);
+
+    /** The payment of this type for one trip (e.g. the deposit to release or capture, BR16). */
+    Optional<Payment> findByTripAndType(Trip trip, PaymentType type);
+
+    /** BR8: whether the user owes a payment in this state (DECLINED = pending), of any type. */
+    boolean existsByStatusAndPaymentMethodUsername(PaymentStatus status, String username);
+
+    /** The user's payments in this state, oldest first (e.g. the pending ones to settle). */
+    List<Payment> findByStatusAndPaymentMethodUsernameOrderByCreatedAtAsc(PaymentStatus status,
+            String username);
+
+    /** A payment of the user's; another user's is not found, like an unknown one. */
+    Optional<Payment> findByIdAndPaymentMethodUsername(Long id, String username);
 }

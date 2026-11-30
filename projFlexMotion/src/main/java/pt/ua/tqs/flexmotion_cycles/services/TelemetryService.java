@@ -12,6 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -37,19 +38,22 @@ public class TelemetryService {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
     private final double dockingRadiusMeters;
+    private final MaintenanceProperties maintenanceProperties;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public TelemetryService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             ApplicationEventPublisher eventPublisher, Clock clock,
-            @Value("${flexmotion.telemetry.docking-radius-meters}") double dockingRadiusMeters) {
+            @Value("${flexmotion.telemetry.docking-radius-meters}") double dockingRadiusMeters,
+            MaintenanceProperties maintenanceProperties) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
         this.dockingRadiusMeters = dockingRadiusMeters;
+        this.maintenanceProperties = maintenanceProperties;
     }
 
     @EventListener
@@ -83,7 +87,8 @@ public class TelemetryService {
         if (!maintenanceTicketRepository.existsByVehicleAndOriginAndStatus(
                 vehicle, TicketOrigin.FAULT_EVENT, TicketStatus.OPEN)) {
             maintenanceTicketRepository.save(
-                    MaintenanceTicket.forFaultEvent(vehicle, faultCode, clock.instant()));
+                    MaintenanceTicket.forFaultEvent(vehicle, faultCode, clock.instant(),
+                            maintenanceProperties.ticketSla()));
         }
         if (vehicle.getState() == VehicleState.AVAILABLE) {
             lifecycle.apply(vehicle, VehicleState.MAINTENANCE);

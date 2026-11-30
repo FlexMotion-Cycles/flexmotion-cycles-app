@@ -211,3 +211,16 @@ CI green and SonarQube quality gate passing · reviewed and approved by a human 
   Do not read or print `.env` values.
 - Do not generate reports, evidence or test results without running/checking them.
 - Planning and design decisions are made by the team: when in doubt, **ask**.
+
+### Specification-driven generation (AI4)
+
+Only these stories follow the course practice AI4 (an agent produces the change from its
+Gherkin scenarios and/or OpenSpec change proposal, with the acceptance criteria as input):
+
+| Jira | User story |
+|---|---|
+| FM-40 | US-22 Battery-swap tasks |
+| FM-41 | US-23 Rules of use |
+
+Every other story follows the feature workflow of section 6. How the AI4 change reaches its
+pull request is agreed with the team, and written here, before the first of these stories starts.

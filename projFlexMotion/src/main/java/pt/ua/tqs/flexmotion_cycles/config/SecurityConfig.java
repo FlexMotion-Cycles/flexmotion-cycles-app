@@ -59,8 +59,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/stations/**").hasRole(Role.END_USER.name())
                         .requestMatchers("/api/stations/**", "/api/vehicles/**")
                                 .hasRole(Role.OPERATOR.name())
+                        .requestMatchers("/api/maintenance-tickets/**")
+                                .hasRole(Role.OPERATOR.name())
                         .requestMatchers("/api/trips/**", "/api/reservations/**",
-                                "/api/payment-methods/**")
+                                "/api/payment-methods/**", "/api/payments/**")
                                 .hasRole(Role.END_USER.name())
                         .requestMatchers("/api/admin/**")
                                 .hasRole(Role.ADMIN.name())

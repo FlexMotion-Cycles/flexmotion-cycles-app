@@ -1,4 +1,4 @@
-@FM-26
+@FM-26 @US-08
 Feature: Vehicle state from telemetry
   As the operations manager (Sofia)
   I want telemetry to update each vehicle's battery, position, station and lock state,

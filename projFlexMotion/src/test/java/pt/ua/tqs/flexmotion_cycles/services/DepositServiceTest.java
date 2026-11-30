@@ -64,7 +64,7 @@ class DepositServiceTest {
     void setUp() {
         depositService = new DepositService(paymentMethodRepository, paymentRepository,
                 paymentPort, new PaymentProperties(DEPOSIT, "eur"),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), new GatewayCompensation(paymentPort));
         card = new PaymentMethod(INES, "pm_card_visa", "4242");
         Station central = Station.conventional("Central", new GeoPoint(40.6405, -8.6538), 10, 10.0);
         trip = new Trip(INES, new Vehicle("EB-01", VehicleType.E_BIKE, central), NOW);

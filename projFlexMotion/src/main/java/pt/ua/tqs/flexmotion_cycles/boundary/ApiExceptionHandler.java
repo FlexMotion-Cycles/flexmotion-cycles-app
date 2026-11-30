@@ -11,6 +11,7 @@ import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
@@ -18,15 +19,21 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkEx
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.ReservationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleChangeNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleNotAssignableException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.UnderageException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
@@ -38,19 +45,21 @@ public class ApiExceptionHandler {
     static final String LOCKED_UNTIL = "lockedUntil";
 
     @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
-            UserNotFoundException.class, ReservationNotFoundException.class})
+            UserNotFoundException.class, ReservationNotFoundException.class,
+            PaymentNotFoundException.class,
+            MaintenanceTicketNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler(UnlockRefusedException.class)
-    public ProblemDetail handleUnlockRefused(UnlockRefusedException exception) {
+    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class})
+    public ProblemDetail handleUnlockRefused(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    /** The request is valid but the sandbox declined the card (BR2), as Stripe reports it. */
-    @ExceptionHandler(CardDeclinedException.class)
-    public ProblemDetail handleCardDeclined(CardDeclinedException exception) {
+    /** The request is valid but the sandbox declined the card or the charge (BR2, BR8). */
+    @ExceptionHandler({CardDeclinedException.class, PaymentDeclinedException.class})
+    public ProblemDetail handleCardDeclined(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.PAYMENT_REQUIRED, exception.getMessage());
     }
@@ -81,18 +90,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler({StationFullException.class, DuplicateVehicleCodeException.class,
             InvalidStateTransitionException.class, ReservationRefusedException.class,
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
-            EmailNotVerifiedException.class})
+            EmailNotVerifiedException.class, PendingPaymentException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    @ExceptionHandler(RoleChangeNotAllowedException.class)
-    ProblemDetail handleRoleChangeNotAllowed(RoleChangeNotAllowedException exception) {
+    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class})
+    ProblemDetail handleRoleChangeNotAllowed(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
-    @ExceptionHandler(RoleNotAssignableException.class)
-    ProblemDetail handleRoleNotAssignable(RoleNotAssignableException exception) {
+    @ExceptionHandler({RoleNotAssignableException.class, TechnicianNotEligibleException.class})
+    ProblemDetail handleRoleNotAssignable(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
