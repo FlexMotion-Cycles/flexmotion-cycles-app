@@ -1,23 +1,25 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
-import static io.restassured.RestAssured.given;
-import static io.restassured.config.JsonConfig.jsonConfig;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.RestAssured;
+import static io.restassured.RestAssured.given;
+import static io.restassured.config.JsonConfig.jsonConfig;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.Response;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.services.PaymentMethodService;
 import pt.ua.tqs.flexmotion_cycles.services.ReservationExpiryScheduler;
@@ -26,6 +28,7 @@ import pt.ua.tqs.flexmotion_cycles.services.ReservationService;
 /** Steps for reserve_ebike.feature (FM-29): Inês acts through the REST API. */
 public class ReservationSteps {
 
+    private static final String USERNAME = TestAccounts.INES;
     private static final String OTHER_USER = "rui";
 
     private final MutableClock clock;
@@ -34,8 +37,7 @@ public class ReservationSteps {
     private final ReservationExpiryScheduler expiryScheduler;
     private final JdbcTemplate jdbcTemplate;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     private Response response;
     private Long reservationId;
@@ -44,16 +46,14 @@ public class ReservationSteps {
             PaymentMethodService paymentMethodService,
             ReservationExpiryScheduler expiryScheduler, JdbcTemplate jdbcTemplate,
             @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            TestAccounts accounts) {
         this.clock = clock;
         this.reservationService = reservationService;
         this.paymentMethodService = paymentMethodService;
         this.expiryScheduler = expiryScheduler;
         this.jdbcTemplate = jdbcTemplate;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = accounts;
     }
 
     @Given("the time is {string}")
@@ -64,7 +64,7 @@ public class ReservationSteps {
     @When("Inês reserves {string}")
     public void inesReserves(String code) {
         response = given().port(port)
-                .auth().preemptive().basic(username, password)
+                .auth().oauth2(accounts.tokenOf(USERNAME))
                 .contentType(ContentType.JSON)
                 .body("{\"vehicleCode\": \"" + code + "\"}")
                 .when().post("/api/reservations");
@@ -79,7 +79,7 @@ public class ReservationSteps {
         assertThat(response.statusCode()).isEqualTo(HttpStatus.CREATED.value());
     }
 
-    /** Through the services: HTTP Basic only has Inês's account until US-01. */
+    /** Through the services: in these scenarios only Inês acts through the API. */
     @Given("another user reserved {string}")
     public void anotherUserReserved(String code) {
         paymentMethodService.link(OTHER_USER, FakePaymentAdapter.APPROVED_CARD);
@@ -124,7 +124,7 @@ public class ReservationSteps {
         return given().port(port)
                 .config(RestAssured.config().jsonConfig(
                         jsonConfig().numberReturnType(JsonPathConfig.NumberReturnType.BIG_DECIMAL)))
-                .auth().preemptive().basic(username, password)
+                .auth().oauth2(accounts.tokenOf(USERNAME))
                 .when().get("/api/reservations/" + reservationId)
                 .then().statusCode(HttpStatus.OK.value())
                 .extract().jsonPath();

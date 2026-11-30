@@ -1,7 +1,9 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Locale;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -120,7 +122,35 @@ public class User {
         return status;
     }
 
+    /** Emails are kept trimmed and in lower case, so "Ines@X.pt" is the account "ines@x.pt". */
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    }
+
     public void changeRole(Role newRole) {
         this.role = newRole;
+    }
+
+    /** BR3: locked before lockedUntil; from that instant on, the account is unlocked. */
+    public boolean isLockedAt(Instant now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    /**
+     * BR3: counts a wrong password. The attempt that reaches maxFailedAttempts locks the
+     * account for lockDuration, and the count starts again for after the lock.
+     */
+    public void registerFailedLogin(Instant now, int maxFailedAttempts, Duration lockDuration) {
+        failedLogins++;
+        if (failedLogins >= maxFailedAttempts) {
+            lockedUntil = now.plus(lockDuration);
+            failedLogins = 0;
+        }
+    }
+
+    /** BR3: a successful login resets the count of failed attempts. */
+    public void registerSuccessfulLogin() {
+        failedLogins = 0;
+        lockedUntil = null;
     }
 }

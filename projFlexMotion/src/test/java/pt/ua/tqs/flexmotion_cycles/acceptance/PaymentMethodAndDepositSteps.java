@@ -1,21 +1,21 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
-import static io.restassured.RestAssured.given;
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import static io.restassured.RestAssured.given;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
@@ -25,6 +25,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
 /** Steps of US-14 (FM-32): linking a card and the deposit held when a trip is requested. */
 public class PaymentMethodAndDepositSteps {
 
+    private static final String USERNAME = TestAccounts.INES;
     private static final String PAYMENT_METHODS_URL = "/api/payment-methods";
 
     /** Sandbox test card behind each last-four in the scenarios (same tokens as Stripe). */
@@ -38,21 +39,18 @@ public class PaymentMethodAndDepositSteps {
     private final FakePaymentAdapter payments;
     private final PaymentRepository paymentRepository;
     private final int port;
-    private final String username;
-    private final String password;
+    private final TestAccounts accounts;
 
     private Response linkResponse;
 
     public PaymentMethodAndDepositSteps(FakePaymentAdapter payments,
             PaymentRepository paymentRepository,
             @Value("${local.server.port}") int port,
-            @Value("${spring.security.user.name}") String username,
-            @Value("${spring.security.user.password}") String password) {
+            TestAccounts accounts) {
         this.payments = payments;
         this.paymentRepository = paymentRepository;
         this.port = port;
-        this.username = username;
-        this.password = password;
+        this.accounts = accounts;
     }
 
     @When("Inês links a card ending in {string} that the payment sandbox accepts")
@@ -95,7 +93,7 @@ public class PaymentMethodAndDepositSteps {
     @Then("a deposit of {bigdecimal} € is held for Inês's trip on {string}")
     public void aDepositIsHeld(BigDecimal amount, String vehicleCode) {
         Payment deposit = paymentRepository
-                .findByTypeAndTripUsernameAndTripVehicleCode(PaymentType.DEPOSIT, username,
+                .findByTypeAndTripUsernameAndTripVehicleCode(PaymentType.DEPOSIT, USERNAME,
                         vehicleCode)
                 .orElseThrow();
         assertThat(deposit.getAmount()).isEqualByComparingTo(amount);
@@ -106,7 +104,7 @@ public class PaymentMethodAndDepositSteps {
     @Then("no deposit is held for Inês")
     public void noDepositIsHeld() {
         assertThat(paymentRepository.existsByTypeAndStatusAndTripUsername(
-                PaymentType.DEPOSIT, PaymentStatus.AUTHORIZED, username)).isFalse();
+                PaymentType.DEPOSIT, PaymentStatus.AUTHORIZED, USERNAME)).isFalse();
         assertThat(payments.openAuthorizations()).isEmpty();
     }
 
@@ -134,6 +132,6 @@ public class PaymentMethodAndDepositSteps {
     }
 
     private RequestSpecification authenticated() {
-        return given().port(port).auth().preemptive().basic(username, password);
+        return given().port(port).auth().oauth2(accounts.tokenOf(USERNAME));
     }
 }

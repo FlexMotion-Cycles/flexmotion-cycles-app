@@ -110,7 +110,8 @@ class WebUiControllerTest {
     void loginPageHasALabelledFormAndItsOwnScript() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("for=\"login-username\"")))
+                .andExpect(content().string(containsString("for=\"login-email\"")))
+                .andExpect(content().string(containsString("autocomplete=\"username\"")))
                 .andExpect(content().string(containsString("autocomplete=\"current-password\"")))
                 .andExpect(content().string(containsString("href=\"/css/pages/login.css\"")))
                 .andExpect(content().string(

@@ -18,16 +18,14 @@
 
             <p class="alert login__notice" role="status" data-login-notice hidden></p>
 
-            <!--/* Until US-01 the only account is spring.security.user (a username), so the
-                   field accepts both; US-01 changes it to email. */-->
             <form class="login__form stack" method="post" data-login-form novalidate
                   data-animate="enter">
                 <div class="field">
-                    <label class="field__label" for="login-username">Email or username</label>
-                    <input class="field__input" id="login-username" name="username" type="text"
+                    <label class="field__label" for="login-email">Email</label>
+                    <input class="field__input" id="login-email" name="email" type="email"
                            autocomplete="username" autocapitalize="none" spellcheck="false"
-                           required aria-describedby="login-username-error">
-                    <p class="field__error" id="login-username-error" hidden></p>
+                           required aria-describedby="login-email-error">
+                    <p class="field__error" id="login-email-error" hidden></p>
                 </div>
                 <div class="field">
                     <label class="field__label" for="login-password">Password</label>

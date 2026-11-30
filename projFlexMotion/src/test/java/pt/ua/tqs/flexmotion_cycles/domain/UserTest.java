@@ -1,5 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,6 +12,9 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 class UserTest {
 
     private static final LocalDate ADULT_BIRTH_DATE = LocalDate.of(1995, 3, 14);
+    private static final int MAX_FAILED_ATTEMPTS = 3;
+    private static final Duration LOCK_DURATION = Duration.ofMinutes(15);
+    private static final Instant LOCKED_AT = Instant.parse("2026-11-30T10:00:00Z");
 
     @Test
     @Requirement("FM-20")
@@ -24,5 +29,69 @@ class UserTest {
     void platformHasExactlyTheFourRolesOfTheStory() {
         assertThat(Role.values()).containsExactlyInAnyOrder(
                 Role.END_USER, Role.OPERATOR, Role.CLIENT_MANAGER, Role.ADMIN);
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void twoFailedLoginsDoNotLockTheAccount() {
+        User user = newUser();
+
+        failLogins(user, MAX_FAILED_ATTEMPTS - 1);
+
+        assertThat(user.getFailedLogins()).isEqualTo(2);
+        assertThat(user.isLockedAt(LOCKED_AT)).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void thirdFailedLoginLocksTheAccountForFifteenMinutes() {
+        User user = newUser();
+
+        failLogins(user, MAX_FAILED_ATTEMPTS);
+
+        assertThat(user.getLockedUntil()).isEqualTo(LOCKED_AT.plus(LOCK_DURATION));
+        assertThat(user.getFailedLogins()).isZero();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void accountIsStillLockedAtFourteenMinutesFiftyNine() {
+        User user = newUser();
+        failLogins(user, MAX_FAILED_ATTEMPTS);
+
+        assertThat(user.isLockedAt(LOCKED_AT.plus(Duration.ofMinutes(14).plusSeconds(59))))
+                .isTrue();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void accountIsUnlockedAtFifteenMinutes() {
+        User user = newUser();
+        failLogins(user, MAX_FAILED_ATTEMPTS);
+
+        assertThat(user.isLockedAt(LOCKED_AT.plus(LOCK_DURATION))).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void successfulLoginResetsTheFailedCount() {
+        User user = newUser();
+        failLogins(user, MAX_FAILED_ATTEMPTS - 1);
+
+        user.registerSuccessfulLogin();
+        failLogins(user, MAX_FAILED_ATTEMPTS - 1);
+
+        assertThat(user.getFailedLogins()).isEqualTo(2);
+        assertThat(user.isLockedAt(LOCKED_AT)).isFalse();
+    }
+
+    private static User newUser() {
+        return new User("Ines", "ines@valeclaro.test", "hashed-password", ADULT_BIRTH_DATE);
+    }
+
+    private static void failLogins(User user, int times) {
+        for (int i = 0; i < times; i++) {
+            user.registerFailedLogin(LOCKED_AT, MAX_FAILED_ATTEMPTS, LOCK_DURATION);
+        }
     }
 }

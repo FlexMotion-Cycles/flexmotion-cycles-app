@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
@@ -27,6 +29,8 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 /** Maps service exceptions to HTTP status codes (RFC 9457 problem details). */
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    static final String LOCKED_UNTIL = "lockedUntil";
 
     @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
             UserNotFoundException.class, ReservationNotFoundException.class})
@@ -84,5 +88,19 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RoleNotAssignableException.class)
     ProblemDetail handleRoleNotAssignable(RoleNotAssignableException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    /** BR3: 423 Locked, with the end of the lock so the page can tell the user when to retry. */
+    @ExceptionHandler(AccountLockedException.class)
+    ProblemDetail handleAccountLocked(AccountLockedException exception) {
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.LOCKED, exception.getMessage());
+        problem.setProperty(LOCKED_UNTIL, exception.getLockedUntil());
+        return problem;
     }
 }
