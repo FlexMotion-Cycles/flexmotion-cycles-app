@@ -1,32 +1,35 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
@@ -34,17 +37,22 @@ import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
+import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,6 +67,7 @@ class TripServiceTest {
     private static final GeoPoint CENTRAL_DOCK = new GeoPoint(40.6405, -8.6538);
     private static final GeoPoint NEAR_CENTRAL = new GeoPoint(40.64054, -8.6538);
     private static final GeoPoint OUTSIDE_CENTRAL = new GeoPoint(40.64055, -8.6538);
+    private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
 
     @Mock
     private VehicleRepository vehicleRepository;
@@ -74,6 +83,21 @@ class TripServiceTest {
 
     @Mock 
     private StationRepository stationRepository;
+
+    @Mock
+    private ReservationService reservationService;
+
+    @Mock
+    private DepositService depositService;
+
+    @Mock
+    private AccountService accountService;
+
+    @Mock
+    private TripPaymentService tripPayments;
+
+    @Mock
+    private PendingPaymentService pendingPayments;
 
     private TripService service;
     private Station central;
@@ -304,6 +328,177 @@ class TripServiceTest {
         assertThatThrownBy(() -> service.findTrip(USERNAME, 7L)).isInstanceOf(TripNotFoundException.class);
     }
 
+    @Test
+    @Requirement("FM-29")
+    void unlockOfOwnReservedVehicleLinksTheTripToTheReservation() {
+        Vehicle ebike = vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        ebike.setState(VehicleState.RESERVED);
+        Reservation reservation = reservationOf(ebike);
+        when(reservationService.fulfilForUnlock(USERNAME, ebike, NOW))
+                .thenReturn(Optional.of(reservation));
+        savedTripsAreReturned();
+
+        Trip trip = service.requestUnlock(USERNAME, "EB-01");
+
+        assertThat(trip.getReservation()).isSameAs(reservation);
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.UNLOCK_REQUESTED);
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+        verify(telemetryPort).sendUnlockCommand("EB-01");
+    }
+
+    @Test
+    @Requirement("FM-29")
+    void refusesVehicleReservedByAnotherUser() {
+        Vehicle ebike = vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        ebike.setState(VehicleState.RESERVED);
+        when(reservationService.fulfilForUnlock(USERNAME, ebike, NOW))
+                .thenThrow(new UnlockRefusedException("Vehicle EB-01 is reserved by another user"));
+
+        assertRefused("EB-01");
+    }
+
+    @Test
+    @Requirement("FM-32")
+    void refusesUnlockWithoutALinkedCard() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        when(depositService.requireDefaultCard(USERNAME))
+                .thenThrow(new UnlockRefusedException("No linked payment method"));
+
+        assertRefused("EB-01");
+    }
+
+    @Test
+    @Requirement("FM-29")
+    void tripFromAReservationAddsItsFeeToTheCost() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        ebike.setState(VehicleState.RESERVED);
+        Instant openedAt = Instant.parse("2026-11-30T07:52:00Z");
+        Instant closedAt = Instant.parse("2026-11-30T08:06:20Z");
+        Trip trip = new Trip(USERNAME, ebike, openedAt, reservationOf(ebike));
+        ebike.startUse();
+        trip.start(openedAt);
+        when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.ACTIVE))
+                .thenReturn(Optional.of(trip));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", closedAt, CENTRAL_DOCK));
+
+        assertThat(trip.getCost().billedMinutes()).isEqualTo(15);
+        assertThat(trip.getCost().reservationFee()).isEqualByComparingTo(RESERVATION_FEE);
+        assertThat(trip.getCost().total()).isEqualByComparingTo("3.75");
+    }
+
+    @Test
+    @Requirement("FM-32")
+    void aDeclinedDepositRefusesTheUnlockBeforeTheVehicleOpens() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        savedTripsAreReturned();
+        PaymentMethod card = cardLinked();
+        when(depositService.authorizeDeposit(any(Trip.class), eq(card)))
+                .thenThrow(new UnlockRefusedException("Deposit declined"));
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(UnlockRefusedException.class);
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
+    @Requirement("FM-32")
+    void authorizesTheDepositOnTheDefaultCardBeforeSendingTheUnlock() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        savedTripsAreReturned();
+        PaymentMethod card = cardLinked();
+
+        Trip trip = service.requestUnlock(USERNAME, "EB-01");
+
+        InOrder order = inOrder(depositService, tripRepository, telemetryPort);
+        order.verify(depositService).requireDefaultCard(USERNAME);
+        order.verify(tripRepository).save(trip);
+        order.verify(depositService).authorizeDeposit(trip, card);
+        order.verify(telemetryPort).sendUnlockCommand("EB-01");
+    }
+
+    @Test
+    @Requirement("FM-32")
+    void aVehicleThatCannotBeUnlockedIsRefusedBeforeCheckingTheCard() {
+        vehicleFound("EB-04", VehicleType.E_BIKE, 19);
+
+        assertRefused("EB-04");
+        verify(depositService, never()).requireDefaultCard(any());
+    }
+
+    @Test
+    @Requirement("FM-19")
+    void refusesUnlockWhenTheEmailIsNotVerified() {
+        doThrow(new EmailNotVerifiedException())
+                .when(accountService).requireVerifiedEmail(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(EmailNotVerifiedException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void refusesUnlockWhileAPaymentIsPending() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        doThrow(new PendingPaymentException()).when(pendingPayments)
+                .requireNoPendingPayment(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(PendingPaymentException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void checksPendingPaymentsBeforeHoldingTheDeposit() {
+        vehicleFound("EB-01", VehicleType.E_BIKE, 80);
+        savedTripsAreReturned();
+        PaymentMethod card = cardLinked();
+
+        Trip trip = service.requestUnlock(USERNAME, "EB-01");
+
+        InOrder order = inOrder(pendingPayments, depositService);
+        order.verify(pendingPayments).requireNoPendingPayment(USERNAME);
+        order.verify(depositService).authorizeDeposit(trip, card);
+    }
+
+    private PaymentMethod cardLinked() {
+        PaymentMethod card = new PaymentMethod(USERNAME, "pm_card_visa", "4242");
+        when(depositService.requireDefaultCard(USERNAME)).thenReturn(card);
+        return card;
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void lockClosingAtADockChargesTheEndedTrip() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-33")
+    void lockClosingOutsideADockChargesNothing() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        verify(tripPayments, never()).chargeTrip(any());
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -323,7 +518,17 @@ class TripServiceTest {
     }
 
     private TripService serviceWithDockRadius(double dockRadiusMeters) {
-        return new TripService(vehicleRepository, maintenanceTicketRepository, tripRepository, stationRepository, telemetryPort, new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters), Clock.fixed(NOW, ZoneOffset.UTC));
+        return new TripService(vehicleRepository,
+                new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
+                reservationService, tripRepository, stationRepository, telemetryPort,
+                new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
+                Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
+                tripPayments, pendingPayments);
+    }
+
+    /** Inês's reservation of the given vehicle, made five minutes before NOW. */
+    private Reservation reservationOf(Vehicle ebike) {
+        return new Reservation(USERNAME, ebike, NOW.minusSeconds(300), Duration.ofMinutes(15), RESERVATION_FEE);
     }
 
     /** A trip whose lock opened at STARTED_AT, returned as the vehicle's active trip. */

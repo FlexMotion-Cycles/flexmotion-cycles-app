@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Create an account · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/login.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='signup')}"/>
+
+<main id="main" tabindex="-1">
+    <div class="container login">
+        <section class="card login__panel" aria-labelledby="signup-title">
+            <p class="eyebrow" data-animate="enter">Your account</p>
+            <h1 id="signup-title" class="login__title" data-animate="enter">Create an account</h1>
+            <p class="lead" data-animate="enter">One account for e-bikes and adapted vehicles.
+                You must be 18 or older.</p>
+
+            <form class="login__form stack" method="post" data-signup-form novalidate
+                  data-animate="enter">
+                <div class="field">
+                    <label class="field__label" for="signup-name">Full name</label>
+                    <input class="field__input" id="signup-name" name="name" type="text"
+                           autocomplete="name" maxlength="100" required
+                           aria-describedby="signup-name-error">
+                    <p class="field__error" id="signup-name-error" hidden></p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="signup-email">Email</label>
+                    <input class="field__input" id="signup-email" name="email" type="email"
+                           autocomplete="email" autocapitalize="none" spellcheck="false"
+                           maxlength="254" required aria-describedby="signup-email-error">
+                    <p class="field__error" id="signup-email-error" hidden></p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="signup-birth-date">Date of birth</label>
+                    <input class="field__input" id="signup-birth-date" name="birthDate"
+                           type="date" autocomplete="bday" required
+                           aria-describedby="signup-birth-date-error">
+                    <p class="field__error" id="signup-birth-date-error" hidden></p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="signup-password">Password</label>
+                    <div class="field__control">
+                        <input class="field__input" id="signup-password" name="password"
+                               type="password" autocomplete="new-password" minlength="8"
+                               maxlength="72" required
+                               aria-describedby="signup-password-hint signup-password-error signup-password-capslock">
+                        <button type="button" class="field__action" data-password-toggle
+                                aria-controls="signup-password">Show</button>
+                    </div>
+                    <p class="field__hint" id="signup-password-hint">At least 8 characters.</p>
+                    <p class="field__hint" id="signup-password-capslock" data-capslock hidden>
+                        Caps Lock is on.</p>
+                    <p class="field__error" id="signup-password-error" hidden></p>
+                </div>
+                <p class="alert alert--error" role="alert" data-signup-error hidden></p>
+                <button type="submit" class="btn btn--primary btn--lg btn--block">
+                    Create account</button>
+            </form>
+
+            <div class="login__done stack" data-signup-done tabindex="-1" hidden>
+                <p class="alert" role="status" data-signup-done-message></p>
+                <p>Open the link in that email before you reserve or unlock an e-bike. You can
+                    already log in and link a card.</p>
+                <a class="btn btn--primary btn--lg" th:href="@{/login}">Go to log in</a>
+            </div>
+
+            <p class="login__switch" data-signup-switch>Already have an account?
+                <a th:href="@{/login}">Log in</a></p>
+        </section>
+
+        <aside class="login__aside surface-dark" aria-labelledby="signup-aside-title">
+            <div class="stack">
+                <h2 id="signup-aside-title" class="login__aside-title">Before your first ride</h2>
+                <ol class="login__services">
+                    <li><strong>Create your account</strong> Name, email, date of birth and a
+                        password with at least 8 characters.</li>
+                    <li><strong>Confirm your email</strong> We send you a link. It works only
+                        once.</li>
+                    <li><strong>Link a card</strong> A deposit is held while you ride and
+                        released when the trip ends.</li>
+                </ol>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/signup.js}"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Log in · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/login.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='login')}"/>
+
+<main id="main" tabindex="-1">
+    <div class="container login">
+        <section class="card login__panel" aria-labelledby="login-title">
+            <p class="eyebrow" data-animate="enter">Your account</p>
+            <h1 id="login-title" class="login__title" data-animate="enter">Log in</h1>
+            <p class="lead" data-animate="enter">Use your FlexMotion account to unlock e-bikes and
+                book adapted vehicles.</p>
+
+            <p class="alert login__notice" role="status" data-login-notice hidden></p>
+
+            <form class="login__form stack" method="post" data-login-form novalidate
+                  data-animate="enter">
+                <div class="field">
+                    <label class="field__label" for="login-email">Email</label>
+                    <input class="field__input" id="login-email" name="email" type="email"
+                           autocomplete="username" autocapitalize="none" spellcheck="false"
+                           required aria-describedby="login-email-error">
+                    <p class="field__error" id="login-email-error" hidden></p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="login-password">Password</label>
+                    <div class="field__control">
+                        <input class="field__input" id="login-password" name="password"
+                               type="password" autocomplete="current-password" required
+                               aria-describedby="login-password-error login-password-capslock">
+                        <button type="button" class="field__action" data-password-toggle
+                                aria-controls="login-password">Show</button>
+                    </div>
+                    <p class="field__hint" id="login-password-capslock" data-capslock hidden>
+                        Caps Lock is on.</p>
+                    <p class="field__error" id="login-password-error" hidden></p>
+                </div>
+                <p class="alert alert--error" role="alert" data-login-error hidden></p>
+                <button type="submit" class="btn btn--primary btn--lg btn--block">Log in</button>
+            </form>
+
+            <p class="login__switch">New to FlexMotion?
+                <a th:href="@{/signup}">Create an account</a></p>
+        </section>
+
+        <aside class="login__aside surface-dark" aria-labelledby="login-aside-title">
+            <svg class="login-map" viewBox="0 0 360 220" aria-hidden="true" focusable="false"
+                 data-animate="custom" data-login-map>
+                <path class="login-map__river" data-map-road
+                      d="M-20 182C60 150 120 214 196 186S318 120 380 150"/>
+                <path class="login-map__road" data-map-road d="M-10 60H370"/>
+                <path class="login-map__road" data-map-road d="M-10 140H370"/>
+                <path class="login-map__road" data-map-road d="M90 -10V230"/>
+                <path class="login-map__road" data-map-road d="M200 -10V230"/>
+                <path class="login-map__road" data-map-road d="M290 -10V230"/>
+                <path class="login-map__route" data-map-route pathLength="1"
+                      d="M90 140H184Q200 140 200 124V76Q200 60 216 60H290"/>
+                <circle class="login-map__station login-map__station--muted" data-map-station
+                        cx="90" cy="60" r="6"/>
+                <circle class="login-map__station login-map__station--muted" data-map-station
+                        cx="290" cy="140" r="6"/>
+                <circle class="login-map__station login-map__station--muted" data-map-station
+                        cx="200" cy="200" r="6"/>
+                <circle class="login-map__station" data-map-station cx="90" cy="140" r="9"/>
+                <circle class="login-map__station login-map__station--goal" data-map-station
+                        cx="290" cy="60" r="9"/>
+            </svg>
+            <div class="stack">
+                <h2 id="login-aside-title" class="login__aside-title">One account, two services</h2>
+                <ul class="login__services">
+                    <li><strong>E-bikes and cargo e-bikes</strong> Unlock one at a station now, or
+                        book it for 15 minutes.</li>
+                    <li><strong>Adapted vehicles</strong> Book a wheelchair-bike, handbike or
+                        tricycle for a day and time, with a technician at the hub.</li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/login.js}"></script>
+</body>
+</html>

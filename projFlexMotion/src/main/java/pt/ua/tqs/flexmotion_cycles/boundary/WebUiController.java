@@ -1,0 +1,40 @@
+package pt.ua.tqs.flexmotion_cycles.boundary;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+
+/**
+ * Serves the Thymeleaf pages of the web UI. The pages hold no business data: their scripts
+ * call the REST API, as in docs/architecture.jpeg (Web UI -> HTTP -> REST API).
+ */
+@Controller
+public class WebUiController {
+
+    @GetMapping("/")
+    public String home() {
+        return "home";
+    }
+
+    @GetMapping("/login")
+    public String login() {
+        return "login";
+    }
+
+    /** Sign-up (US-01): name, email, date of birth and password. */
+    @GetMapping("/signup")
+    public String signUp() {
+        return "signup";
+    }
+
+    /** Page the confirmation link opens; it sends the token only when the user confirms. */
+    @GetMapping("/confirm-email")
+    public String confirmEmail() {
+        return "confirm-email";
+    }
+
+    /** Find an e-bike (US-09): stations with free docks and the e-bikes that can be unlocked. */
+    @GetMapping("/stations")
+    public String stations() {
+        return "stations";
+    }
+}

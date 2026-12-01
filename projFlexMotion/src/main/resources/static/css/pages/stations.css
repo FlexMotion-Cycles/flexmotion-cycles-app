@@ -1,0 +1,235 @@
+/* Find an e-bike: filters, a schematic map of the stations and the list of e-bikes. */
+
+.stations-hero {
+    padding-bottom: var(--space-6);
+}
+
+/* ---------- Toolbar ---------- */
+.stations-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.stations-toolbar__end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.stations-summary {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.stations-error {
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-5);
+}
+
+/* ---------- Layout: map next to the list on desktop, above it on mobile ---------- */
+.stations-layout {
+    display: grid;
+    gap: var(--space-5);
+    align-items: start;
+}
+
+@media (min-width: 960px) {
+    .stations-layout {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+
+    .stations-map {
+        position: sticky;
+        top: calc(var(--header-height) + var(--space-4));
+    }
+}
+
+/* ---------- Map (decorative: the list is the accessible content) ---------- */
+.stations-map {
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--fm-ink);
+}
+
+.stations-map__svg {
+    width: 100%;
+    height: auto;
+}
+
+.stations-map__river {
+    fill: none;
+    stroke: var(--color-line-on-dark);
+    stroke-width: 26;
+    stroke-linecap: round;
+}
+
+.stations-map__road {
+    fill: none;
+    stroke: var(--fm-ink-soft);
+    stroke-width: 12;
+}
+
+.stations-map__road--minor {
+    stroke-width: 5;
+}
+
+.stations-map__marker {
+    cursor: pointer;
+}
+
+.stations-map__dot {
+    fill: var(--fm-mint);
+    stroke: var(--fm-ink);
+    stroke-width: 3;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform var(--motion-standard) var(--motion-ease),
+            fill var(--motion-quick) var(--motion-ease);
+}
+
+.stations-map__count {
+    fill: var(--fm-ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.stations-map__marker.is-empty .stations-map__dot {
+    fill: var(--fm-ink-soft);
+    stroke: var(--fm-mint-strong);
+    stroke-width: 2;
+}
+
+.stations-map__marker.is-empty .stations-map__count {
+    fill: var(--fm-mint);
+}
+
+.stations-map__marker.is-active .stations-map__dot {
+    fill: var(--fm-sand);
+    transform: scale(1.25);
+}
+
+.stations-map__marker.is-active .stations-map__count {
+    fill: var(--fm-ink);
+}
+
+.stations-map__caption {
+    padding: var(--space-3) var(--space-5) var(--space-4);
+    color: var(--fm-mint);
+    font-size: var(--text-xs);
+}
+
+/* ---------- Station list ---------- */
+.stations-list {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.stations-skeleton {
+    height: 9rem;
+    border-radius: var(--radius-lg);
+}
+
+.stations-empty {
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.stations-card {
+    display: grid;
+    gap: var(--space-3);
+}
+
+/* Brief ring when the station is picked on the map. */
+.stations-card.is-highlighted {
+    animation: stations-highlight calc(var(--motion-slow) * 3) var(--motion-ease);
+}
+
+@keyframes stations-highlight {
+    from {
+        box-shadow: 0 0 0 4px var(--fm-sand);
+    }
+
+    to {
+        box-shadow: 0 0 0 4px transparent;
+    }
+}
+
+.stations-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.stations-card__name {
+    font-size: var(--text-lg);
+}
+
+.stations-card__docks,
+.stations-card__none {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.stations-card__ebikes {
+    display: grid;
+    padding: 0;
+    list-style: none;
+}
+
+.ebike {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.ebike__code {
+    font-weight: 700;
+}
+
+.ebike__type {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+/* ---------- Unlock dialog ---------- */
+.stations-dialog__details {
+    margin-top: var(--space-2);
+    font-weight: 600;
+}
+
+.stations-dialog__text {
+    margin-top: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.dialog .alert {
+    margin-top: var(--space-4);
+}
+
+.stations-dialog__check {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

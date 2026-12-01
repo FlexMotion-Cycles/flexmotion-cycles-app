@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/home.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='home')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="container home-hero">
+        <div>
+            <p class="eyebrow" data-animate="enter">Vale Claro bike share</p>
+            <h1 class="home-hero__title" data-animate="custom" data-hero-title>Electric bikes for
+                everyone in Vale Claro</h1>
+            <p class="lead" data-animate="enter">Shared e-bikes at docked stations and adapted
+                vehicles at accessible hubs, with one account.</p>
+            <div class="page-hero__actions" data-animate="enter">
+                <a class="btn btn--primary btn--lg" th:href="@{/stations}">Find an e-bike</a>
+                <a class="btn btn--ghost btn--lg" href="#how-it-works">How it works</a>
+            </div>
+        </div>
+
+        <!--/* Numbers filled in by js/pages/home.js from GET /api/stations. */-->
+        <aside class="card card--mint home-live" aria-labelledby="home-live-title" aria-busy="true"
+               data-animate="enter" data-live>
+            <h2 id="home-live-title" class="home-live__title">
+                <span class="home-live__dot" aria-hidden="true"></span>Right now in Vale Claro</h2>
+            <dl class="home-live__stats">
+                <div class="home-live__stat">
+                    <dt>E-bikes ready to ride</dt>
+                    <dd data-live-stat="ebikes"><span class="skeleton home-live__placeholder"></span></dd>
+                </div>
+                <div class="home-live__stat">
+                    <dt>Stations</dt>
+                    <dd data-live-stat="stations"><span class="skeleton home-live__placeholder"></span></dd>
+                </div>
+                <div class="home-live__stat">
+                    <dt>Free docks</dt>
+                    <dd data-live-stat="docks"><span class="skeleton home-live__placeholder"></span></dd>
+                </div>
+            </dl>
+            <p class="home-live__note" data-live-note>Live from the fleet when you open the page.</p>
+        </aside>
+    </section>
+
+    <section class="section container" aria-labelledby="services-title">
+        <div class="home-section-head">
+            <p class="eyebrow" data-reveal>Two services, one account</p>
+            <h2 id="services-title" data-reveal>Ride the way that suits you</h2>
+        </div>
+        <div class="home-services">
+            <article class="card home-service" data-reveal>
+                <svg class="home-service__icon" viewBox="0 0 56 56" aria-hidden="true"
+                     focusable="false">
+                    <circle cx="14" cy="36" r="9"/>
+                    <circle cx="42" cy="36" r="9"/>
+                    <path d="M14 36 24 20h12l6 16M24 20l7 16H14M36 20l-3-6h6"/>
+                </svg>
+                <p class="eyebrow">Conventional service</p>
+                <h3>E-bikes and cargo e-bikes</h3>
+                <p>Docked stations across the city. Unlock an e-bike right away, or reserve one so
+                    it waits for you. Pay as you go, by the minute.</p>
+                <p class="home-service__footer">
+                    <a class="btn btn--primary" th:href="@{/stations}">Find an e-bike</a>
+                </p>
+            </article>
+            <article class="card card--sand home-service" data-reveal>
+                <svg class="home-service__icon" viewBox="0 0 56 56" aria-hidden="true"
+                     focusable="false">
+                    <circle cx="18" cy="36" r="11"/>
+                    <circle cx="45" cy="41" r="6"/>
+                    <path d="M18 36 28 22h10l7 19M28 22v-8h8"/>
+                </svg>
+                <p class="eyebrow">Accessible service</p>
+                <h3>Adapted vehicles</h3>
+                <p>Wheelchair-bikes, handbikes and adapted tricycles at accessible hubs. Book a day
+                    and time, and a technician is there to help. One fixed price.</p>
+                <p class="home-service__footer"><span class="badge badge--ink">Booking opens
+                    soon</span></p>
+            </article>
+        </div>
+    </section>
+
+    <section id="how-it-works" class="surface-dark home-how" aria-labelledby="how-title" data-how>
+        <div class="container">
+            <div class="home-section-head">
+                <p class="eyebrow" data-reveal>Conventional service</p>
+                <h2 id="how-title" data-reveal>How a trip works</h2>
+            </div>
+            <div class="home-how__progress" aria-hidden="true"><span data-how-progress></span></div>
+            <ol class="home-steps" role="list">
+                <li class="home-steps__item" data-step>
+                    <span class="home-steps__number" aria-hidden="true">1</span>
+                    <h3 class="home-steps__title">Find</h3>
+                    <p>Pick a station on the map. We only list e-bikes with enough battery for your
+                        trip.</p>
+                </li>
+                <li class="home-steps__item" data-step>
+                    <span class="home-steps__number" aria-hidden="true">2</span>
+                    <h3 class="home-steps__title">Unlock</h3>
+                    <p>Unlock it from the app. Your trip starts when the lock opens.</p>
+                </li>
+                <li class="home-steps__item" data-step>
+                    <span class="home-steps__number" aria-hidden="true">3</span>
+                    <h3 class="home-steps__title">Return</h3>
+                    <p>Lock it at any official dock. The trip ends and you see what it cost.</p>
+                </li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="container home-closing" aria-labelledby="closing-title">
+        <div class="card card--sand home-cta" data-reveal>
+            <h2 id="closing-title">Ready when you are.</h2>
+            <a class="btn btn--primary btn--lg" th:href="@{/stations}">Find an e-bike</a>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/home.js}"></script>
+</body>
+</html>
