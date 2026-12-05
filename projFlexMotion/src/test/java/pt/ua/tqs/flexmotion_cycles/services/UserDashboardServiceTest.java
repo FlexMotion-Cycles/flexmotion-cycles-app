@@ -1,8 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -11,12 +8,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -47,7 +46,6 @@ class UserDashboardServiceTest {
     private static final Duration HOLD = Duration.ofMinutes(15);
     private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
     private static final BigDecimal DEPOSIT = new BigDecimal("10.00");
-    /** The configured prices (application.properties), so the boundaries are the real ones. */
     private static final PricingProperties PRICING = new PricingProperties(
             new BigDecimal("1.00"), new BigDecimal("0.15"), new BigDecimal("0.30"), 90);
 
