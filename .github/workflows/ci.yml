@@ -70,11 +70,13 @@ jobs:
         run: mvn -B verify
 
       # Uses the classes and JaCoCo report of the previous step; a failed quality gate fails the job.
+      # The Free plan only exposes the gate status of pull requests and of the main branch (develop).
       - name: SonarQube analysis and quality gate
         working-directory: projFlexMotion
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
+          WAIT_FOR_GATE: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=$WAIT_FOR_GATE
 
       - name: Import test results into Xray
         if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
@@ -119,11 +121,13 @@ jobs:
         run: mvn -B verify
 
       # Uses the classes and JaCoCo report of the previous step; a failed quality gate fails the job.
+      # The Free plan only exposes the gate status of pull requests and of the main branch (develop).
       - name: SonarQube analysis and quality gate
         working-directory: fleet-simulator
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
+          WAIT_FOR_GATE: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=$WAIT_FOR_GATE
 
       - name: Import fleet simulator test results into Xray
         if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
