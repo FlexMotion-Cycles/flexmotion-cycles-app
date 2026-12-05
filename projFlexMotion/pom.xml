@@ -238,7 +238,7 @@
 				</configuration>
 			</plugin>
 
-			<!-- JaCoCo Coverage -->
+			<!-- JaCoCo Coverage: unit tests in "mvn test", unit and integration tests in "mvn verify". -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -253,6 +253,13 @@
 					<execution>
 						<id>report</id>
 						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report-all</id>
+						<phase>verify</phase>
 						<goals>
 							<goal>report</goal>
 						</goals>
