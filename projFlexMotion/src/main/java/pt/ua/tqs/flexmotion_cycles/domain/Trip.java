@@ -179,4 +179,9 @@ public class Trip {
         }
         return new TripCost(unlockFee, billedMinutes, overtimeMinutes, usageCost, overtimeCost, reservationFee, totalCost);
     }
+
+    /** BR6: the fee of the reservation this trip fulfils; zero for an immediate use. */
+    public BigDecimal reservationFeeDue() {
+        return reservation == null ? BigDecimal.ZERO : reservation.getFee();
+    }
 }

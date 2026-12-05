@@ -1,6 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,8 +30,6 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @Service
 public class TripService {
-
-    private static final BigDecimal NO_RESERVATION_FEE = BigDecimal.ZERO;
 
     private final VehicleRepository vehicleRepository;
     private final ConventionalVehicleEligibility eligibility;
@@ -134,15 +131,10 @@ public class TripService {
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */
     private void endTrip(Trip trip, Station dock, Instant closedAt) {
         TripCost cost = costCalculator.calculate(
-                Duration.between(trip.getStartedAt(), closedAt), reservationFeeOf(trip));
+                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue());
         trip.end(closedAt, dock, cost);
         trip.getVehicle().endUse(dock);
         tripPayments.chargeTrip(trip);
-    }
-
-    /** BR6: a trip that fulfils a reservation adds its fee; an immediate use adds nothing. */
-    private static BigDecimal reservationFeeOf(Trip trip) {
-        return trip.getReservation() == null ? NO_RESERVATION_FEE : trip.getReservation().getFee();
     }
 
     /** BR9: an official dock is a conventional station within the dock radius; closest wins. */
