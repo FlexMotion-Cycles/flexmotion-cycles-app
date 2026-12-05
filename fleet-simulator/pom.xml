@@ -23,6 +23,13 @@
 		
 		<paho.version>1.2.5</paho.version>
 		<cucumber.version>8.0.4</cucumber.version>
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+
+		<!-- SonarQube Cloud analysis, run in CI; the token comes from the SONAR_TOKEN variable. -->
+		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
+		<sonar.organization>flexmotion-cycles</sonar.organization>
+		<sonar.projectKey>FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator</sonar.projectKey>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 
 	<dependencyManagement>
@@ -105,6 +112,16 @@
 	</dependencies>
 
 	<build>
+		<pluginManagement>
+			<plugins>
+				<!-- Not bound to a phase: CI runs the analysis after "mvn verify". -->
+				<plugin>
+					<groupId>org.sonarsource.scanner.maven</groupId>
+					<artifactId>sonar-maven-plugin</artifactId>
+					<version>${sonar-maven-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

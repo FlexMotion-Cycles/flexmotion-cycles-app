@@ -25,6 +25,13 @@
 		<exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+
+		<!-- SonarQube Cloud analysis, run in CI; the token comes from the SONAR_TOKEN variable. -->
+		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
+		<sonar.organization>flexmotion-cycles</sonar.organization>
+		<sonar.projectKey>FlexMotion-Cycles_flexmotion-cycles-app_backend</sonar.projectKey>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 
 	<dependencyManagement>
@@ -192,6 +199,16 @@
 	</dependencies>
 
 	<build>
+		<pluginManagement>
+			<plugins>
+				<!-- Not bound to a phase: CI runs the analysis after "mvn verify". -->
+				<plugin>
+					<groupId>org.sonarsource.scanner.maven</groupId>
+					<artifactId>sonar-maven-plugin</artifactId>
+					<version>${sonar-maven-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
