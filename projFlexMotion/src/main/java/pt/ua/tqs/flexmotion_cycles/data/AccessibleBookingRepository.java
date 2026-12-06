@@ -1,0 +1,37 @@
+package pt.ua.tqs.flexmotion_cycles.data;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+
+public interface AccessibleBookingRepository extends JpaRepository<AccessibleBooking, Long> {
+
+    /**
+     * BR21: whether the vehicle has a booking in one of these statuses that shares time with
+     * [start, end). Same half-open rule as {@link AccessibleBooking#overlaps}: a booking ending
+     * at 12:00 does not overlap one starting at 12:00.
+     */
+    @Query("""
+            SELECT COUNT(b) > 0 FROM AccessibleBooking b
+            WHERE b.vehicle = :vehicle
+              AND b.status IN :statuses
+              AND b.startsAt < :end
+              AND :start < b.endsAt
+            """)
+    boolean existsOverlapping(@Param("vehicle") Vehicle vehicle,
+            @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("start") Instant start, @Param("end") Instant end);
+
+    /** A booking of its owner only, with what the response DTO shows loaded. */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
+    Optional<AccessibleBooking> findByIdAndUsername(Long id, String username);
+}

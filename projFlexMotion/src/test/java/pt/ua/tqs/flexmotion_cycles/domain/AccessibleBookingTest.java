@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,9 +18,9 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
 class AccessibleBookingTest {
 
-    private static final String DAY = "2026-12-12T";
-    private static final Instant TEN = at("10:00");
-    private static final Instant NOON = at("12:00");
+    private static final LocalDate DAY = LocalDate.of(2026, 12, 12);
+    private static final Instant TEN = at(LocalTime.of(10, 0));
+    private static final Instant NOON = at(LocalTime.NOON);
     private static final Instant CREATED_AT = Instant.parse("2026-12-09T20:00:00Z");
     private static final BigDecimal PRICE = new BigDecimal("5.00");
 
@@ -32,8 +34,9 @@ class AccessibleBookingTest {
         handbike = new Vehicle("HB-01", VehicleType.HANDBIKE, 95, marginal);
     }
 
-    private static Instant at(String time) {
-        return Instant.parse(DAY + time + ":00Z");
+    /** The entity works with instants only; local times are converted by the service. */
+    private static Instant at(LocalTime time) {
+        return DAY.atTime(time).toInstant(ZoneOffset.UTC);
     }
 
     private AccessibleBooking booking(Instant start, Instant end) {
@@ -60,7 +63,7 @@ class AccessibleBookingTest {
     @ParameterizedTest
     @CsvSource({"12:00, 12:00", "12:00, 11:59"})
     @Requirement("FM-34")
-    void aBookingMustEndAfterItStarts(String start, String end) {
+    void aBookingMustEndAfterItStarts(LocalTime start, LocalTime end) {
         assertThatThrownBy(() -> booking(at(start), at(end)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -85,7 +88,7 @@ class AccessibleBookingTest {
             "09:00, 13:00, true",
             "10:00, 12:00, true"})
     @Requirement("FM-34")
-    void overlapsAnotherWindowOnlyWhenTheyShareTime(String start, String end,
+    void overlapsAnotherWindowOnlyWhenTheyShareTime(LocalTime start, LocalTime end,
             boolean overlaps) {
         assertThat(booking(TEN, NOON).overlaps(at(start), at(end))).isEqualTo(overlaps);
     }
