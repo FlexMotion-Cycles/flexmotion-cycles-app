@@ -30,6 +30,24 @@ payment adapter, so they measure the platform and not the Stripe sandbox.
 docker compose --profile loadtest run --rm k6
 ```
 
+To run only some scenarios, list their keys:
+
+```bash
+SCENARIOS=slo3 docker compose --profile loadtest run --rm k6
+```
+
+## Scenarios
+
+`load-tests.js` is the single entry point: each SLO is one file in `scenarios/`, shared code
+is in `lib/`. The riders log in once, in `setup()`. The scenarios run one after the other,
+10 s apart, so the load of one does not change the latencies of the next. k6 exits with a
+non-zero code when a threshold fails.
+
+| Key | SLO | File | Load | Threshold |
+|---|---|---|---|---|
+| `slo3` | SLO3 Station search is fast | `scenarios/slo3-stations.js` | 100 VUs for 1 min, 1 s think time | p95 of `GET /api/stations` < 300 ms |
+| — | SLO6 The API is reliable | `lib/metrics.js` | every request of the run | `server_errors` (5xx, and timeouts after 10 s) < 1 % |
+
 ## Test data (`loadtest` profile)
 
 The backend seeds the data at start-up (`LoadTestDataSeeder`). Slot *n* is one rider and
