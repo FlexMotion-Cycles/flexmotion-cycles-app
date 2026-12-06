@@ -24,6 +24,11 @@ export function riderEmail(slot) {
     return `rider-${padded(slot)}@loadtest.flexmotion.test`;
 }
 
+/** Code of e-bike n, as LoadTestDataSeeder creates it (LT-%04d); slots start at 1. */
+export function vehicleCode(slot) {
+    return `LT-${padded(slot)}`;
+}
+
 /** Slots first, first + 1, ..., first + count - 1. */
 export function slots(first, count) {
     return Array.from({ length: count }, (_, index) => first + index);
