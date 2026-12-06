@@ -47,6 +47,7 @@ non-zero code when a threshold fails.
 |---|---|---|---|---|
 | `slo3` | SLO3 Station search is fast | `scenarios/slo3-stations.js` | 100 VUs for 1 min, 1 s think time | p95 of `GET /api/stations` < 300 ms |
 | `slo1` | SLO1 Reserving a vehicle is fast | `scenarios/slo1-reserve.js` | 50 VUs × 4 reservations, 1 s think time | p95 of `POST /api/reservations` < 500 ms, and every reservation answered 201 |
+| `slo2` | SLO2 Unlocking a vehicle is fast | `scenarios/slo2-unlock.js` | 50 VUs × 4 unlocks for immediate use, 1 s think time | p95 of `POST /api/trips` < 500 ms, and every unlock answered 202 |
 | — | SLO6 The API is reliable | `lib/metrics.js` | every request of the run | `server_errors` (5xx, and timeouts after 10 s) < 1 % |
 
 Scenarios that reserve or unlock use up their pool slots, so a second run needs a fresh
@@ -55,6 +56,7 @@ database (see *Before a run*):
 | Scenario | Riders and e-bikes |
 |---|---|
 | `slo1` | slots 1–200: rider *n* reserves e-bike *n* |
+| `slo2` | slots 201–400: rider *n* unlocks e-bike *n*; the trips stay waiting for the lock, as the simulator does not know the `LT-*` e-bikes |
 
 ## Test data (`loadtest` profile)
 
