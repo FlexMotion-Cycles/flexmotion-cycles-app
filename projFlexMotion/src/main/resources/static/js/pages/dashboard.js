@@ -92,7 +92,9 @@ function renderActive(trip) {
     if (!trip) {
         const link = element('a', 'Find an e-bike', 'btn btn--primary btn--sm');
         link.href = '/stations';
-        activeBox.replaceChildren(element('p', MESSAGES.noActiveTrip, 'dashboard-empty'), link);
+        const empty = element('div', undefined, 'dashboard-empty');
+        empty.append(element('p', MESSAGES.noActiveTrip), link);
+        activeBox.replaceChildren(empty);
         return;
     }
     const card = activeTemplate.content.firstElementChild.cloneNode(true);
