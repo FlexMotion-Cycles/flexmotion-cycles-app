@@ -51,6 +51,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history so SonarQube Cloud can tell new code from old code.
+          fetch-depth: 0
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -65,6 +68,15 @@ jobs:
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: mvn -B verify
+
+      # Uses the classes and JaCoCo report of the previous step; a failed quality gate fails the job.
+      # The Free plan only exposes the gate status of pull requests and of the main branch (develop).
+      - name: SonarQube analysis and quality gate
+        working-directory: projFlexMotion
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          WAIT_FOR_GATE: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=$WAIT_FOR_GATE
 
       - name: Import test results into Xray
         if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
@@ -93,6 +105,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history so SonarQube Cloud can tell new code from old code.
+          fetch-depth: 0
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -104,6 +119,15 @@ jobs:
       - name: Run fleet simulator tests
         working-directory: fleet-simulator
         run: mvn -B verify
+
+      # Uses the classes and JaCoCo report of the previous step; a failed quality gate fails the job.
+      # The Free plan only exposes the gate status of pull requests and of the main branch (develop).
+      - name: SonarQube analysis and quality gate
+        working-directory: fleet-simulator
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          WAIT_FOR_GATE: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=$WAIT_FOR_GATE
 
       - name: Import fleet simulator test results into Xray
         if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
