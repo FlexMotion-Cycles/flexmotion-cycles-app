@@ -83,14 +83,20 @@ public class AccessibleBooking {
         this.returnStation = Objects.requireNonNull(returnStation, "returnStation");
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt");
         this.endsAt = Objects.requireNonNull(endsAt, "endsAt");
+        if (!endsAt.isAfter(startsAt)) {
+            throw new IllegalArgumentException("A booking must end after it starts");
+        }
         this.price = Objects.requireNonNull(price, "price");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.status = BookingStatus.CONFIRMED;
     }
 
-    /** BR21: whether this booking shares any time with the window [start, end). */
+    /**
+     * BR21: whether this booking shares any time with the window [start, end). Windows are
+     * half-open, so a booking ending at 12:00 does not overlap one starting at 12:00.
+     */
     public boolean overlaps(Instant start, Instant end) {
-        throw new UnsupportedOperationException("BR21 is not implemented yet");
+        return startsAt.isBefore(end) && start.isBefore(endsAt);
     }
 
     public Long getId() {
