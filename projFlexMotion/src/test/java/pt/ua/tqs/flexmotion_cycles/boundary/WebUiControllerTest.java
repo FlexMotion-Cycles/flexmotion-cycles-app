@@ -151,4 +151,34 @@ class WebUiControllerTest {
         mockMvc.perform(get("/admin"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @Requirement("FM-31")
+    void dashboardPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("dashboard"))
+                .andExpect(content().string(containsString("My dashboard")))
+                .andExpect(content().string(containsString("href=\"/css/pages/dashboard.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/dashboard.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-31")
+    void navigationLinksToTheDashboardAndMarksItOnlyThere() throws Exception {
+        String dashboard = mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String stations = mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(dashboard)
+                .containsPattern("href=\"/dashboard\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/stations\"\\s+aria-current");
+        assertThat(stations)
+                .contains("href=\"/dashboard\"")
+                .doesNotContainPattern("href=\"/dashboard\"\\s+aria-current");
+    }
 }
