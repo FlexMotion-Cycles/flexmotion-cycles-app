@@ -66,4 +66,22 @@ class WebUiIT {
                 .when().get("/css/missing.css")
                 .then().statusCode(404);
     }
+
+    @Test
+    @Requirement("FM-31")
+    void dashboardPageAndItsFilesOpenWithoutLogin() {
+        given().port(port)
+                .when().get("/dashboard")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("My dashboard"));
+        given().port(port)
+                .when().get("/js/pages/dashboard.js")
+                .then().statusCode(200)
+                .contentType(containsString("javascript"));
+        given().port(port)
+                .when().get("/css/pages/dashboard.css")
+                .then().statusCode(200)
+                .contentType(containsString("text/css"));
+    }
 }

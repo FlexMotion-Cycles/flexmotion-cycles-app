@@ -37,4 +37,10 @@ public class WebUiController {
     public String stations() {
         return "stations";
     }
+
+    /** My dashboard (US-13): trip in progress, past trips and reservations, what is owed. */
+    @GetMapping("/dashboard")
+    public String dashboard() {
+        return "dashboard";
+    }
 }

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>My dashboard · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/dashboard.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='dashboard')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container dashboard-hero">
+        <p class="eyebrow" data-animate="enter">My account</p>
+        <h1 class="page-hero__title" data-animate="enter">My dashboard</h1>
+        <p class="lead" data-animate="enter">Your trip in progress, your past trips and
+            reservations, and what you still owe.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/dashboard.js from the REST API (US-13). */-->
+    <div class="container dashboard">
+        <div class="alert alert--error dashboard-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <p class="alert dashboard-owed" role="status" data-owed hidden></p>
+
+        <section class="dashboard__section" aria-labelledby="active-title">
+            <div class="dashboard__heading">
+                <h2 id="active-title">Trip in progress</h2>
+                <button type="button" class="btn btn--ghost btn--sm" data-refresh>Refresh</button>
+            </div>
+            <div aria-live="polite" aria-busy="true" data-active>
+                <div class="skeleton dashboard-skeleton"></div>
+            </div>
+        </section>
+
+        <section class="dashboard__section" aria-labelledby="trips-title">
+            <h2 id="trips-title">Past trips</h2>
+            <div class="dashboard-table" aria-busy="true" data-trips>
+                <div class="skeleton dashboard-skeleton"></div>
+            </div>
+        </section>
+
+        <section class="dashboard__section" aria-labelledby="reservations-title">
+            <h2 id="reservations-title">Reservations</h2>
+            <div class="dashboard-table" aria-busy="true" data-reservations>
+                <div class="skeleton dashboard-skeleton"></div>
+            </div>
+        </section>
+    </div>
+
+    <template data-active-template>
+        <article class="card dashboard-active">
+            <header class="dashboard-active__header">
+                <span class="mono dashboard-active__code" data-field="code"></span>
+                <span class="badge badge--ink" data-field="status"></span>
+            </header>
+            <dl class="dashboard-facts">
+                <div><dt>Started</dt><dd data-field="started"></dd></div>
+                <div><dt>Minutes</dt><dd data-field="minutes"></dd></div>
+                <div><dt>Overtime</dt><dd data-field="overtime"></dd></div>
+                <div><dt>Running cost</dt><dd class="dashboard-active__cost" data-field="cost"></dd></div>
+            </dl>
+        </article>
+    </template>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/dashboard.js}"></script>
+</body>
+</html>

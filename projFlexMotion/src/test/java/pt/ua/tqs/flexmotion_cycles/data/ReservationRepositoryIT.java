@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
@@ -171,6 +172,26 @@ class ReservationRepositoryIT {
 
         assertThatThrownBy(() -> tripRepository.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Requirement("FM-31")
+    void listsAllReservationsOfTheUserNewestFirstWithTheirVehicle() {
+        Reservation older = reservationOf(OWNER, ebike);
+        older.fulfil(CREATED_AT);
+        entityManager.persist(older);
+        Reservation newer = entityManager.persist(
+                new Reservation(OWNER, otherEbike, CREATED_AT.plus(HOLD), HOLD, FEE));
+        entityManager.persist(reservationOf(OTHER_USER, ebike));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Reservation> found = reservationRepository.findByUsernameOrderByCreatedAtDesc(OWNER);
+
+        assertThat(found).extracting(Reservation::getId)
+                .containsExactly(newer.getId(), older.getId());
+        assertThat(found).allSatisfy(reservation ->
+                assertThat(Hibernate.isInitialized(reservation.getVehicle())).isTrue());
     }
 
     private Reservation reservationOf(String username, Vehicle vehicle) {
