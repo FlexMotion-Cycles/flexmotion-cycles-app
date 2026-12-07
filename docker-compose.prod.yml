@@ -1,0 +1,12 @@
+services:
+  db:
+    ports: !reset []
+
+  rabbitmq:
+    ports: !reset []
+
+  backend:
+    image: ${IMAGE_REGISTRY:?}/flexmotion-backend:${IMAGE_TAG:?}
+
+  fleet-simulator:
+    image: ${IMAGE_REGISTRY:?}/flexmotion-fleet-simulator:${IMAGE_TAG:?}
