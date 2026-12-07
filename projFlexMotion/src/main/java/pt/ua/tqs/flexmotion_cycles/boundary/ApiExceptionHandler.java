@@ -10,6 +10,7 @@ import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
@@ -22,6 +23,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionExc
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaxTripDurationOutOfRangeException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.NoOpenBatterySwapTaskException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
@@ -99,7 +101,8 @@ public class ApiExceptionHandler {
             InvalidStateTransitionException.class, ReservationRefusedException.class,
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
             EmailNotVerifiedException.class, PendingPaymentException.class,
-            DockCapacityBelowDockedException.class})
+            DockCapacityBelowDockedException.class,
+            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

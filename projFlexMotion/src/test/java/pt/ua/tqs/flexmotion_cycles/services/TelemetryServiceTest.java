@@ -66,6 +66,9 @@ class TelemetryServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private BatterySwapTaskService batterySwapTaskService;
+
     private TelemetryService telemetryService;
 
     @BeforeEach
@@ -73,7 +76,8 @@ class TelemetryServiceTest {
         telemetryService = new TelemetryService(vehicleRepository, stationRepository,
                 maintenanceTicketRepository, eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
-                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5)));
+                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5)),
+                batterySwapTaskService);
     }
 
     @Test
@@ -262,6 +266,27 @@ class TelemetryServiceTest {
         telemetryService.onTelemetry(reading(FIRST, true));
 
         verify(maintenanceTicketRepository, never()).save(any(MaintenanceTicket.class));
+    }
+
+    @Test
+    @Requirement("FM-40")
+    void checksTheBatteryOfEveryAppliedReading() {
+        Vehicle vehicle = knownVehicle();
+
+        telemetryService.onTelemetry(new TelemetryReading(CODE, FIRST, 19, POSITION, true, null));
+
+        verify(batterySwapTaskService).onBatteryReported(vehicle);
+    }
+
+    @Test
+    @Requirement("FM-40")
+    void ignoresTheBatteryOfAStaleReading() {
+        Vehicle vehicle = knownVehicle();
+        vehicle.applyTelemetry(reading(LATER, true));
+
+        telemetryService.onTelemetry(new TelemetryReading(CODE, FIRST, 19, POSITION, true, null));
+
+        verify(batterySwapTaskService, never()).onBatteryReported(any(Vehicle.class));
     }
 
     private Vehicle knownVehicle() {

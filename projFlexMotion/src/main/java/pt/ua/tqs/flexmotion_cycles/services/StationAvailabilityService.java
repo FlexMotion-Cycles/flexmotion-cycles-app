@@ -35,7 +35,7 @@ public class StationAvailabilityService {
     /** Conventional stations with their free docks and unlockable e-bikes (BR4, BR19). */
     public List<StationAvailability> findConventionalStations() {
         Map<Long, List<Vehicle>> availableByStation = vehicleRepository
-                .findAvailableWithoutOpenTicket(ConventionalUseRules.MIN_BATTERY_LEVEL,
+                .findAvailableWithoutOpenTicket(BatteryRules.MIN_BATTERY_LEVEL,
                         ConventionalUseRules.CONVENTIONAL_TYPES)
                 .stream()
                 .collect(groupingBy(vehicle -> vehicle.getStation().getId()));
