@@ -44,6 +44,7 @@ public class TripService {
     private final AccountService accountService;
     private final TripPaymentService tripPayments;
     private final PendingPaymentService pendingPayments;
+    private final RulesOfUseService rulesOfUse;
 
     public TripService(VehicleRepository vehicleRepository,
             ConventionalVehicleEligibility eligibility, ReservationService reservationService,
@@ -51,7 +52,7 @@ public class TripService {
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
             TripProperties tripProperties, Clock clock, DepositService depositService,
             AccountService accountService, TripPaymentService tripPayments,
-            PendingPaymentService pendingPayments) {
+            PendingPaymentService pendingPayments, RulesOfUseService rulesOfUse) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -65,6 +66,7 @@ public class TripService {
         this.accountService = accountService;
         this.tripPayments = tripPayments;
         this.pendingPayments = pendingPayments;
+        this.rulesOfUse = rulesOfUse;
     }
 
     /**
@@ -110,7 +112,8 @@ public class TripService {
                 .findByVehicleCodeAndStatus(event.vehicleCode(), TripStatus.UNLOCK_REQUESTED)
                 .ifPresent(trip -> {
                     trip.getVehicle().startUse();
-                    trip.start(event.openedAt());
+                    trip.start(event.openedAt(),
+                            rulesOfUse.maxTripMinutesAt(event.openedAt()));
                 });
     }
 
@@ -131,7 +134,8 @@ public class TripService {
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */
     private void endTrip(Trip trip, Station dock, Instant closedAt) {
         TripCost cost = costCalculator.calculate(
-                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue());
+                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue(),
+                trip.getMaxTripMinutes());
         trip.end(closedAt, dock, cost);
         trip.getVehicle().endUse(dock);
         tripPayments.chargeTrip(trip);

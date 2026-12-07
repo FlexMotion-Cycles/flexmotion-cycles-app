@@ -62,6 +62,9 @@ public class Trip {
     @JoinColumn(name = "end_station_id")
     private Station endStation;
 
+    /** BR18: maximum trip duration in force when the lock opened; null for older trips. */
+    private Integer maxTripMinutes;
+
     // Cost breakdown (BR6, BR7, BR17), stored per column; all null until the trip ends.
     @Column(precision = MONEY_PRECISION, scale = MONEY_SCALE)
     private BigDecimal unlockFee;
@@ -108,6 +111,12 @@ public class Trip {
         }
         this.status = TripStatus.ACTIVE;
         this.startedAt = startedAt;
+    }
+
+    /** The lock opened under the given maximum trip duration, which the trip keeps (BR18). */
+    public void start(Instant startedAt, int maxTripMinutes) {
+        start(startedAt);
+        this.maxTripMinutes = maxTripMinutes;
     }
 
     public void end(Instant endedAt, Station endStation, TripCost cost) {
@@ -171,6 +180,10 @@ public class Trip {
 
     public Station getEndStation() {
         return endStation;
+    }
+
+    public Integer getMaxTripMinutes() {
+        return maxTripMinutes;
     }
 
     public TripCost getCost() {

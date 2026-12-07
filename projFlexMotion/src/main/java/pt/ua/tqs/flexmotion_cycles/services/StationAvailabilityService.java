@@ -20,7 +20,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 public class StationAvailabilityService {
 
     /** Vehicles in these states do not occupy a dock. */
-    private static final Set<VehicleStatus> NOT_DOCKED =
+    static final Set<VehicleStatus> NOT_DOCKED =
             EnumSet.of(VehicleStatus.IN_USE, VehicleStatus.REMOVED);
 
     private final StationRepository stationRepository;
