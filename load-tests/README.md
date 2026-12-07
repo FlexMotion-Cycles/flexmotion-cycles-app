@@ -1,8 +1,10 @@
 # Load tests (k6)
 
-k6 load tests of the Service Level Objectives SLO1–SLO6 of the Product Specs report
-(section 4.1), Jira task FM-793. They run against the Docker Compose stack with the fake
-payment adapter, so they measure the platform and not the Stripe sandbox.
+k6 load tests of the Service Level Objectives of the Product Specs report (section 4.1),
+Jira task FM-793: SLO1–SLO3 and SLO5–SLO7. SLO4 (telemetry lag) is not a k6 scenario: it is
+verified by a fleet simulator run with the lag measured by the backend. The tests run against
+the Docker Compose stack with the fake payment adapter, so they measure the platform and not
+the Stripe sandbox.
 
 ## Before a run
 
@@ -51,7 +53,9 @@ non-zero code when a threshold fails.
 | `slo1` | SLO1 Reserving a vehicle is fast | `scenarios/slo1-reserve.js` | 50 VUs × 4 reservations, 1 s think time | p95 of `POST /api/reservations` < 500 ms, and every reservation answered 201 |
 | `slo2` | SLO2 Unlocking a vehicle is fast | `scenarios/slo2-unlock.js` | 50 VUs × 4 unlocks for immediate use, 1 s think time | p95 of `POST /api/trips` < 500 ms, and every unlock answered 202 |
 | `slo5` | SLO5 No vehicle is reserved twice | `scenarios/slo5-double-reservation.js` | 50 VUs, one reservation each, all for the same e-bike at once | `double_reservation_created` = 1 and `double_reservation_conflicts` = 49 (409); `double_reservation_version_conflicts` shows how many lost the optimistic lock |
+| `slo7` | SLO7 An unlock is confirmed promptly | `scenarios/slo7-unlock-confirmation.js` | 50 VUs, one unlock each at once, then `GET /api/trips/{id}` every 250 ms | p95 of `unlock_confirmation_time` (from `POST /api/trips` until the trip is ACTIVE) < 5 s; every unlock answered 202 and confirmed within 15 s (`unlock_confirmation_timeouts` = 0) |
 | — | SLO6 The API is reliable | `lib/metrics.js` | every request of the run | `server_errors` (5xx, and timeouts after 10 s) < 1 % |
+| — | SLO4 Telemetry is processed promptly | — | not measured by k6 | fleet simulator run at full fleet size, with the lag measured by the backend (outside FM-793) |
 
 Scenarios that reserve or unlock use up their pool slots, so a second run needs a fresh
 database (see *Before a run*):
@@ -59,8 +63,9 @@ database (see *Before a run*):
 | Scenario | Riders and e-bikes |
 |---|---|
 | `slo1` | slots 1–200: rider *n* reserves e-bike *n* |
-| `slo2` | slots 201–400: rider *n* unlocks e-bike *n*; the trips stay waiting for the lock, as the simulator does not know the `LT-*` e-bikes |
+| `slo2` | slots 201–400: rider *n* unlocks e-bike *n*; the trips stay waiting for the lock, as the simulator only knows e-bikes 451–500 |
 | `slo5` | riders 401–450 all reserve e-bike 401 |
+| `slo7` | slots 451–500: rider *n* unlocks e-bike *n*; the fleet simulator opens the lock and the trip becomes ACTIVE |
 
 ## Test data (`loadtest` profile)
 
