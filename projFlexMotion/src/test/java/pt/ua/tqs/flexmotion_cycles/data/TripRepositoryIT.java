@@ -34,6 +34,7 @@ class TripRepositoryIT {
     private static final Instant REQUESTED_AT = Instant.parse("2026-11-22T10:00:00Z");
     private static final Duration TRIP_DURATION = Duration.ofMinutes(20);
     private static final Duration LATER = Duration.ofHours(2);
+    private static final int MAX_TRIP_MINUTES = 90;
     private static final List<TripStatus> IN_PROGRESS =
             List.of(TripStatus.UNLOCK_REQUESTED, TripStatus.ACTIVE);
     private static final TripCost COST = new TripCost(new BigDecimal("1.00"), 20, 0,
@@ -106,13 +107,13 @@ class TripRepositoryIT {
 
     private Trip persistActiveTrip(String username, String vehicleCode, Instant requestedAt) {
         Trip trip = new Trip(username, persistVehicle(vehicleCode), requestedAt);
-        trip.start(requestedAt);
+        trip.start(requestedAt, MAX_TRIP_MINUTES);
         return entityManager.persistFlushFind(trip);
     }
 
     private Trip persistEndedTrip(String username, String vehicleCode, Instant requestedAt) {
         Trip trip = new Trip(username, persistVehicle(vehicleCode), requestedAt);
-        trip.start(requestedAt);
+        trip.start(requestedAt, MAX_TRIP_MINUTES);
         trip.end(requestedAt.plus(TRIP_DURATION), central, COST);
         return entityManager.persistFlushFind(trip);
     }

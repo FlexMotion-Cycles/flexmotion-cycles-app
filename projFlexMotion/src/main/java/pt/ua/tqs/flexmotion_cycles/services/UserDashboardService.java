@@ -88,7 +88,7 @@ public class UserDashboardService {
         }
         Duration elapsed = Duration.between(trip.getStartedAt(), clock.instant());
         return costCalculator.calculate(elapsed.isNegative() ? Duration.ZERO : elapsed,
-                trip.reservationFeeDue());
+                trip.reservationFeeDue(), trip.getMaxTripMinutes());
     }
 
     private static PastTripSummary pastTripOf(Trip trip, List<Payment> payments) {

@@ -48,6 +48,7 @@ public class TripService {
     private final AccountService accountService;
     private final TripPaymentService tripPayments;
     private final PendingPaymentService pendingPayments;
+    private final RulesOfUseService rulesOfUse;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
@@ -57,7 +58,7 @@ public class TripService {
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
             TripProperties tripProperties, Clock clock, DepositService depositService,
             AccountService accountService, TripPaymentService tripPayments,
-            PendingPaymentService pendingPayments,
+            PendingPaymentService pendingPayments, RulesOfUseService rulesOfUse,
             BatterySwapTaskRepository batterySwapTaskRepository) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
@@ -72,6 +73,7 @@ public class TripService {
         this.accountService = accountService;
         this.tripPayments = tripPayments;
         this.pendingPayments = pendingPayments;
+        this.rulesOfUse = rulesOfUse;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
     }
 
@@ -109,7 +111,10 @@ public class TripService {
         return tripRepository.findByIdAndUsername(tripId, username).orElseThrow(() -> new TripNotFoundException(tripId));
     }
 
-    /** Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7). */
+    /**
+     * Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7) under the
+     * maximum trip duration in force at that moment (BR18).
+     */
     @EventListener
     @Transactional
     public void onLockOpened(LockOpenedEvent event) {
@@ -118,7 +123,8 @@ public class TripService {
                 .findByVehicleCodeAndStatus(event.vehicleCode(), TripStatus.UNLOCK_REQUESTED)
                 .ifPresent(trip -> {
                     trip.getVehicle().startUse();
-                    trip.start(event.openedAt());
+                    trip.start(event.openedAt(),
+                            rulesOfUse.maxTripMinutesAt(event.openedAt()));
                 });
     }
 
@@ -139,7 +145,8 @@ public class TripService {
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */
     private void endTrip(Trip trip, Station dock, Instant closedAt) {
         TripCost cost = costCalculator.calculate(
-                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue());
+                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue(),
+                trip.getMaxTripMinutes());
         trip.end(closedAt, dock, cost);
         Vehicle vehicle = trip.getVehicle();
         vehicle.endUse(dock);

@@ -15,6 +15,7 @@ class TripTest {
     private static final Instant REQUESTED_AT = Instant.parse("2026-11-22T10:00:00Z");
     private static final Instant STARTED_AT = Instant.parse("2026-11-22T10:00:05Z");
     private static final Instant ENDED_AT = Instant.parse("2026-11-22T10:20:05Z");
+    private static final int MAX_TRIP_MINUTES = 90;
     private static final TripCost COST = new TripCost(new BigDecimal("1.00"), 20, 0, new BigDecimal("3.00"), new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("4.00"));
 
     private Station north;
@@ -30,7 +31,7 @@ class TripTest {
     @Test
     @Requirement("FM-28")
     void activeTripEndsWithItsTimeStationAndCost() {
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
 
         trip.end(ENDED_AT, north, COST);
 
@@ -43,7 +44,7 @@ class TripTest {
     @Test
     @Requirement("FM-28")
     void costIsUnknownWhileTheTripIsActive() {
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
 
         assertThat(trip.getCost()).isNull();
         assertThat(trip.getEndedAt()).isNull();
@@ -59,7 +60,7 @@ class TripTest {
     @Test
     @Requirement("FM-28")
     void endedTripCannotEndAgain() {
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         trip.end(ENDED_AT, north, COST);
 
         assertThatThrownBy(() -> trip.end(ENDED_AT.plusSeconds(60), north, COST)).isInstanceOf(IllegalStateException.class);
@@ -69,7 +70,7 @@ class TripTest {
     @Test
     @Requirement("FM-28")
     void tripCannotEndBeforeItStarted() {
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
 
         assertThatThrownBy(() -> trip.end(STARTED_AT.minusSeconds(1), north, COST)).isInstanceOf(IllegalArgumentException.class);
         assertThat(trip.getStatus()).isEqualTo(TripStatus.ACTIVE);

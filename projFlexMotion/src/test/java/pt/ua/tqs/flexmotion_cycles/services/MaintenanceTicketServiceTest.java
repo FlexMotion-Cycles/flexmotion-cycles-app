@@ -55,6 +55,7 @@ class MaintenanceTicketServiceTest {
     private static final Instant ENDED_AT = Instant.parse("2026-11-30T10:30:00Z");
     private static final Duration FIVE_MINUTES = Duration.ofMinutes(5);
     private static final Duration ONE_SECOND = Duration.ofSeconds(1);
+    private static final int MAX_TRIP_MINUTES = 90;
 
     @Mock
     private TripRepository tripRepository;
@@ -226,14 +227,14 @@ class MaintenanceTicketServiceTest {
 
     private void activeTrip() {
         Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         vehicle.setState(VehicleState.IN_USE);
         when(tripRepository.findByIdAndUsername(TRIP_ID, USERNAME)).thenReturn(Optional.of(trip));
     }
 
     private void endedTrip() {
         Trip trip = new Trip(USERNAME, vehicle, STARTED_AT);
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         ReflectionTestUtils.setField(trip, "endedAt", ENDED_AT);
         when(tripRepository.findByIdAndUsername(TRIP_ID, USERNAME)).thenReturn(Optional.of(trip));
     }

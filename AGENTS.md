@@ -108,6 +108,8 @@ Conversation with the team may be in Portuguese; repository content may not.
   `rebase`, `checkout`/`switch`, `branch`, `stash`, `reset`, `tag`, `add`, etc.
 - Never create pull requests, never merge, never deploy. Humans do all of it.
 - The agent only **suggests** branch names and commit messages; the human runs them.
+- Exception: the AI4 stories of section 10, where the agent commits, pushes the story branch
+  and opens the pull request as described there.
 
 ## 6. Feature workflow (every implementation request starts here)
 
@@ -224,3 +226,25 @@ Gherkin scenarios and/or OpenSpec change proposal, with the acceptance criteria 
 
 Every other story follows the feature workflow of section 6. How the AI4 change reaches its
 pull request is agreed with the team, and written here, before the first of these stories starts.
+
+How an AI4 change reaches its pull request (agreed by the team):
+1. Step 0 of section 6 still applies: story key, epic, linked Xray Tests and authorised scope.
+2. The specification is the story's Gherkin feature file, written from the Jira acceptance
+   criteria only. OpenSpec is not used. The agent may draft the feature file; a human reviews
+   it before any code is generated. Xray Tests are not created by hand: CI creates them when it
+   imports the results after the merge (section 7), and the Cucumber scenarios are then linked
+   to the story once in Xray.
+3. Story text without an acceptance criterion gets no scenario and no enforced rule; the agent
+   asks the human how to handle it.
+4. From the approved feature file the agent generates the whole change in one go (all
+   authorised layers, step definitions, unit and integration tests), without the per-step
+   Before/After approval of section 6. Sections 2, 7 and 8 still apply.
+5. The human creates the story branch. The agent runs `mvn verify` and reports the real result.
+   Only for these stories, and as an exception to section 5, the agent then commits on the
+   story branch (Conventional Commits with the Jira key and a `Co-Authored-By` trailer naming
+   the agent), pushes that branch and opens the pull request (title with `FM-<n>`, body stating
+   that it was generated from the feature file). It never pushes to `develop` or `main`, never
+   force-pushes, never approves and never merges.
+6. Another team member reviews and approves the pull request and a human merges it. The team
+   records in the QA Manual (section 6.4) the feature file, the pull request and what had to
+   be corrected and why.

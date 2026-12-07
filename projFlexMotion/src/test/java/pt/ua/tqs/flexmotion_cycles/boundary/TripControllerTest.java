@@ -46,6 +46,8 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 @Import(SecurityConfig.class)
 class TripControllerTest {
 
+    private static final int MAX_TRIP_MINUTES = 90;
+
     private final MockMvc mockMvc;
 
     @MockitoBean
@@ -145,7 +147,7 @@ class TripControllerTest {
     @Requirement("FM-28")
     void activeTripHasNoCostYet() throws Exception {
         Trip trip = new Trip("ines", centralEbike(), Instant.parse("2026-11-22T09:59:50Z"));
-        trip.start(Instant.parse("2026-11-22T10:00:00Z"));
+        trip.start(Instant.parse("2026-11-22T10:00:00Z"), MAX_TRIP_MINUTES);
         when(tripService.findTrip("ines", 7L)).thenReturn(trip);
 
         mockMvc.perform(get("/api/trips/7"))
@@ -195,7 +197,7 @@ class TripControllerTest {
         Trip trip = new Trip("ines", ebike, Instant.parse("2026-11-22T09:59:50Z"));
         ReflectionTestUtils.setField(trip, "id", 7L);
         ebike.startUse();
-        trip.start(Instant.parse("2026-11-22T10:00:00Z"));
+        trip.start(Instant.parse("2026-11-22T10:00:00Z"), MAX_TRIP_MINUTES);
         trip.end(Instant.parse("2026-11-22T10:01:01Z"), central,
                 new TripCost(new BigDecimal("1.00"), 2, 0, new BigDecimal("0.30"),
                         new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("1.30")));
