@@ -102,7 +102,9 @@ Deployment is never run by hand. After a green CI run on `main`, `cd.yml` builds
 and fleet simulator images, pushes them to GHCR tagged with the commit SHA, and the VM runner
 pulls them and starts the stack with `docker compose up -d --no-build --wait`. The production
 `.env` exists only on the VM (path in the `DEPLOY_ENV_FILE` repository variable) and never
-enters the repository; volumes are never removed, so data survives deploys.
+enters the repository; volumes are never removed, so data survives deploys. The VM runs the
+`demo` profile: on an empty database it seeds the demo stations, vehicles and one account per
+role, all with the password in `DEMO_PASSWORD`.
 
 ## 4. Language
 
