@@ -56,7 +56,8 @@ class AccessibleBookingPropertiesTest {
         assertThat(validator.validate(new AccessibleBookingProperties(BigDecimal.ZERO, LISBON)))
                 .extracting(violation -> violation.getPropertyPath().toString())
                 .containsExactly("price");
-        assertThat(validator.validate(new AccessibleBookingProperties(new BigDecimal("0.01"), LISBON)))
+        assertThat(validator.validate(
+                new AccessibleBookingProperties(new BigDecimal("0.01"), LISBON)))
                 .isEmpty();
     }
 
