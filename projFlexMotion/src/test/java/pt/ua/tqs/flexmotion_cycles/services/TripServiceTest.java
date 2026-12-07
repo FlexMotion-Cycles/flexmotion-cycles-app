@@ -68,6 +68,7 @@ class TripServiceTest {
     private static final GeoPoint NEAR_CENTRAL = new GeoPoint(40.64054, -8.6538);
     private static final GeoPoint OUTSIDE_CENTRAL = new GeoPoint(40.64055, -8.6538);
     private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
+    private static final int MAX_TRIP_MINUTES = 90;
 
     @Mock
     private VehicleRepository vehicleRepository;
@@ -411,7 +412,7 @@ class TripServiceTest {
         Instant closedAt = Instant.parse("2026-11-30T08:06:20Z");
         Trip trip = new Trip(USERNAME, ebike, openedAt, reservationOf(ebike));
         ebike.startUse();
-        trip.start(openedAt);
+        trip.start(openedAt, MAX_TRIP_MINUTES);
         when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.ACTIVE))
                 .thenReturn(Optional.of(trip));
         conventionalStations(central);
@@ -570,7 +571,7 @@ class TripServiceTest {
     private Trip activeTripOn(Vehicle ebike) {
         Trip trip = new Trip(USERNAME, ebike, STARTED_AT);
         ebike.startUse();
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         when(tripRepository.findByVehicleCodeAndStatus(ebike.getCode(), TripStatus.ACTIVE)).thenReturn(Optional.of(trip));
         return trip;
     }

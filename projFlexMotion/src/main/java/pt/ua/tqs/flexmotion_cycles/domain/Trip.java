@@ -104,18 +104,16 @@ public class Trip {
         this.status = TripStatus.UNLOCK_REQUESTED;
     }
 
-    /** The lock opened: trip time counts from here (BR7). */
-    public void start(Instant startedAt) {
+    /**
+     * The lock opened: trip time counts from here (BR7), under the maximum trip duration in
+     * force, which the trip keeps (BR18).
+     */
+    public void start(Instant startedAt, int maxTripMinutes) {
         if (status != TripStatus.UNLOCK_REQUESTED) {
             throw new IllegalStateException("Trip " + id + " is " + status + ", not UNLOCK_REQUESTED");
         }
         this.status = TripStatus.ACTIVE;
         this.startedAt = startedAt;
-    }
-
-    /** The lock opened under the given maximum trip duration, which the trip keeps (BR18). */
-    public void start(Instant startedAt, int maxTripMinutes) {
-        start(startedAt);
         this.maxTripMinutes = maxTripMinutes;
     }
 

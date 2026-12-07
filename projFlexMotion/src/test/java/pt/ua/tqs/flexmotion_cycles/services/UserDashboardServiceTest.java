@@ -46,6 +46,7 @@ class UserDashboardServiceTest {
     private static final Duration HOLD = Duration.ofMinutes(15);
     private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
     private static final BigDecimal DEPOSIT = new BigDecimal("10.00");
+    private static final int MAX_TRIP_MINUTES = 90;
     private static final PricingProperties PRICING = new PricingProperties(
             new BigDecimal("1.00"), new BigDecimal("0.15"), new BigDecimal("0.30"), 90);
 
@@ -301,7 +302,7 @@ class UserDashboardServiceTest {
 
     private Trip startedTrip(Vehicle vehicle, Reservation reservation) {
         Trip trip = new Trip(USERNAME, vehicle, OPENED_AT, reservation);
-        trip.start(OPENED_AT);
+        trip.start(OPENED_AT, MAX_TRIP_MINUTES);
         return trip;
     }
 

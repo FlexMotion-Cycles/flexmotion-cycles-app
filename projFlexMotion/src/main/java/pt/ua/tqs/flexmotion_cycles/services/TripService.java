@@ -103,7 +103,10 @@ public class TripService {
         return tripRepository.findByIdAndUsername(tripId, username).orElseThrow(() -> new TripNotFoundException(tripId));
     }
 
-    /** Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7). */
+    /**
+     * Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7) under the
+     * maximum trip duration in force at that moment (BR18).
+     */
     @EventListener
     @Transactional
     public void onLockOpened(LockOpenedEvent event) {

@@ -48,6 +48,7 @@ class TripPaymentServiceTest {
     private static final BigDecimal DEPOSIT = new BigDecimal("10.00");
     private static final BigDecimal UNLOCK_FEE = new BigDecimal("1.00");
     private static final BigDecimal TOTAL = new BigDecimal("4.00");
+    private static final int MAX_TRIP_MINUTES = 90;
 
     @Mock
     private PaymentRepository paymentRepository;
@@ -204,7 +205,7 @@ class TripPaymentServiceTest {
     private Trip endedTripCosting(BigDecimal total) {
         Trip trip = new Trip(USERNAME, new Vehicle("EB-01", VehicleType.E_BIKE, central),
                 STARTED_AT);
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         trip.end(ENDED_AT, central, new TripCost(UNLOCK_FEE, 0, 0, total.subtract(UNLOCK_FEE),
                 BigDecimal.ZERO, BigDecimal.ZERO, total));
         return trip;

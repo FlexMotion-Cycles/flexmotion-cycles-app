@@ -34,6 +34,7 @@ public class MaintenanceTicketSteps {
     private static final String SOFIA = "sofia@valeclaro.test";
     private static final String DESCRIPTION = "Broken brake lever";
     private static final Duration TRIP_DURATION = Duration.ofMinutes(10);
+    private static final int MAX_TRIP_MINUTES = 90;
     private static final int AFTER_DATABASE_CLEANUP = 10001;
 
     private final MockMvc mockMvc;
@@ -66,7 +67,7 @@ public class MaintenanceTicketSteps {
         Instant end = Instant.parse(endedAt);
         Trip trip = new Trip(INES, vehicleRepository.findByCode(code).orElseThrow(),
                 end.minus(TRIP_DURATION));
-        trip.start(end.minus(TRIP_DURATION));
+        trip.start(end.minus(TRIP_DURATION), MAX_TRIP_MINUTES);
         ReflectionTestUtils.setField(trip, "endedAt", end);
         ReflectionTestUtils.setField(trip, "status", TripStatus.ENDED);
         tripId = tripRepository.save(trip).getId();
