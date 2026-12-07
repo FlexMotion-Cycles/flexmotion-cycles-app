@@ -1,13 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.AdditionalAnswers.returnsFirstArg;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,9 +7,16 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -29,10 +28,10 @@ import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
-import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -221,7 +220,8 @@ class MaintenanceTicketServiceTest {
     private MaintenanceTicketService serviceAt(Instant now) {
         return new MaintenanceTicketService(tripRepository, vehicleRepository, userRepository,
                 maintenanceTicketRepository,
-                new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES),
+                new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES,
+                        Duration.ofHours(8)),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 }

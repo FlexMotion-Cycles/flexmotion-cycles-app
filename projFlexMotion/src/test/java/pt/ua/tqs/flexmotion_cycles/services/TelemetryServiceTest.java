@@ -1,13 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,11 +7,18 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -73,7 +72,8 @@ class TelemetryServiceTest {
         telemetryService = new TelemetryService(vehicleRepository, stationRepository,
                 maintenanceTicketRepository, eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
-                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5)));
+                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5),
+                        Duration.ofHours(8)));
     }
 
     @Test

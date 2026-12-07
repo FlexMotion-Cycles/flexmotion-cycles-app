@@ -1,9 +1,11 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
@@ -18,4 +20,8 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
 
     boolean existsByVehicleAndOriginAndStatus(Vehicle vehicle, TicketOrigin origin,
             TicketStatus status);
+
+    /** Tickets in the given status, the one due first first, with vehicle and technician. */
+    @EntityGraph(attributePaths = {"vehicle", "technician"})
+    List<MaintenanceTicket> findByStatusOrderByDeadlineAscIdAsc(TicketStatus status);
 }

@@ -1,13 +1,16 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
-import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
@@ -48,4 +51,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     Optional<Vehicle> findLockedByCode(String code);
 
     Optional<Vehicle> findByCode(String code);
+
+    /** The whole fleet sorted by code, each vehicle with its station (one query). */
+    @EntityGraph(attributePaths = "station")
+    List<Vehicle> findAllByOrderByCodeAsc();
 }
