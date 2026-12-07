@@ -55,9 +55,20 @@ function renderAccount(header, user) {
     }
 }
 
+/** Links marked data-requires-role="ROLE" are shown only to users with that role. */
+function renderRoleLinks(header, user) {
+    header.querySelectorAll('[data-requires-role]').forEach((item) => {
+        item.hidden = item.dataset.requiresRole !== user?.role;
+    });
+}
+
 function initAccount(header) {
     renderAccount(header, auth.currentUser());
-    auth.onChange((user) => renderAccount(header, user));
+    renderRoleLinks(header, auth.currentUser());
+    auth.onChange((user) => {
+        renderAccount(header, user);
+        renderRoleLinks(header, user);
+    });
     header.querySelector('[data-logout]')?.addEventListener('click', () => {
         auth.logout();
         toast('You are logged out.');

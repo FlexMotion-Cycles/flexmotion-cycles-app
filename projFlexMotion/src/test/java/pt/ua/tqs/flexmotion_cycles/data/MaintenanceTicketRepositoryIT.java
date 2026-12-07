@@ -1,10 +1,11 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +77,29 @@ class MaintenanceTicketRepositoryIT {
                 MaintenanceTicket.forFaultEvent(otherVehicle, "BRAKE_FAILURE", OPENED_AT, SLA));
 
         assertThat(openFaultTicketExists(vehicle)).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-23")
+    void findsOpenTicketsDueFirstFirstWithTheirVehicle() {
+        MaintenanceTicket dueLater = entityManager.persist(
+                new MaintenanceTicket(vehicle, TicketOrigin.STAFF, OPENED_AT, SLA));
+        MaintenanceTicket dueFirst = entityManager.persist(new MaintenanceTicket(otherVehicle,
+                TicketOrigin.STAFF, OPENED_AT.minus(Duration.ofHours(1)), SLA));
+        MaintenanceTicket closed = new MaintenanceTicket(vehicle, TicketOrigin.STAFF,
+                OPENED_AT.minus(Duration.ofHours(2)), SLA);
+        closed.close(OPENED_AT);
+        entityManager.persist(closed);
+        entityManager.flush();
+        entityManager.clear();
+
+        List<MaintenanceTicket> open =
+                maintenanceTicketRepository.findByStatusOrderByDeadlineAscIdAsc(TicketStatus.OPEN);
+
+        assertThat(open).extracting(MaintenanceTicket::getId)
+                .containsExactly(dueFirst.getId(), dueLater.getId());
+        assertThat(open).allSatisfy(ticket ->
+                assertThat(Hibernate.isInitialized(ticket.getVehicle())).isTrue());
     }
 
     private boolean openFaultTicketExists(Vehicle target) {

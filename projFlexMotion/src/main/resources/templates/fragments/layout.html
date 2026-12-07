@@ -71,6 +71,10 @@
                        th:aria-current="${active == 'stations'} ? 'page'">Find an e-bike</a></li>
                 <li><a class="site-nav__link" th:href="@{/dashboard}"
                        th:aria-current="${active == 'dashboard'} ? 'page'">My dashboard</a></li>
+                <!--/* Shown by js/core/ui.js only to users with this role; the API checks it. */-->
+                <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
+                       th:href="@{/operator}"
+                       th:aria-current="${active == 'operator'} ? 'page'">Operations</a></li>
             </ul>
             <div class="account" data-account>
                 <a class="btn btn--ghost btn--sm" th:href="@{/login}" data-account-anonymous>Log in</a>

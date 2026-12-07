@@ -84,4 +84,22 @@ class WebUiIT {
                 .then().statusCode(200)
                 .contentType(containsString("text/css"));
     }
+
+    @Test
+    @Requirement("FM-23")
+    void operatorPageAndItsFilesOpenWithoutLogin() {
+        given().port(port)
+                .when().get("/operator")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("Operator dashboard"));
+        given().port(port)
+                .when().get("/js/pages/operator.js")
+                .then().statusCode(200)
+                .contentType(containsString("javascript"));
+        given().port(port)
+                .when().get("/css/pages/operator.css")
+                .then().statusCode(200)
+                .contentType(containsString("text/css"));
+    }
 }

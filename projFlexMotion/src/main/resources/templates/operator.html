@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Operator dashboard · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/operator.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='operator')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container operator-hero">
+        <p class="eyebrow" data-animate="enter">Operations</p>
+        <h1 class="page-hero__title" data-animate="enter">Operator dashboard</h1>
+        <p class="lead" data-animate="enter">Fleet status, station occupancy and open
+            maintenance tickets, with an alert when a ticket's deadline is at risk.</p>
+        <div class="operator-hero__meta" data-animate="enter">
+            <span class="operator-updated" aria-live="polite" data-updated></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-refresh>Refresh</button>
+        </div>
+    </section>
+
+    <!--/* Filled in by js/pages/operator.js from GET /api/operator/dashboard (US-05). */-->
+    <div class="container operator">
+        <div class="alert alert--error operator-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <!--/* BR24: tickets without a technician 8 hours or less from their deadline. */-->
+        <div class="operator-sla" role="alert" data-sla-alert hidden>
+            <p class="operator-sla__title" data-sla-alert-title></p>
+            <p class="operator-sla__text">Assign a technician before the deadline:
+                <span data-sla-alert-vehicles></span>.
+                <a href="#tickets-title">See the tickets</a></p>
+        </div>
+
+        <div class="operator__content" data-content>
+            <section class="operator__section" aria-labelledby="fleet-title">
+                <h2 id="fleet-title">Fleet by state</h2>
+                <ul class="operator-tiles" aria-busy="true" data-states>
+                    <li class="skeleton operator-skeleton operator-skeleton--tiles"></li>
+                </ul>
+            </section>
+
+            <section class="operator__section" aria-labelledby="stations-title">
+                <h2 id="stations-title">Stations</h2>
+                <p class="operator-note">Docks taken by available, reserved and in-maintenance
+                    vehicles, against each station's capacity.</p>
+                <ul class="operator-stations" aria-busy="true" data-stations>
+                    <li class="skeleton operator-skeleton"></li>
+                </ul>
+            </section>
+
+            <section class="operator__section" aria-labelledby="tickets-title">
+                <h2 id="tickets-title" tabindex="-1">Open maintenance tickets</h2>
+                <p class="operator-note">Due first at the top.</p>
+                <div class="operator-table" aria-busy="true" data-tickets>
+                    <div class="skeleton operator-skeleton"></div>
+                </div>
+            </section>
+
+            <section class="operator__section" aria-labelledby="vehicles-title">
+                <h2 id="vehicles-title">Vehicles</h2>
+                <p class="operator-note">Battery and position from each vehicle's latest
+                    telemetry reading.</p>
+                <div class="operator-table" aria-busy="true" data-vehicles>
+                    <div class="skeleton operator-skeleton"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <template data-station-template>
+        <li class="card operator-station">
+            <h3 class="operator-station__name" data-field="name"></h3>
+            <div class="operator-station__badges">
+                <span class="badge" data-field="type"></span>
+                <span class="badge" data-field="flag" hidden></span>
+            </div>
+            <p class="operator-station__docks"><strong data-field="docked"></strong> of
+                <span data-field="capacity"></span> docks taken</p>
+            <div class="operator-bar" aria-hidden="true">
+                <span class="operator-bar__fill" data-field="bar"></span>
+            </div>
+            <p class="operator-station__states" data-field="states"></p>
+        </li>
+    </template>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/operator.js}"></script>
+</body>
+</html>
