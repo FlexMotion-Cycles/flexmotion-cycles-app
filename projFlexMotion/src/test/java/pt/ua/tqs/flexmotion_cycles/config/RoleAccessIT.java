@@ -53,6 +53,9 @@ class RoleAccessIT {
         CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN),
         SEARCH_ACCESSIBLE_HUBS(HttpMethod.GET, "/api/stations/accessible", Role.END_USER),
         LIST_ACCESSIBLE_VEHICLE_TYPES(HttpMethod.GET, "/api/accessible-vehicle-types",
+                Role.END_USER),
+        BOOK_ACCESSIBLE_VEHICLE(HttpMethod.POST, "/api/accessible-bookings", Role.END_USER),
+        VIEW_ACCESSIBLE_BOOKING(HttpMethod.GET, "/api/accessible-bookings/" + ANY_ID,
                 Role.END_USER);
 
         private final HttpMethod method;
@@ -118,10 +121,12 @@ class RoleAccessIT {
 
     @ParameterizedTest(name = "{0} needs a login")
     @EnumSource(value = Feature.class,
-            names = {"SEARCH_ACCESSIBLE_HUBS", "LIST_ACCESSIBLE_VEHICLE_TYPES"})
+            names = {"SEARCH_ACCESSIBLE_HUBS", "LIST_ACCESSIBLE_VEHICLE_TYPES",
+                    "BOOK_ACCESSIBLE_VEHICLE", "VIEW_ACCESSIBLE_BOOKING"})
     @Requirement("FM-34")
-    void accessibleSearchNeedsALogin(Feature feature) throws Exception {
-        mockMvc.perform(get(feature.path)).andExpect(status().isUnauthorized());
+    void accessibleServiceNeedsALogin(Feature feature) throws Exception {
+        mockMvc.perform(request(feature.method, feature.path))
+                .andExpect(status().isUnauthorized());
     }
 
     private ResultActions perform(Feature feature, Role role) throws Exception {

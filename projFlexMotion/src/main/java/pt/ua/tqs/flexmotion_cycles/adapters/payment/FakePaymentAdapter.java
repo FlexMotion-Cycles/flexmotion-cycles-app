@@ -82,6 +82,10 @@ public class FakePaymentAdapter implements PaymentPort {
         return List.copyOf(authorizations);
     }
 
+    public List<String> refundedCharges() {
+        throw new UnsupportedOperationException("FM-34 refund tracking is not implemented yet");
+    }
+
     /**
      * From now on direct charges on this card are declined while its authorizations (the deposit)
      * still pass: the case of a trip payment that fails at the end (BR8). The Stripe sandbox has

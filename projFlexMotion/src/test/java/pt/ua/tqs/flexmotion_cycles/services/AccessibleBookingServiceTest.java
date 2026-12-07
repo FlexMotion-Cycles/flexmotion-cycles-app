@@ -48,6 +48,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
@@ -422,5 +423,26 @@ class AccessibleBookingServiceTest {
         assertThatThrownBy(() -> book(TEN, HALF_PAST_ELEVEN))
                 .isInstanceOf(PaymentMethodRequiredException.class);
         verifyNoInteractions(vehicleRepository, bookingRepository);
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void findsABookingOfItsOwner() {
+        AccessibleBooking booking = new AccessibleBooking(USERNAME,
+                new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal), marginal, marginal,
+                SATURDAY_TEN, SATURDAY_HALF_PAST_ELEVEN, PRICE, NOW);
+        when(bookingRepository.findByIdAndUsername(7L, USERNAME)).thenReturn(Optional.of(booking));
+
+        assertThat(serviceAt(NOW).findBooking(USERNAME, 7L)).isSameAs(booking);
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void aBookingOfAnotherUserIsNotFound() {
+        when(bookingRepository.findByIdAndUsername(7L, USERNAME)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> serviceAt(NOW).findBooking(USERNAME, 7L))
+                .isInstanceOf(AccessibleBookingNotFoundException.class)
+                .hasMessage("Accessible booking 7 not found");
     }
 }

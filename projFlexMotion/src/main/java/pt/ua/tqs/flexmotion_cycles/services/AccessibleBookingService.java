@@ -101,6 +101,10 @@ public class AccessibleBookingService {
         return booking;
     }
 
+    public AccessibleBooking findBooking(String username, Long bookingId) {
+        throw new UnsupportedOperationException("FM-34 booking API is not implemented yet");
+    }
+
     /** BR19: only accessible vehicles, and only one that is AVAILABLE with no open ticket. */
     private void requireBookable(Vehicle vehicle) {
         if (!vehicle.getType().isAccessible()) {
