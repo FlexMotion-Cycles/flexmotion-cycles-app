@@ -29,8 +29,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.Role;
 public class SecurityConfig {
 
     /** Web UI pages: public shells, their data comes from the (protected) REST API. */
-    private static final String[] PUBLIC_PAGES =
-            {"/", "/login", "/signup", "/confirm-email", "/stations", "/dashboard"};
+    private static final String[] PUBLIC_PAGES = {"/", "/login", "/signup", "/confirm-email",
+            "/stations", "/dashboard", "/accessible"};
 
     /** Account endpoints called before having a token. */
     private static final String[] PUBLIC_ACCOUNT_ENDPOINTS =

@@ -43,4 +43,10 @@ public class WebUiController {
     public String dashboard() {
         return "dashboard";
     }
+
+    /** Book an accessible vehicle (US-16): types, hubs with a technician and the booking form. */
+    @GetMapping("/accessible")
+    public String accessible() {
+        return "accessible";
+    }
 }
