@@ -99,6 +99,9 @@ class TripServiceTest {
     @Mock
     private PendingPaymentService pendingPayments;
 
+    @Mock
+    private RulesOfUseService rulesOfUse;
+
     private TripService service;
     private Station central;
 
@@ -246,6 +249,38 @@ class TripServiceTest {
         assertThat(trip.getCost().total()).isEqualByComparingTo("1.30");
         assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(ebike.getStation()).isSameAs(central);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void lockOpeningKeepsTheMaximumDurationInForceAtThatMoment() {
+        Trip trip = new Trip(USERNAME, new Vehicle("EB-01", VehicleType.E_BIKE, 80, central), NOW);
+        when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.UNLOCK_REQUESTED))
+                .thenReturn(Optional.of(trip));
+        when(rulesOfUse.maxTripMinutesAt(STARTED_AT)).thenReturn(120);
+
+        service.onLockOpened(new LockOpenedEvent("EB-01", STARTED_AT));
+
+        assertThat(trip.getMaxTripMinutes()).isEqualTo(120);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void tripEndsWithOvertimeAfterItsOwnMaximumDuration() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = new Trip(USERNAME, ebike, STARTED_AT);
+        ebike.startUse();
+        trip.start(STARTED_AT, 120);
+        when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.ACTIVE))
+                .thenReturn(Optional.of(trip));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", STARTED_AT.plus(Duration.ofMinutes(100)),
+                CENTRAL_DOCK));
+
+        assertThat(trip.getCost().billedMinutes()).isEqualTo(100);
+        assertThat(trip.getCost().overtimeMinutes()).isZero();
+        assertThat(trip.getCost().total()).isEqualByComparingTo("16.00");
     }
 
     @Test
@@ -523,7 +558,7 @@ class TripServiceTest {
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
-                tripPayments, pendingPayments);
+                tripPayments, pendingPayments, rulesOfUse);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

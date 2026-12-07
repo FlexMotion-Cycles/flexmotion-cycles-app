@@ -110,6 +110,20 @@ class UserDashboardServiceTest {
     }
 
     @Test
+    @Requirement("FM-41")
+    void runningCostUsesTheMaximumDurationTheTripStartedWith() {
+        Trip trip = new Trip(USERNAME, ebike("EB-01"), OPENED_AT);
+        trip.start(OPENED_AT, 120);
+        stubActiveTrip(trip);
+
+        TripCost cost = serviceAt(OPENED_AT.plus(Duration.ofMinutes(100))).activeTrip(USERNAME)
+                .orElseThrow().runningCost();
+
+        assertThat(cost.overtimeMinutes()).isZero();
+        assertThat(cost.total()).isEqualByComparingTo("16.00");
+    }
+
+    @Test
     @Requirement("FM-31")
     void runningCostIncludesTheFeeOfTheFulfilledReservation() {
         Vehicle ebike = ebike("EB-01");

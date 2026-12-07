@@ -86,4 +86,29 @@ public class TripCostCalculatorTest {
         assertThatThrownBy(() -> calculator.calculate(Duration.ofSeconds(-1), NO_RESERVATION))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @ParameterizedTest(name = "{0} min with a {1} min maximum -> {2} overtime, total {3}")
+    @CsvSource({
+        "100, 120, 0,  16.00",
+        "100, 90,  10, 17.50",
+        "120, 120, 0,  19.00",
+        "121, 120, 1,  19.30"
+    })
+    @Requirement("FM-41")
+    void overtimeStartsAfterTheTripsOwnMaximumDuration(long minutes, int maxTripMinutes,
+            long overtimeMinutes, String total) {
+        TripCost cost = calculator.calculate(Duration.ofMinutes(minutes), NO_RESERVATION,
+                maxTripMinutes);
+
+        assertThat(cost.overtimeMinutes()).isEqualTo(overtimeMinutes);
+        assertThat(cost.total()).isEqualByComparingTo(total);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void tripWithoutItsOwnMaximumUsesTheConfiguredOne() {
+        TripCost cost = calculator.calculate(Duration.ofMinutes(91), NO_RESERVATION, null);
+
+        assertThat(cost.overtimeMinutes()).isEqualTo(1);
+    }
 }

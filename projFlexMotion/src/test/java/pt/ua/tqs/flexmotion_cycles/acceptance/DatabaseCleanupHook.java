@@ -8,6 +8,7 @@ import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.ServicePolicyRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
@@ -28,6 +29,7 @@ public class DatabaseCleanupHook {
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
     private final UserRepository userRepository;
+    private final ServicePolicyRepository servicePolicyRepository;
     private final FakeTelemetryAdapter telemetry;
     private final FakePaymentAdapter payments;
     private final FakeNotificationAdapter notifications;
@@ -38,7 +40,8 @@ public class DatabaseCleanupHook {
             ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
-            UserRepository userRepository, FakeTelemetryAdapter telemetry,
+            UserRepository userRepository, ServicePolicyRepository servicePolicyRepository,
+            FakeTelemetryAdapter telemetry,
             FakePaymentAdapter payments, FakeNotificationAdapter notifications,
             MutableClock clock) {
         this.paymentRepository = paymentRepository;
@@ -49,6 +52,7 @@ public class DatabaseCleanupHook {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.userRepository = userRepository;
+        this.servicePolicyRepository = servicePolicyRepository;
         this.telemetry = telemetry;
         this.payments = payments;
         this.notifications = notifications;
@@ -65,6 +69,7 @@ public class DatabaseCleanupHook {
         vehicleRepository.deleteAll();
         stationRepository.deleteAll();
         userRepository.deleteAll();
+        servicePolicyRepository.deleteAll();
         telemetry.reset();
         payments.reset();
         notifications.reset();

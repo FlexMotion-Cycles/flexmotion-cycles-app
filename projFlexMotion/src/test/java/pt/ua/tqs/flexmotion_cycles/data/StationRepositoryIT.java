@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.time.LocalTime;
+import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -62,5 +64,20 @@ class StationRepositoryIT {
         assertThat(found.getTechnicianFrom()).isEqualTo(LocalTime.of(9, 0));
         assertThat(found.getTechnicianTo()).isEqualTo(LocalTime.of(18, 0));
         assertThat(found.getOverflowRadiusMeters()).isNull();
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void savesTheRulesOfUseSetByTheClientManager() {
+        Station saved = stationRepository.save(
+                Station.conventional("Town Hall Square", VALE_CLARO_CENTRE, 15, 10.0));
+        saved.changeRulesOfUse(20, EnumSet.of(VehicleType.CARGO_E_BIKE));
+        entityManager.flush();
+        entityManager.clear();
+
+        Station found = stationRepository.findById(saved.getId()).orElseThrow();
+
+        assertThat(found.getDockCapacity()).isEqualTo(20);
+        assertThat(found.getAllowedTypes()).containsExactly(VehicleType.CARGO_E_BIKE);
     }
 }

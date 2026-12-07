@@ -49,7 +49,13 @@ class RoleAccessIT {
         RESERVE_VEHICLE(HttpMethod.POST, "/api/reservations", Role.END_USER),
         LIST_PENDING_PAYMENTS(HttpMethod.GET, "/api/payments/pending", Role.END_USER),
         SETTLE_PAYMENT(HttpMethod.POST, "/api/payments/" + ANY_ID + "/settle", Role.END_USER),
-        CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN);
+        CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN),
+        VIEW_RULES_OF_USE(HttpMethod.GET, "/api/client/rules-of-use", Role.CLIENT_MANAGER),
+        CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
+                Role.CLIENT_MANAGER),
+        VIEW_STATION_RULES(HttpMethod.GET, "/api/client/stations", Role.CLIENT_MANAGER),
+        CHANGE_STATION_RULES(HttpMethod.PUT, "/api/client/stations/" + ANY_ID + "/rules",
+                Role.CLIENT_MANAGER);
 
         private final HttpMethod method;
         private final String path;
