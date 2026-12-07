@@ -35,3 +35,4 @@
 | Static analysis dashboard | [SonarQube Cloud](https://sonarcloud.io/organizations/flexmotion-cycles/projects) ([backend](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_backend), [fleet simulator](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator)) |
 | Observability dashboard |  |
 | Deployed application | [deti-tqs-08.ua.pt:8000](http://deti-tqs-08.ua.pt:8000) (UA network or VPN) |
+
