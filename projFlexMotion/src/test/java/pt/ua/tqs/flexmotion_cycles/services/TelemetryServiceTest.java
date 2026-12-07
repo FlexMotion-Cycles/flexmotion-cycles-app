@@ -75,7 +75,8 @@ class TelemetryServiceTest {
         telemetryService = new TelemetryService(vehicleRepository, stationRepository,
                 maintenanceTicketRepository, eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
-                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5)),
+                new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5),
+                        Duration.ofHours(8)),
                 batterySwapTaskService);
     }
 

@@ -7,6 +7,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import io.restassured.specification.RequestSpecification;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
@@ -65,6 +67,7 @@ class OperatorDashboardApiIT {
     private final TokenService tokenService;
     private final FakeTelemetryAdapter telemetry;
     private final TestAccounts accounts;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final int port;
 
     private Station townHall;
@@ -76,7 +79,7 @@ class OperatorDashboardApiIT {
             TripRepository tripRepository, ReservationRepository reservationRepository,
             PaymentRepository paymentRepository, PaymentMethodRepository paymentMethodRepository,
             UserRepository userRepository, TokenService tokenService,
-            FakeTelemetryAdapter telemetry, @Value("${local.server.port}") int port) {
+            FakeTelemetryAdapter telemetry, BatterySwapTaskRepository batterySwapTaskRepository, @Value("${local.server.port}") int port) {
         this.stationRepository = stationRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
@@ -89,6 +92,7 @@ class OperatorDashboardApiIT {
         this.telemetry = telemetry;
         this.accounts = new TestAccounts(userRepository, tokenService);
         this.port = port;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
     }
 
     @BeforeEach
@@ -110,6 +114,11 @@ class OperatorDashboardApiIT {
         vehicleRepository.save(new Vehicle("EB-03", VehicleType.E_BIKE, 80, central));
     }
 
+    @AfterEach
+    void removeBatterySwapTasks() {
+        batterySwapTaskRepository.deleteAll();
+    }
+
     @Test
     @Requirement("FM-23")
     void operatorSeesTheFleetTheStationsAndTheOpenTickets() {
@@ -120,14 +129,14 @@ class OperatorDashboardApiIT {
 
         dashboard(token)
                 .statusCode(200)
-                .body("vehiclesByState.AVAILABLE", equalTo(2))
-                .body("vehiclesByState.MAINTENANCE", equalTo(1))
+                .body("vehiclesByState.AVAILABLE", equalTo(1))
+                .body("vehiclesByState.MAINTENANCE", equalTo(2))
                 .body("vehiclesByState.IN_USE", equalTo(0))
                 .body("stations.name", equalTo(List.of("Central Station", "Town Hall Square")))
                 .body("stations[1].dockCapacity", equalTo(3))
                 .body("stations[1].docked", equalTo(2))
-                .body("stations[1].dockedByState.AVAILABLE", equalTo(1))
-                .body("stations[1].dockedByState.MAINTENANCE", equalTo(1))
+                .body("stations[1].dockedByState.AVAILABLE", equalTo(0))
+                .body("stations[1].dockedByState.MAINTENANCE", equalTo(2))
                 .body("vehicles.code", equalTo(List.of("EB-01", "EB-02", "EB-03")))
                 .body("vehicles[0].station", equalTo("Town Hall Square"))
                 .body("vehicles[0].batteryLevel", equalTo(15))

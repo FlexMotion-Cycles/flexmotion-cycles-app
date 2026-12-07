@@ -29,10 +29,9 @@ import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
-import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
-import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
@@ -241,7 +240,8 @@ class MaintenanceTicketServiceTest {
     private MaintenanceTicketService serviceAt(Instant now) {
         return new MaintenanceTicketService(tripRepository, vehicleRepository, userRepository,
                 maintenanceTicketRepository,
-                new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES),
+                new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES,
+                        Duration.ofHours(8)),
                 Clock.fixed(now, ZoneOffset.UTC), batterySwapTaskRepository);
     }
 }
