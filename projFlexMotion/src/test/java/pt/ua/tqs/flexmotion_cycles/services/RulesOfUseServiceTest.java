@@ -168,6 +168,17 @@ class RulesOfUseServiceTest {
 
     @Test
     @Requirement("FM-41")
+    void accessibleTypesAtAConventionalStationAreRefused() {
+        when(stationRepository.findById(STATION_ID)).thenReturn(Optional.of(townHall));
+
+        assertThatThrownBy(() -> service.changeStationRules(STATION_ID, 20,
+                EnumSet.of(VehicleType.WHEELCHAIR_BIKE)))
+                .isInstanceOf(InvalidStationException.class);
+        verify(stationRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-41")
     void rulesOfAnUnknownStationAreRefused() {
         when(stationRepository.findById(STATION_ID)).thenReturn(Optional.empty());
 

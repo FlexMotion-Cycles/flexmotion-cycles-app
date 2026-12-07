@@ -13,6 +13,7 @@ import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.ServicePolicy;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
@@ -89,7 +90,8 @@ public class RulesOfUseService {
      * below one dock nor below the vehicles docked there now.
      *
      * @throws StationNotFoundException if the station does not exist
-     * @throws InvalidStationException if the capacity is below one dock
+     * @throws InvalidStationException if the capacity is below one dock or a type is outside
+     *     the station's service
      * @throws DockCapacityBelowDockedException if the capacity is below the vehicles docked
      */
     @Transactional
@@ -100,6 +102,11 @@ public class RulesOfUseService {
         if (dockCapacity < StationService.MIN_DOCK_CAPACITY) {
             throw new InvalidStationException(
                     "Dock capacity must be at least " + StationService.MIN_DOCK_CAPACITY);
+        }
+        boolean accessibleHub = station.getType() == StationType.ACCESSIBLE;
+        if (allowedTypes.stream().anyMatch(type -> type.isAccessible() != accessibleHub)) {
+            throw new InvalidStationException(
+                    "Allowed types must match the station's service (BR19)");
         }
         long docked = vehicleRepository.countByStationAndStatusNotIn(station,
                 StationAvailabilityService.NOT_DOCKED);

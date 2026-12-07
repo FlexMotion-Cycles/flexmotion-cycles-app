@@ -4,8 +4,10 @@ import java.time.LocalTime;
 import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
@@ -79,5 +81,23 @@ class StationRepositoryIT {
 
         assertThat(found.getDockCapacity()).isEqualTo(20);
         assertThat(found.getAllowedTypes()).containsExactly(VehicleType.CARGO_E_BIKE);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void staleRulesOfUseAreNotSaved() {
+        Station saved = stationRepository.saveAndFlush(
+                Station.conventional("Harbour", VALE_CLARO_CENTRE, 15, 10.0));
+        entityManager.clear();
+        Station stale = stationRepository.findById(saved.getId()).orElseThrow();
+        entityManager.detach(stale);
+        Station current = stationRepository.findById(saved.getId()).orElseThrow();
+        current.changeRulesOfUse(20, EnumSet.of(VehicleType.E_BIKE));
+        stationRepository.saveAndFlush(current);
+
+        stale.changeRulesOfUse(18, EnumSet.of(VehicleType.E_BIKE));
+
+        assertThatThrownBy(() -> stationRepository.saveAndFlush(stale))
+                .isInstanceOf(OptimisticLockingFailureException.class);
     }
 }

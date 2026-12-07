@@ -87,6 +87,20 @@ public class RulesOfUseSteps {
                         + ", \"allowedTypes\": [" + allowedTypes + "]}"));
     }
 
+    @When("the client manager allows only {string} at {string}")
+    public void theClientManagerAllowsOnly(String type, String name) throws Exception {
+        Station station = stationRepository.findAll().stream()
+                .filter(candidate -> candidate.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+        expectedRefusal = HttpStatus.BAD_REQUEST;
+        response = mockMvc.perform(put("/api/client/stations/" + station.getId() + "/rules")
+                .with(clientManager())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dockCapacity\": " + station.getDockCapacity()
+                        + ", \"allowedTypes\": [\"" + type + "\"]}"));
+    }
+
     @Then("the change is accepted")
     public void theChangeIsAccepted() throws Exception {
         response.andExpect(status().isOk());

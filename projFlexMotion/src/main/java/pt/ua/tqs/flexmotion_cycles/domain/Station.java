@@ -21,6 +21,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /**
  * A place where vehicles are docked. Conventional stations have an overflow zone (BR11);
@@ -66,6 +67,9 @@ public class Station {
     @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false)
     private Set<VehicleType> allowedTypes = new HashSet<>();
+
+    @Version
+    private Long version;
 
     protected Station() {
         // Required by JPA.

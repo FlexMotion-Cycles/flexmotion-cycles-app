@@ -56,3 +56,10 @@ Feature: Rules of use
       And the telemetry reports the lock of "EB-01" open at "2026-11-22T10:00:00Z"
       When the telemetry reports the lock of "EB-01" closed at "Central" at "2026-11-22T11:40:00Z"
       Then Inês sees a trip cost on "EB-01" of 17.50 € for 100 minutes with 10 overtime minutes
+
+  Rule: Allowed vehicle types match the station's service (BR19)
+
+    Scenario: A conventional station cannot allow accessible vehicles
+      Given a conventional station "Town Hall Square" with 15 docks and 12 vehicles docked
+      When the client manager allows only "WHEELCHAIR_BIKE" at "Town Hall Square"
+      Then the change is refused
