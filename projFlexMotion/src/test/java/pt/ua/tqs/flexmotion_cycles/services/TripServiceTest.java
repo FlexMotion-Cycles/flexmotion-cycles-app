@@ -32,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
@@ -41,6 +42,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
@@ -98,6 +100,8 @@ class TripServiceTest {
 
     @Mock
     private PendingPaymentService pendingPayments;
+    @Mock
+    private BatterySwapTaskRepository batterySwapTaskRepository;
 
     private TripService service;
     private Station central;
@@ -499,6 +503,35 @@ class TripServiceTest {
         verify(tripPayments, never()).chargeTrip(any());
     }
 
+    @Test
+    @Requirement("FM-40")
+    void vehicleWithAnOpenBatterySwapTaskMovesToMaintenanceWhenTheTripEnds() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 19, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+        when(batterySwapTaskRepository.existsByVehicleAndStatus(ebike, TaskStatus.OPEN))
+                .thenReturn(true);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(ebike.getStation()).isSameAs(central);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-40")
+    void vehicleWithoutAnOpenBatterySwapTaskIsAvailableWhenTheTripEnds() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 20, central);
+        activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -523,7 +556,7 @@ class TripServiceTest {
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
-                tripPayments, pendingPayments);
+                tripPayments, pendingPayments, batterySwapTaskRepository);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

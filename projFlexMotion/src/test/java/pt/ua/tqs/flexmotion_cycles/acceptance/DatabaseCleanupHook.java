@@ -4,6 +4,7 @@ import io.cucumber.java.Before;
 import pt.ua.tqs.flexmotion_cycles.adapters.notification.FakeNotificationAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
@@ -25,6 +26,7 @@ public class DatabaseCleanupHook {
     private final TripRepository tripRepository;
     private final ReservationRepository reservationRepository;
     private final MaintenanceTicketRepository maintenanceTicketRepository;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
     private final UserRepository userRepository;
@@ -37,6 +39,7 @@ public class DatabaseCleanupHook {
             PaymentMethodRepository paymentMethodRepository, TripRepository tripRepository,
             ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
+            BatterySwapTaskRepository batterySwapTaskRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
             UserRepository userRepository, FakeTelemetryAdapter telemetry,
             FakePaymentAdapter payments, FakeNotificationAdapter notifications,
@@ -46,6 +49,7 @@ public class DatabaseCleanupHook {
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.userRepository = userRepository;
@@ -60,6 +64,7 @@ public class DatabaseCleanupHook {
         paymentRepository.deleteAll();
         paymentMethodRepository.deleteAll();
         maintenanceTicketRepository.deleteAll();
+        batterySwapTaskRepository.deleteAll();
         tripRepository.deleteAll();
         reservationRepository.deleteAll();
         vehicleRepository.deleteAll();
