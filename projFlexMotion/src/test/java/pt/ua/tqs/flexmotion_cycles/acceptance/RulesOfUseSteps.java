@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,6 +35,7 @@ public class RulesOfUseSteps {
     private final MutableClock clock;
 
     private ResultActions response;
+    private HttpStatus expectedRefusal;
 
     public RulesOfUseSteps(MockMvc mockMvc, ServicePolicyRepository servicePolicyRepository,
             StationRepository stationRepository, MutableClock clock) {
@@ -50,6 +52,7 @@ public class RulesOfUseSteps {
 
     @When("the client manager sets the maximum trip duration to {int} minutes")
     public void theClientManagerSetsTheMaximumTripDuration(int minutes) throws Exception {
+        expectedRefusal = HttpStatus.BAD_REQUEST;
         response = setMaxTripMinutes(clientManager(), minutes);
     }
 
@@ -73,6 +76,7 @@ public class RulesOfUseSteps {
                 .filter(candidate -> candidate.getName().equals(name))
                 .findFirst()
                 .orElseThrow();
+        expectedRefusal = HttpStatus.CONFLICT;
         String allowedTypes = station.getAllowedTypes().stream()
                 .map(type -> "\"" + type.name() + "\"")
                 .collect(Collectors.joining(", "));
@@ -90,7 +94,7 @@ public class RulesOfUseSteps {
 
     @Then("the change is refused")
     public void theChangeIsRefused() throws Exception {
-        response.andExpect(status().is4xxClientError());
+        response.andExpect(status().is(expectedRefusal.value()));
     }
 
     @Then("the change is forbidden")
