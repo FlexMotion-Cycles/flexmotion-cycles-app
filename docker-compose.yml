@@ -103,6 +103,8 @@ services:
       context: ./fleet-simulator
     restart: unless-stopped
     environment:
+      # "loadtest" simulates the e-bikes of the load tests (FM-793) instead of the demo fleet.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       MQTT_BROKER_URL: ${MQTT_BROKER_URL}
       MQTT_USERNAME: ${RABBITMQ_USER}
       MQTT_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -119,7 +121,8 @@ services:
       - flexmotion
 
   # Load tests (FM-793): k6 runs only with "--profile loadtest", inside the Compose network,
-  # against a backend started with SPRING_PROFILES_ACTIVE=loadtest. See load-tests/README.md.
+  # against a backend and a fleet simulator started with SPRING_PROFILES_ACTIVE=loadtest.
+  # See load-tests/README.md.
   k6:
     image: grafana/k6:2.4.0
     profiles: ["loadtest"]

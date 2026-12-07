@@ -8,8 +8,10 @@ payment adapter, so they measure the platform and not the Stripe sandbox.
 
 1. Make sure `.env` has the `LOADTEST_*` variables of `.env.example`
    (`LOADTEST_UID`/`LOADTEST_GID` must match `id -u` and `id -g`).
-2. Start a **fresh** stack in the `loadtest` profile. Reservations and unlocks use up the
-   seeded riders and e-bikes, so every run starts from an empty database:
+2. Start a **fresh** stack in the `loadtest` profile: the backend seeds the data below and
+   the fleet simulator simulates e-bikes `LT-0451`–`LT-0500` instead of its demo fleet.
+   Reservations and unlocks use up the seeded riders and e-bikes, so every run starts from an
+   empty database:
 
    ```bash
    docker compose down -v
@@ -68,8 +70,9 @@ one e-bike; the scripts derive the same codes:
 | Data | Value |
 |---|---|
 | Stations | `LT Station 01`–`LT Station 20`, conventional, 30 docks each |
-| E-bikes | `LT-0001`–`LT-0450`, AVAILABLE, 100 % battery (every 10th is a cargo e-bike) |
-| Riders | `rider-0001@loadtest.flexmotion.test`–`rider-0450@…`, verified email, default sandbox card, password `LOADTEST_PASSWORD` |
+| E-bikes | `LT-0001`–`LT-0500`, AVAILABLE, 100 % battery (every 10th is a cargo e-bike) |
+| Riders | `rider-0001@loadtest.flexmotion.test`–`rider-0500@…`, verified email, default sandbox card, password `LOADTEST_PASSWORD` |
+| Simulated e-bikes | `LT-0451`–`LT-0500` (`fleet-simulator/src/main/resources/application-loadtest.yml`), at the coordinates of their stations, so their locks really open |
 
 ## Results
 
