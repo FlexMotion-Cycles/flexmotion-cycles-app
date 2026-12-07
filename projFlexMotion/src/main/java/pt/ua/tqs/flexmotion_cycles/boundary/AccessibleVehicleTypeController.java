@@ -13,6 +13,6 @@ public class AccessibleVehicleTypeController {
 
     @GetMapping
     public List<AccessibleVehicleTypeDto> listAccessibleVehicleTypes() {
-        throw new UnsupportedOperationException("FM-34 search API is not implemented yet");
+        return VehicleType.accessibleTypes().stream().map(AccessibleVehicleTypeDto::from).toList();
     }
 }

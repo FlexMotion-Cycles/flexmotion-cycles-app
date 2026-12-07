@@ -56,7 +56,9 @@ public class SecurityConfig {
                                 .permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_PAGES).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_ACCOUNT_ENDPOINTS).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/stations/**").hasRole(Role.END_USER.name())
+                        .requestMatchers(HttpMethod.GET, "/api/stations/**",
+                                "/api/accessible-vehicle-types")
+                                .hasRole(Role.END_USER.name())
                         .requestMatchers("/api/stations/**", "/api/vehicles/**")
                                 .hasRole(Role.OPERATOR.name())
                         .requestMatchers("/api/maintenance-tickets/**")

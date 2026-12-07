@@ -5,7 +5,8 @@ import java.util.List;
 
 public enum VehicleType {
     E_BIKE(false, "A pedal-assisted bike for everyday trips around the city."),
-    CARGO_E_BIKE(false, "A pedal-assisted bike with a front box for shopping, children or luggage."),
+    CARGO_E_BIKE(false,
+            "A pedal-assisted bike with a front box for shopping, children or luggage."),
     WHEELCHAIR_BIKE(true, "A companion pedals while the passenger rides in their own wheelchair,"
             + " strapped to a front platform."),
     HANDBIKE(true, "Pedalled with the arms, for riders with little or no use of their legs."),

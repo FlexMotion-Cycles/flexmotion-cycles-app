@@ -19,6 +19,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkEx
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
@@ -79,6 +80,12 @@ public class ApiExceptionHandler {
   
     @ExceptionHandler(InvalidStationException.class)
     ProblemDetail handleInvalidStation(InvalidStationException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /** BR19: a conventional type asked for in the accessible search. */
+    @ExceptionHandler(InvalidVehicleTypeException.class)
+    ProblemDetail handleInvalidVehicleType(InvalidVehicleTypeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
