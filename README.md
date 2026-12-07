@@ -4,6 +4,7 @@
 [![Quality Gate (backend)](https://sonarcloud.io/api/project_badges/measure?project=FlexMotion-Cycles_flexmotion-cycles-app_backend&metric=alert_status)](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_backend)
 [![Quality Gate (fleet simulator)](https://sonarcloud.io/api/project_badges/measure?project=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator&metric=alert_status)](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator)
 [![Load tests (k6, weekly)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/load-tests.yml/badge.svg?event=schedule)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/load-tests.yml)
+[![CD FlexMotion Cycles](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/cd.yml/badge.svg)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/cd.yml)
 
 ## Project abstract
 
@@ -33,4 +34,4 @@
 | API documentation |  |
 | Static analysis dashboard | [SonarQube Cloud](https://sonarcloud.io/organizations/flexmotion-cycles/projects) ([backend](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_backend), [fleet simulator](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator)) |
 | Observability dashboard |  |
-| Deployed application |  |
+| Deployed application | [deti-tqs-08.ua.pt:8000](http://deti-tqs-08.ua.pt:8000) (UA network or VPN) |
