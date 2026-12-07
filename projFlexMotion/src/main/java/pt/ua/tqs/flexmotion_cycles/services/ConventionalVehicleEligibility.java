@@ -33,7 +33,7 @@ public class ConventionalVehicleEligibility {
     }
 
     private boolean meetsUseRules(Vehicle vehicle) {
-        return vehicle.getBatteryLevel() >= ConventionalUseRules.MIN_BATTERY_LEVEL
+        return vehicle.getBatteryLevel() >= BatteryRules.MIN_BATTERY_LEVEL
                 && ConventionalUseRules.CONVENTIONAL_TYPES.contains(vehicle.getType())
                 && !maintenanceTicketRepository.existsByVehicleAndStatus(vehicle, TicketStatus.OPEN)
                 && !tripRepository.existsByVehicleAndStatus(vehicle, TripStatus.UNLOCK_REQUESTED);

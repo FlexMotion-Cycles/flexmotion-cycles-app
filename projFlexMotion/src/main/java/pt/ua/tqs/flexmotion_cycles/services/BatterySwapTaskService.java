@@ -5,7 +5,6 @@ import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import pt.ua.tqs.flexmotion_cycles.config.BatterySwapProperties;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
@@ -28,31 +27,29 @@ public class BatterySwapTaskService {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
-    private final BatterySwapProperties properties;
     private final Clock clock;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public BatterySwapTaskService(BatterySwapTaskRepository batterySwapTaskRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, UserRepository userRepository,
-            BatterySwapProperties properties, Clock clock) {
+            Clock clock) {
         this.batterySwapTaskRepository = batterySwapTaskRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
-        this.properties = properties;
         this.clock = clock;
     }
 
     /**
-     * BR15, for the battery level telemetry just reported: below the critical level the vehicle
+     * BR15, for the battery level telemetry just reported: below the minimum level the vehicle
      * has one open task and, if AVAILABLE, moves to MAINTENANCE. A vehicle in use moves at the end
      * of its trip (TripService). A RESERVED vehicle keeps its state (no such transition) and BR4
      * already refuses its unlock. Runs in the caller's telemetry transaction.
      */
     public void onBatteryReported(Vehicle vehicle) {
         if (vehicle.getState() == VehicleState.REMOVED
-                || vehicle.getBatteryLevel() >= properties.criticalLevel()) {
+                || vehicle.getBatteryLevel() >= BatteryRules.MIN_BATTERY_LEVEL) {
             return;
         }
         if (!batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {

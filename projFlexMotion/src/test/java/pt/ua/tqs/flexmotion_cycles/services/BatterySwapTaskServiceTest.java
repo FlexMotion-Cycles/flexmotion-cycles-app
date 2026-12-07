@@ -24,7 +24,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import pt.ua.tqs.flexmotion_cycles.config.BatterySwapProperties;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
@@ -43,8 +42,6 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 @ExtendWith(MockitoExtension.class)
 class BatterySwapTaskServiceTest {
 
-    /** BR15 critical level: 19 % needs a swap, 20 % does not. */
-    private static final int CRITICAL_LEVEL = 20;
     private static final Instant NOW = Instant.parse("2026-12-05T07:30:00Z");
     private static final String CODE = "EB-01";
     private static final String BRUNO = "bruno@valeclaro.test";
@@ -67,7 +64,7 @@ class BatterySwapTaskServiceTest {
     void setUp() {
         service = new BatterySwapTaskService(batterySwapTaskRepository,
                 maintenanceTicketRepository, vehicleRepository, userRepository,
-                new BatterySwapProperties(CRITICAL_LEVEL), Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- Telemetry: opening the task (BR15) ----------
@@ -171,7 +168,7 @@ class BatterySwapTaskServiceTest {
     @ParameterizedTest
     @EnumSource(VehicleType.class)
     @Requirement("FM-40")
-    void everyVehicleTypeGetsATaskBelowTheCriticalLevel(VehicleType type) {
+    void everyVehicleTypeGetsATaskBelowTheMinimumLevel(VehicleType type) {
         Vehicle vehicle = new Vehicle("V-01", type, 19, null);
 
         service.onBatteryReported(vehicle);
