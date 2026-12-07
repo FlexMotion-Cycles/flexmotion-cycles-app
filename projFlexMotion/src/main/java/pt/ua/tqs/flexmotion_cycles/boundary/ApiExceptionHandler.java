@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
@@ -47,8 +49,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
             UserNotFoundException.class, ReservationNotFoundException.class,
-            PaymentNotFoundException.class,
-            MaintenanceTicketNotFoundException.class})
+            PaymentNotFoundException.class, MaintenanceTicketNotFoundException.class,
+            AccessibleBookingNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
@@ -97,7 +99,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({StationFullException.class, DuplicateVehicleCodeException.class,
             InvalidStateTransitionException.class, ReservationRefusedException.class,
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
-            EmailNotVerifiedException.class, PendingPaymentException.class})
+            EmailNotVerifiedException.class, PendingPaymentException.class,
+            AccessibleBookingRefusedException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

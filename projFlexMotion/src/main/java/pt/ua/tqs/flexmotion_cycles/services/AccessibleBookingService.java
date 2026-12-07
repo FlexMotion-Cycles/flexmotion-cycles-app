@@ -24,6 +24,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 
@@ -101,8 +102,11 @@ public class AccessibleBookingService {
         return booking;
     }
 
+    /** A booking of its owner only, with its vehicle and hubs loaded for the response. */
+    @Transactional(readOnly = true)
     public AccessibleBooking findBooking(String username, Long bookingId) {
-        throw new UnsupportedOperationException("FM-34 booking API is not implemented yet");
+        return bookingRepository.findByIdAndUsername(bookingId, username)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
     }
 
     /** BR19: only accessible vehicles, and only one that is AVAILABLE with no open ticket. */

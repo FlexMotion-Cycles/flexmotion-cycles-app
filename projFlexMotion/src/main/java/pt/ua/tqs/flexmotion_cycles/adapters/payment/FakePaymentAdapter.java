@@ -37,6 +37,7 @@ public class FakePaymentAdapter implements PaymentPort {
     private final AtomicLong nextReference = new AtomicLong(1);
     private final List<String> authorizations = new CopyOnWriteArrayList<>();
     private final Set<String> decliningCharges = ConcurrentHashMap.newKeySet();
+    private final List<String> refunds = new CopyOnWriteArrayList<>();
 
     @Override
     public CardLinkResult linkCard(String cardToken) {
@@ -75,6 +76,7 @@ public class FakePaymentAdapter implements PaymentPort {
 
     @Override
     public PaymentResult refund(String gatewayRef, BigDecimal amount) {
+        refunds.add(gatewayRef);
         return PaymentResult.approved(gatewayRef);
     }
 
@@ -82,8 +84,9 @@ public class FakePaymentAdapter implements PaymentPort {
         return List.copyOf(authorizations);
     }
 
+    /** References refunded so far, e.g. by the compensation of a rolled-back booking. */
     public List<String> refundedCharges() {
-        throw new UnsupportedOperationException("FM-34 refund tracking is not implemented yet");
+        return List.copyOf(refunds);
     }
 
     /**
@@ -102,6 +105,7 @@ public class FakePaymentAdapter implements PaymentPort {
     public void reset() {
         authorizations.clear();
         decliningCharges.clear();
+        refunds.clear();
         nextReference.set(1);
     }
 

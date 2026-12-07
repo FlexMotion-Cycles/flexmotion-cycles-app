@@ -28,12 +28,14 @@ public class AccessibleBookingController {
     @ResponseStatus(HttpStatus.CREATED)
     public AccessibleBookingDto book(@Valid @RequestBody AccessibleBookingRequest request,
             Principal principal) {
-        throw new UnsupportedOperationException("FM-34 booking API is not implemented yet");
+        return AccessibleBookingDto.from(bookingService.book(principal.getName(),
+                request.vehicleCode(), request.returnStationId(), request.day(),
+                request.start(), request.end()));
     }
 
     /** A booking of the authenticated user; another user's booking is not found. */
     @GetMapping("/{id}")
     public AccessibleBookingDto getBooking(@PathVariable Long id, Principal principal) {
-        throw new UnsupportedOperationException("FM-34 booking API is not implemented yet");
+        return AccessibleBookingDto.from(bookingService.findBooking(principal.getName(), id));
     }
 }
