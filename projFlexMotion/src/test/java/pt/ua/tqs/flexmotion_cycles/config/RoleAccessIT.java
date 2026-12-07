@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,7 +50,10 @@ class RoleAccessIT {
         RESERVE_VEHICLE(HttpMethod.POST, "/api/reservations", Role.END_USER),
         LIST_PENDING_PAYMENTS(HttpMethod.GET, "/api/payments/pending", Role.END_USER),
         SETTLE_PAYMENT(HttpMethod.POST, "/api/payments/" + ANY_ID + "/settle", Role.END_USER),
-        CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN);
+        CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN),
+        SEARCH_ACCESSIBLE_HUBS(HttpMethod.GET, "/api/stations/accessible", Role.END_USER),
+        LIST_ACCESSIBLE_VEHICLE_TYPES(HttpMethod.GET, "/api/accessible-vehicle-types",
+                Role.END_USER);
 
         private final HttpMethod method;
         private final String path;
@@ -110,6 +114,14 @@ class RoleAccessIT {
     void stationSearchIsNoLongerPublic() throws Exception {
         mockMvc.perform(get(Feature.SEARCH_STATIONS.path))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest(name = "{0} needs a login")
+    @EnumSource(value = Feature.class,
+            names = {"SEARCH_ACCESSIBLE_HUBS", "LIST_ACCESSIBLE_VEHICLE_TYPES"})
+    @Requirement("FM-34")
+    void accessibleSearchNeedsALogin(Feature feature) throws Exception {
+        mockMvc.perform(get(feature.path)).andExpect(status().isUnauthorized());
     }
 
     private ResultActions perform(Feature feature, Role role) throws Exception {
