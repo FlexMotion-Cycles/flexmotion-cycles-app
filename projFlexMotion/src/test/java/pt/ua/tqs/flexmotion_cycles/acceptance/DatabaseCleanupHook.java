@@ -4,6 +4,7 @@ import io.cucumber.java.Before;
 import pt.ua.tqs.flexmotion_cycles.adapters.notification.FakeNotificationAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
@@ -23,6 +24,7 @@ import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 public class DatabaseCleanupHook {
 
     private final PaymentRepository paymentRepository;
+    private final AccessibleBookingRepository accessibleBookingRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final TripRepository tripRepository;
     private final ReservationRepository reservationRepository;
@@ -38,6 +40,7 @@ public class DatabaseCleanupHook {
     private final MutableClock clock;
 
     public DatabaseCleanupHook(PaymentRepository paymentRepository,
+            AccessibleBookingRepository accessibleBookingRepository,
             PaymentMethodRepository paymentMethodRepository, TripRepository tripRepository,
             ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
@@ -48,6 +51,7 @@ public class DatabaseCleanupHook {
             FakePaymentAdapter payments, FakeNotificationAdapter notifications,
             MutableClock clock) {
         this.paymentRepository = paymentRepository;
+        this.accessibleBookingRepository = accessibleBookingRepository;
         this.paymentMethodRepository = paymentMethodRepository;
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
@@ -66,6 +70,8 @@ public class DatabaseCleanupHook {
     @Before
     public void cleanDatabase() {
         paymentRepository.deleteAll();
+        // After the payments that reference them, before their vehicles and stations.
+        accessibleBookingRepository.deleteAll();
         paymentMethodRepository.deleteAll();
         maintenanceTicketRepository.deleteAll();
         batterySwapTaskRepository.deleteAll();

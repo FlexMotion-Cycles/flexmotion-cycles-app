@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -232,6 +233,25 @@ class PaymentTest {
             }
         }
         return payment;
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void anAccessibleBookingPaymentIsPendingOnTheCardAndBooking() {
+        Station marginal = Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        AccessibleBooking booking = new AccessibleBooking("ines",
+                new Vehicle("HB-01", VehicleType.HANDBIKE, marginal), marginal, marginal,
+                Instant.parse("2026-12-12T10:00:00Z"), Instant.parse("2026-12-12T11:30:00Z"),
+                new BigDecimal("5.00"), CREATED_AT);
+
+        Payment payment = new Payment(PaymentType.ACCESSIBLE_BOOKING, booking.getPrice(), card,
+                booking, CREATED_AT);
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payment.getAccessibleBooking()).isSameAs(booking);
+        assertThat(payment.getTrip()).isNull();
+        assertThat(payment.getReservation()).isNull();
     }
 
     private static void moveTo(Payment payment, PaymentStatus status) {

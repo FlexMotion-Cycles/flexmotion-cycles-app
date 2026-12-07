@@ -1,0 +1,165 @@
+/* Book an accessible vehicle: type filter, hubs with a technician and the booking dialog. */
+
+.accessible-hero {
+    padding-bottom: var(--space-6);
+}
+
+/* ---------- Layout: filter beside the hubs on desktop, above them on mobile ---------- */
+.accessible-layout {
+    display: grid;
+    gap: var(--space-6);
+    align-items: start;
+}
+
+@media (min-width: 960px) {
+    .accessible-layout {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+}
+
+/* ---------- Vehicle type: native radio group ---------- */
+.accessible-types {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.accessible-types__legend {
+    margin-bottom: var(--space-3);
+    font-weight: 650;
+    font-size: var(--text-sm);
+}
+
+.type-option {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+}
+
+.type-option:has(.type-option__input:checked) {
+    border-color: var(--fm-ink);
+    box-shadow: inset 0 0 0 1px var(--fm-ink);
+}
+
+.type-option__input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--fm-ink);
+}
+
+.type-option__label {
+    font-weight: 650;
+}
+
+.type-option__text {
+    grid-column: 2;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+/* ---------- Hubs ---------- */
+.accessible-hubs__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.accessible-hubs__title {
+    font-size: var(--text-xl);
+}
+
+.accessible-summary {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.accessible-error {
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-5);
+}
+
+.accessible-list {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.accessible-skeleton {
+    height: 9rem;
+    border-radius: var(--radius-lg);
+}
+
+.accessible-card {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.accessible-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.accessible-card__name {
+    font-size: var(--text-lg);
+}
+
+.accessible-card__hours,
+.accessible-card__none {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.accessible-card__vehicles {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.accessible-vehicle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+}
+
+.accessible-vehicle__code {
+    font-weight: 650;
+}
+
+.accessible-vehicle__type {
+    margin-left: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+/* ---------- Booking dialog ---------- */
+.accessible-dialog__text {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.accessible-dialog__times {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}

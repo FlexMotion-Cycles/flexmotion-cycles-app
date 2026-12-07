@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Book an accessible vehicle · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/accessible.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='accessible')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container accessible-hero">
+        <p class="eyebrow" data-animate="enter">Accessible service</p>
+        <h1 class="page-hero__title" data-animate="enter">Book an accessible vehicle</h1>
+        <p class="lead" data-animate="enter">Choose the vehicle that suits you and a hub with a
+            technician, then book a day and time. The fixed price is charged to your linked
+            card.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/accessible.js from the accessible API (US-16). */-->
+    <section class="container accessible-layout" aria-labelledby="hubs-title">
+        <fieldset class="accessible-types" data-types>
+            <legend class="accessible-types__legend">Vehicle type</legend>
+            <div class="type-option">
+                <input class="type-option__input" type="radio" name="vehicle-type"
+                       id="type-ALL" value="" checked>
+                <label class="type-option__label" for="type-ALL">All accessible vehicles</label>
+            </div>
+        </fieldset>
+
+        <div class="accessible-hubs">
+            <div class="accessible-hubs__header">
+                <h2 id="hubs-title" class="accessible-hubs__title">Hubs</h2>
+                <p class="accessible-summary" aria-live="polite" data-summary>Loading hubs…</p>
+            </div>
+
+            <div class="alert alert--error accessible-error" role="alert" data-load-error hidden>
+                <span data-load-error-text></span>
+                <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+            </div>
+
+            <div class="accessible-list" aria-busy="true" data-list>
+                <div class="skeleton accessible-skeleton"></div>
+                <div class="skeleton accessible-skeleton"></div>
+            </div>
+        </div>
+    </section>
+
+    <template data-type-template>
+        <div class="type-option">
+            <input class="type-option__input" type="radio" name="vehicle-type">
+            <label class="type-option__label"></label>
+            <p class="type-option__text"></p>
+        </div>
+    </template>
+
+    <template data-hub-template>
+        <article class="card accessible-card" data-hub>
+            <header class="accessible-card__header">
+                <h3 class="accessible-card__name" data-field="name"></h3>
+                <span class="badge" data-field="step-free" hidden>Step-free access</span>
+            </header>
+            <p class="accessible-card__hours" data-field="hours"></p>
+            <p class="accessible-card__none" data-field="none" hidden>No vehicles of this type
+                here right now.</p>
+            <ul class="accessible-card__vehicles" role="list" data-vehicles></ul>
+        </article>
+    </template>
+
+    <template data-vehicle-template>
+        <li class="accessible-vehicle" data-vehicle>
+            <div>
+                <span class="accessible-vehicle__code mono" data-field="code"></span>
+                <span class="accessible-vehicle__type" data-field="type"></span>
+            </div>
+            <!--/* aria-label "Book <code>" is set by accessible.js, so every button gets its own
+                   name. */-->
+            <button type="button" class="btn btn--primary btn--sm" data-book>Book</button>
+        </li>
+    </template>
+
+    <dialog class="dialog" aria-labelledby="booking-title" aria-describedby="booking-text"
+            data-booking-dialog>
+        <form class="stack" method="dialog" novalidate data-booking-form>
+            <p class="eyebrow" data-booking-hub></p>
+            <h2 id="booking-title" class="dialog__title">Book <span class="mono"
+                    data-booking-code></span></h2>
+            <p id="booking-text" class="accessible-dialog__text">Start within the pick-up hub's
+                technician hours and end within the return hub's. A fixed price is charged to
+                your linked card when you book.</p>
+            <div class="field">
+                <label class="field__label" for="booking-day">Day</label>
+                <input class="field__input" id="booking-day" name="day" type="date" required
+                       aria-describedby="booking-day-error">
+                <p class="field__error" id="booking-day-error" hidden></p>
+            </div>
+            <div class="accessible-dialog__times">
+                <div class="field">
+                    <label class="field__label" for="booking-start">Start</label>
+                    <input class="field__input" id="booking-start" name="start" type="time"
+                           step="60" required aria-describedby="booking-start-error">
+                    <p class="field__error" id="booking-start-error" hidden></p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="booking-end">End</label>
+                    <input class="field__input" id="booking-end" name="end" type="time"
+                           step="60" required aria-describedby="booking-end-error">
+                    <p class="field__error" id="booking-end-error" hidden></p>
+                </div>
+            </div>
+            <div class="field">
+                <label class="field__label" for="booking-return">Return hub</label>
+                <select class="field__input" id="booking-return" name="returnStationId" required
+                        aria-describedby="booking-return-error"></select>
+                <p class="field__error" id="booking-return-error" hidden></p>
+            </div>
+            <p class="alert alert--error" role="alert" data-booking-error hidden></p>
+            <p class="alert alert--success" role="status" data-booking-success hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close
+                        data-booking-cancel>Cancel</button>
+                <button type="submit" class="btn btn--primary" data-booking-confirm>Book and
+                    pay</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/accessible.js}"></script>
+</body>
+</html>

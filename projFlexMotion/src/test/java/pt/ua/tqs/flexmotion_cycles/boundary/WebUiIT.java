@@ -86,6 +86,24 @@ class WebUiIT {
     }
 
     @Test
+    @Requirement("FM-34")
+    void accessiblePageAndItsFilesOpenWithoutLogin() {
+        given().port(port)
+                .when().get("/accessible")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("Book an accessible vehicle"));
+        given().port(port)
+                .when().get("/js/pages/accessible.js")
+                .then().statusCode(200)
+                .contentType(containsString("javascript"));
+        given().port(port)
+                .when().get("/css/pages/accessible.css")
+                .then().statusCode(200)
+                .contentType(containsString("text/css"));
+    }
+
+    @Test
     @Requirement("FM-23")
     void operatorPageAndItsFilesOpenWithoutLogin() {
         given().port(port)

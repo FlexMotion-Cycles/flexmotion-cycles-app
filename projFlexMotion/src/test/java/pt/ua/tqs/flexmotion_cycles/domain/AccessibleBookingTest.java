@@ -1,0 +1,95 @@
+package pt.ua.tqs.flexmotion_cycles.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
+class AccessibleBookingTest {
+
+    private static final LocalDate DAY = LocalDate.of(2026, 12, 12);
+    private static final Instant TEN = at(LocalTime.of(10, 0));
+    private static final Instant NOON = at(LocalTime.NOON);
+    private static final Instant CREATED_AT = Instant.parse("2026-12-09T20:00:00Z");
+    private static final BigDecimal PRICE = new BigDecimal("5.00");
+
+    private Station marginal;
+    private Vehicle handbike;
+
+    @BeforeEach
+    void setUp() {
+        marginal = Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        handbike = new Vehicle("HB-01", VehicleType.HANDBIKE, 95, marginal);
+    }
+
+    /** The entity works with instants only; local times are converted by the service. */
+    private static Instant at(LocalTime time) {
+        return DAY.atTime(time).toInstant(ZoneOffset.UTC);
+    }
+
+    private AccessibleBooking booking(Instant start, Instant end) {
+        return new AccessibleBooking("rui", handbike, marginal, marginal, start, end, PRICE,
+                CREATED_AT);
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void aNewBookingIsConfirmedForItsWindowAndPrice() {
+        AccessibleBooking booking = booking(TEN, NOON);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.getUsername()).isEqualTo("rui");
+        assertThat(booking.getVehicle()).isSameAs(handbike);
+        assertThat(booking.getPickupStation()).isSameAs(marginal);
+        assertThat(booking.getReturnStation()).isSameAs(marginal);
+        assertThat(booking.getStartsAt()).isEqualTo(TEN);
+        assertThat(booking.getEndsAt()).isEqualTo(NOON);
+        assertThat(booking.getPrice()).isEqualByComparingTo(PRICE);
+        assertThat(booking.getCreatedAt()).isEqualTo(CREATED_AT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"12:00, 12:00", "12:00, 11:59"})
+    @Requirement("FM-34")
+    void aBookingMustEndAfterItStarts(LocalTime start, LocalTime end) {
+        assertThatThrownBy(() -> booking(at(start), at(end)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void aBookingNeedsItsVehicleAndStations() {
+        assertThatThrownBy(() -> new AccessibleBooking("rui", null, marginal, marginal, TEN,
+                NOON, PRICE, CREATED_AT)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new AccessibleBooking("rui", handbike, marginal, null, TEN,
+                NOON, PRICE, CREATED_AT)).isInstanceOf(NullPointerException.class);
+    }
+
+    /** BR21 table: after 10:00-12:00, 12:00-14:00 is accepted and 11:59-13:00 is refused. */
+    @ParameterizedTest(name = "{0}-{1} overlaps 10:00-12:00: {2}")
+    @CsvSource({
+            "12:00, 14:00, false",
+            "11:59, 13:00, true",
+            "08:00, 10:00, false",
+            "08:00, 10:01, true",
+            "10:30, 11:00, true",
+            "09:00, 13:00, true",
+            "10:00, 12:00, true"})
+    @Requirement("FM-34")
+    void overlapsAnotherWindowOnlyWhenTheyShareTime(LocalTime start, LocalTime end,
+            boolean overlaps) {
+        assertThat(booking(TEN, NOON).overlaps(at(start), at(end))).isEqualTo(overlaps);
+    }
+}

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,6 +51,12 @@ class RoleAccessIT {
         LIST_PENDING_PAYMENTS(HttpMethod.GET, "/api/payments/pending", Role.END_USER),
         SETTLE_PAYMENT(HttpMethod.POST, "/api/payments/" + ANY_ID + "/settle", Role.END_USER),
         CHANGE_USER_ROLE(HttpMethod.PUT, "/api/admin/users/" + ANY_ID + "/role", Role.ADMIN),
+        SEARCH_ACCESSIBLE_HUBS(HttpMethod.GET, "/api/stations/accessible", Role.END_USER),
+        LIST_ACCESSIBLE_VEHICLE_TYPES(HttpMethod.GET, "/api/accessible-vehicle-types",
+                Role.END_USER),
+        BOOK_ACCESSIBLE_VEHICLE(HttpMethod.POST, "/api/accessible-bookings", Role.END_USER),
+        VIEW_ACCESSIBLE_BOOKING(HttpMethod.GET, "/api/accessible-bookings/" + ANY_ID,
+                Role.END_USER),
         VIEW_RULES_OF_USE(HttpMethod.GET, "/api/client/rules-of-use", Role.CLIENT_MANAGER),
         CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
                 Role.CLIENT_MANAGER),
@@ -114,6 +121,16 @@ class RoleAccessIT {
     @Requirement("FM-20")
     void stationSearchIsNoLongerPublic() throws Exception {
         mockMvc.perform(get(Feature.SEARCH_STATIONS.path))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest(name = "{0} needs a login")
+    @EnumSource(value = Feature.class,
+            names = {"SEARCH_ACCESSIBLE_HUBS", "LIST_ACCESSIBLE_VEHICLE_TYPES",
+                    "BOOK_ACCESSIBLE_VEHICLE", "VIEW_ACCESSIBLE_BOOKING"})
+    @Requirement("FM-34")
+    void accessibleServiceNeedsALogin(Feature feature) throws Exception {
+        mockMvc.perform(request(feature.method, feature.path))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -183,6 +183,53 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-34")
+    void accessiblePageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("accessible"))
+                .andExpect(content().string(containsString("Book an accessible vehicle")))
+                .andExpect(content().string(containsString("href=\"/css/pages/accessible.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/accessible.js\">")));
+    }
+
+    /** Accessibility (US-16): a native radio group, labelled fields and errors tied to them. */
+    @Test
+    @Requirement("FM-34")
+    void accessiblePageHasATypeRadioGroupAndALabelledBookingForm() throws Exception {
+        String html = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("<fieldset", "<legend", "type=\"radio\"", "data-type-template")
+                .contains("for=\"booking-day\"", "for=\"booking-start\"", "for=\"booking-end\"",
+                        "for=\"booking-return\"")
+                .contains("aria-describedby=\"booking-day-error\"",
+                        "aria-describedby=\"booking-return-error\"")
+                .contains("aria-live=\"polite\" data-summary", "<dialog class=\"dialog\"");
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void navigationLinksToTheAccessiblePageAndMarksItOnlyThere() throws Exception {
+        String accessible = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String stations = mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(accessible)
+                .containsPattern("href=\"/accessible\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/stations\"\\s+aria-current");
+        assertThat(stations)
+                .contains("href=\"/accessible\"")
+                .doesNotContainPattern("href=\"/accessible\"\\s+aria-current");
+    }
+
+    @Test
     @Requirement("FM-23")
     void operatorPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
         mockMvc.perform(get("/operator"))
