@@ -1,0 +1,75 @@
+name: Load tests (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 'Scenario keys to run, e.g. "slo3,slo7" (empty runs them all)'
+        required: false
+        default: ''
+        type: string
+  # Every Monday at 22:00 UTC. GitHub reads schedules from the default branch only.
+  schedule:
+    - cron: '0 22 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  load-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Shell variables override .env in Compose: the backend seeds the load test data and
+      # the fleet simulator simulates the SLO7 e-bikes.
+      SPRING_PROFILES_ACTIVE: loadtest
+      # Empty on the weekly run, so every scenario runs.
+      SCENARIOS: ${{ inputs.scenarios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The weekly run measures the latest integrated code (develop); a manual run
+          # measures the branch chosen in "Run workflow".
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Let k6 write its report as the runner user
+        run: |
+          echo "LOADTEST_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "LOADTEST_GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Start a fresh stack in the loadtest profile
+        run: docker compose up -d --build --wait
+
+      # The seeder runs after the web server is up, so a healthy backend may not have the
+      # riders yet: wait up to 60 s for its log line.
+      - name: Wait until the load test data is seeded
+        run: |
+          for attempt in $(seq 1 30); do
+            docker compose logs backend | grep -q "Seeded" && exit 0
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+
+      - name: Run the k6 load tests
+        run: docker compose --profile loadtest run --rm k6
+
+      - name: Keep the k6 report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-report
+          path: load-tests/results/report.html
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Show the backend and simulator logs
+        if: failure()
+        run: docker compose logs backend fleet-simulator
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

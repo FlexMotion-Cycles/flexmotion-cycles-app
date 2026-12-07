@@ -1,1 +1,5 @@
 .env
+
+# k6 reports (FM-793): generated on every run, kept out of Git.
+load-tests/results/*
+!load-tests/results/.gitkeep
