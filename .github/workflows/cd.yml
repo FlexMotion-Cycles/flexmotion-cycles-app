@@ -1,0 +1,88 @@
+name: CD FlexMotion Cycles
+
+on:
+  workflow_run:
+    workflows: ['CI FlexMotion Cycles']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+  COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+
+jobs:
+  publish-images:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+
+      - name: Set the image registry
+        run: echo "IMAGE_REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Log in to the GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build the images
+        run: docker compose --env-file .env.example build backend fleet-simulator
+
+      - name: Push the images
+        run: docker compose --env-file .env.example push backend fleet-simulator
+
+  deploy:
+    needs: publish-images
+    runs-on: [self-hosted, deti-tqs-08]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_ENV_FILE: ${{ vars.DEPLOY_ENV_FILE }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+
+      - name: Set the image registry
+        run: echo "IMAGE_REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Log in to the GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Pull the images
+        run: docker compose --env-file "${DEPLOY_ENV_FILE:?}" pull
+
+      - name: Start the stack and wait until it is healthy
+        run: docker compose --env-file "${DEPLOY_ENV_FILE:?}" up -d --no-build --wait
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose --env-file "${DEPLOY_ENV_FILE:?}" logs --tail 200 backend fleet-simulator
+
+      - name: Log out of the GitHub Container Registry
+        if: always()
+        run: docker logout ghcr.io
+
+      - name: Remove unused images
+        if: always()
+        run: docker image prune -af
