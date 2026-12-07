@@ -20,6 +20,8 @@ public class AccessibleBookingPaymentService {
     private final PaymentRepository paymentRepository;
     private final DepositService depositService;
 
+    // Payment adapters are mutually exclusive (@ConditionalOnProperty): only one bean exists.
+    @SuppressWarnings("java:S9352")
     public AccessibleBookingPaymentService(PaymentPort paymentPort,
             GatewayCompensation compensation, PaymentRepository paymentRepository,
             DepositService depositService) {

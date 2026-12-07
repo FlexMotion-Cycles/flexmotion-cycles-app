@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -24,5 +25,12 @@ class VehicleTypeTest {
     void conventionalTypesAreNotAccessibleButHaveADescription(VehicleType type) {
         assertThat(type.isAccessible()).isFalse();
         assertThat(type.getDescription()).isNotBlank();
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void accessibleTypesAreListedInDeclarationOrder() {
+        assertThat(VehicleType.accessibleTypes()).containsExactly(VehicleType.WHEELCHAIR_BIKE,
+                VehicleType.HANDBIKE, VehicleType.ADAPTED_TRICYCLE);
     }
 }

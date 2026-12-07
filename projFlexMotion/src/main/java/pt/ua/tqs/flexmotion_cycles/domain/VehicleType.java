@@ -1,5 +1,8 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
+import java.util.Arrays;
+import java.util.List;
+
 public enum VehicleType {
     E_BIKE(false, "A pedal-assisted bike for everyday trips around the city."),
     CARGO_E_BIKE(false, "A pedal-assisted bike with a front box for shopping, children or luggage."),
@@ -25,5 +28,10 @@ public enum VehicleType {
     /** Who this type suits, shown when choosing an accessible vehicle (US-16). */
     public String getDescription() {
         return description;
+    }
+
+    /** The types of the accessible service, in declaration order (BR19). */
+    public static List<VehicleType> accessibleTypes() {
+        return Arrays.stream(values()).filter(VehicleType::isAccessible).toList();
     }
 }
