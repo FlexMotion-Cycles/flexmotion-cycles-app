@@ -21,14 +21,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.dto.VehicleRequest;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
@@ -47,6 +50,9 @@ class VehicleServiceTest {
 
     @Mock
     private StationRepository stationRepository;
+
+    @Mock
+    private BatterySwapTaskRepository batterySwapTaskRepository;
 
     @InjectMocks
     private VehicleService vehicleService;
@@ -253,5 +259,49 @@ class VehicleServiceTest {
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.activate(UNKNOWN_ID));
 
         verify(vehicleRepository, never()).save(any());
+    }
+
+    // ---------- US-22: battery-swap tasks ----------
+
+    @Test
+    @Requirement("FM-40")
+    @DisplayName("Activating a vehicle waiting for a battery swap is rejected and nothing is saved")
+    void activateVehicleWaitingForBatterySwapIsNotSaved() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN))
+                .thenReturn(true);
+
+        assertThrows(BatterySwapPendingException.class,
+                () -> vehicleService.activate(VEHICLE_ID));
+        assertEquals(VehicleState.MAINTENANCE, vehicle.getState());
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-40")
+    @DisplayName("Changing a vehicle waiting for a battery swap to AVAILABLE is rejected")
+    void changeStateToAvailableWhileWaitingForBatterySwapIsRejected() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN))
+                .thenReturn(true);
+
+        assertThrows(BatterySwapPendingException.class,
+                () -> vehicleService.changeState(VEHICLE_ID, VehicleState.AVAILABLE));
+        assertEquals(VehicleState.MAINTENANCE, vehicle.getState());
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-40")
+    @DisplayName("A vehicle waiting for a battery swap can still be removed")
+    void vehicleWaitingForBatterySwapCanBeRemoved() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        Vehicle result = vehicleService.changeState(VEHICLE_ID, VehicleState.REMOVED);
+
+        assertEquals(VehicleState.REMOVED, result.getState());
     }
 }
