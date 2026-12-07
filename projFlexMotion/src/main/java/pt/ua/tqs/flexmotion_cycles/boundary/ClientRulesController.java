@@ -1,7 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import java.util.List;
-
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,14 +33,6 @@ public class ClientRulesController {
             @Valid @RequestBody MaxTripDurationRequest request) {
         return RulesOfUseDto.from(
                 rulesOfUseService.changeMaxTripMinutes(request.maxTripMinutes()));
-    }
-
-    /** Every station with its dock capacity and allowed vehicle types. */
-    @GetMapping("/stations")
-    public List<StationRulesDto> stations() {
-        return rulesOfUseService.stations().stream()
-                .map(StationRulesDto::from)
-                .toList();
     }
 
     /** Sets a station's dock capacity and allowed vehicle types. */

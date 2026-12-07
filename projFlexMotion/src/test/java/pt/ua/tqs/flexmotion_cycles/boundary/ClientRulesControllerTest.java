@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -102,18 +101,6 @@ class ClientRulesControllerTest {
                         .content("{}"))
                 .andExpect(status().isBadRequest());
         verify(rulesOfUseService, never()).changeMaxTripMinutes(anyInt());
-    }
-
-    @Test
-    @Requirement("FM-41")
-    void clientManagerSeesEveryStationsRules() throws Exception {
-        when(rulesOfUseService.stations()).thenReturn(List.of(townHall(15)));
-
-        mockMvc.perform(get("/api/client/stations").with(clientManager()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("Town Hall Square"))
-                .andExpect(jsonPath("$[0].dockCapacity").value(15))
-                .andExpect(jsonPath("$[0].allowedTypes.length()").value(2));
     }
 
     @Test

@@ -53,7 +53,6 @@ class RoleAccessIT {
         VIEW_RULES_OF_USE(HttpMethod.GET, "/api/client/rules-of-use", Role.CLIENT_MANAGER),
         CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
                 Role.CLIENT_MANAGER),
-        VIEW_STATION_RULES(HttpMethod.GET, "/api/client/stations", Role.CLIENT_MANAGER),
         CHANGE_STATION_RULES(HttpMethod.PUT, "/api/client/stations/" + ANY_ID + "/rules",
                 Role.CLIENT_MANAGER);
 

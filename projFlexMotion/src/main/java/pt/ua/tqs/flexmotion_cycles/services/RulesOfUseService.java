@@ -2,10 +2,8 @@ package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Set;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +31,6 @@ public class RulesOfUseService {
 
     /** BR18: longest maximum trip duration the client manager may set, in minutes. */
     public static final int LONGEST_MAX_TRIP_MINUTES = 240;
-
-    /** A station needs at least one dock (US-03). */
-    private static final int MIN_DOCK_CAPACITY = 1;
 
     private final ServicePolicyRepository servicePolicyRepository;
     private final StationRepository stationRepository;
@@ -89,12 +84,6 @@ public class RulesOfUseService {
                 .orElse(pricing.maxTripMinutes());
     }
 
-    /** Every station with its dock capacity and allowed vehicle types. */
-    @Transactional(readOnly = true)
-    public List<Station> stations() {
-        return stationRepository.findAll(Sort.by("id"));
-    }
-
     /**
      * BR18: sets a station's dock capacity and allowed vehicle types. The capacity cannot be
      * below one dock nor below the vehicles docked there now.
@@ -108,9 +97,9 @@ public class RulesOfUseService {
             Set<VehicleType> allowedTypes) {
         Station station = stationRepository.findById(stationId)
                 .orElseThrow(() -> new StationNotFoundException(stationId));
-        if (dockCapacity < MIN_DOCK_CAPACITY) {
+        if (dockCapacity < StationService.MIN_DOCK_CAPACITY) {
             throw new InvalidStationException(
-                    "Dock capacity must be at least " + MIN_DOCK_CAPACITY);
+                    "Dock capacity must be at least " + StationService.MIN_DOCK_CAPACITY);
         }
         long docked = vehicleRepository.countByStationAndStatusNotIn(station,
                 StationAvailabilityService.NOT_DOCKED);
