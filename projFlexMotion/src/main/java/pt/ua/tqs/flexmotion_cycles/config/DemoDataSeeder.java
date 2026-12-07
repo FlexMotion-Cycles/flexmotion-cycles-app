@@ -58,7 +58,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final PasswordEncoder passwordEncoder;
-    private final String paymentAdapter;
+    private final boolean fakePayments;
 
     public DemoDataSeeder(DemoProperties properties, StationRepository stationRepository,
             VehicleRepository vehicleRepository, UserRepository userRepository,
@@ -70,7 +70,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.userRepository = userRepository;
         this.paymentMethodRepository = paymentMethodRepository;
         this.passwordEncoder = passwordEncoder;
-        this.paymentAdapter = paymentAdapter;
+        this.fakePayments = FAKE_PAYMENT_ADAPTER.equals(paymentAdapter);
     }
 
     @Override
@@ -101,7 +101,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 account("Demo Client Manager", CLIENT_MANAGER_EMAIL, Role.CLIENT_MANAGER,
                         passwordHash),
                 account("Demo Rider", RIDER_EMAIL, Role.END_USER, passwordHash)));
-        if (FAKE_PAYMENT_ADAPTER.equals(paymentAdapter)) {
+        if (fakePayments) {
             PaymentMethod card = new PaymentMethod(RIDER_EMAIL, FakePaymentAdapter.APPROVED_CARD,
                     CARD_LAST4);
             card.makeDefault();
