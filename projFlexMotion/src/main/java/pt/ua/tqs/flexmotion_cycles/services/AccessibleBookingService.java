@@ -18,6 +18,7 @@ import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
@@ -40,7 +41,7 @@ public class AccessibleBookingService {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final AccountService accountService;
     private final PendingPaymentService pendingPayments;
-    private final DepositService depositService;
+    private final AccessibleBookingPaymentService bookingPayments;
     private final AccessibleBookingProperties properties;
     private final PricingProperties pricing;
     private final Clock clock;
@@ -49,15 +50,15 @@ public class AccessibleBookingService {
             VehicleRepository vehicleRepository, StationRepository stationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             AccountService accountService, PendingPaymentService pendingPayments,
-            DepositService depositService, AccessibleBookingProperties properties,
-            PricingProperties pricing, Clock clock) {
+            AccessibleBookingPaymentService bookingPayments,
+            AccessibleBookingProperties properties, PricingProperties pricing, Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.accountService = accountService;
         this.pendingPayments = pendingPayments;
-        this.depositService = depositService;
+        this.bookingPayments = bookingPayments;
         this.properties = properties;
         this.pricing = pricing;
         this.clock = clock;
@@ -69,14 +70,15 @@ public class AccessibleBookingService {
      * user needs a verified email and a linked card (BR2) and no pending payment (BR8). BR20:
      * the start is within the pick-up hub's technician hours, the end within the return hub's,
      * and the booking lasts at most the maximum trip duration. BR21: it does not overlap
-     * another booking of the vehicle.
+     * another booking of the vehicle. The fixed price is charged to the linked card; if it is
+     * declined, the booking is rolled back.
      */
     @Transactional
     public AccessibleBooking book(String username, String vehicleCode, Long returnStationId,
             LocalDate day, LocalTime start, LocalTime end) {
         accountService.requireVerifiedEmail(username);
         pendingPayments.requireNoPendingPayment(username);
-        depositService.requireDefaultCard(username);
+        PaymentMethod card = bookingPayments.requireCard(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
         requireBookable(vehicle);
@@ -93,8 +95,10 @@ public class AccessibleBookingService {
         requireTechnicianHours(start, pickUpHub, "start within the pick-up hub's");
         requireTechnicianHours(end, returnHub, "end within the return hub's");
         requireNoOverlap(vehicle, startsAt, endsAt);
-        return bookingRepository.save(new AccessibleBooking(username, vehicle, pickUpHub,
-                returnHub, startsAt, endsAt, properties.price(), now));
+        AccessibleBooking booking = bookingRepository.save(new AccessibleBooking(username,
+                vehicle, pickUpHub, returnHub, startsAt, endsAt, properties.price(), now));
+        bookingPayments.chargePrice(booking, card);
+        return booking;
     }
 
     /** BR19: only accessible vehicles, and only one that is AVAILABLE with no open ticket. */

@@ -3,7 +3,9 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -39,6 +42,7 @@ import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -46,6 +50,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
@@ -73,6 +78,7 @@ class AccessibleBookingServiceTest {
     private static final String USERNAME = "rui";
     private static final String CODE = "HB-01";
     private static final Long RETURN_HUB_ID = 2L;
+    private static final PaymentMethod CARD = new PaymentMethod(USERNAME, "pm_card_visa", "4242");
 
     @Mock
     private AccessibleBookingRepository bookingRepository;
@@ -93,7 +99,7 @@ class AccessibleBookingServiceTest {
     private PendingPaymentService pendingPayments;
 
     @Mock
-    private DepositService depositService;
+    private AccessibleBookingPaymentService bookingPayments;
 
     private Station marginal;
 
@@ -105,7 +111,7 @@ class AccessibleBookingServiceTest {
     private AccessibleBookingService serviceAt(Instant now) {
         return new AccessibleBookingService(bookingRepository, vehicleRepository,
                 stationRepository, maintenanceTicketRepository, accountService, pendingPayments,
-                depositService, new AccessibleBookingProperties(PRICE, LISBON),
+                bookingPayments, new AccessibleBookingProperties(PRICE, LISBON),
                 new PricingProperties(new BigDecimal("1.00"), new BigDecimal("0.15"),
                         new BigDecimal("0.30"), MAX_TRIP_MINUTES),
                 Clock.fixed(now, ZoneOffset.UTC));
@@ -146,15 +152,18 @@ class AccessibleBookingServiceTest {
         return serviceAt(NOW).book(USERNAME, CODE, RETURN_HUB_ID, SATURDAY, start, end);
     }
 
+    /** A refused booking is neither saved nor charged. */
     private void assertRefused(LocalTime start, LocalTime end) {
         assertThatThrownBy(() -> book(start, end))
                 .isInstanceOf(AccessibleBookingRefusedException.class);
         verify(bookingRepository, never()).save(any());
+        verify(bookingPayments, never()).chargePrice(any(), any());
     }
 
     @Test
     @Requirement("FM-34")
     void booksTheVehicleForTheWindowAtTheFixedPrice() {
+        when(bookingPayments.requireCard(USERNAME)).thenReturn(CARD);
         Vehicle handbike = vehicleAt(marginal, VehicleType.HANDBIKE);
         returnHubIs(marginal);
         savedBookingsAreReturned();
@@ -171,7 +180,9 @@ class AccessibleBookingServiceTest {
         assertThat(booking.getPrice()).isEqualByComparingTo(PRICE);
         assertThat(booking.getCreatedAt()).isEqualTo(NOW);
         assertThat(handbike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
-        verify(bookingRepository).save(booking);
+        InOrder saveThenCharge = inOrder(bookingRepository, bookingPayments);
+        saveThenCharge.verify(bookingRepository).save(booking);
+        saveThenCharge.verify(bookingPayments).chargePrice(booking, CARD);
     }
 
     /** BR20 table: start 9:00, end 18:00 and 90 minutes are accepted. */
@@ -293,6 +304,20 @@ class AccessibleBookingServiceTest {
         assertRefused(TEN, HALF_PAST_ELEVEN);
     }
 
+    /** A declined charge refuses the booking; the transaction then rolls back its row. */
+    @Test
+    @Requirement("FM-34")
+    void aDeclinedPaymentRefusesTheBooking() {
+        when(bookingPayments.requireCard(USERNAME)).thenReturn(CARD);
+        handbikeBetweenTwoHubs();
+        savedBookingsAreReturned();
+        when(bookingPayments.chargePrice(any(AccessibleBooking.class), eq(CARD)))
+                .thenThrow(new PaymentDeclinedException());
+
+        assertThatThrownBy(() -> book(TEN, HALF_PAST_ELEVEN))
+                .isInstanceOf(PaymentDeclinedException.class);
+    }
+
     /** BR19: conventional vehicles are never booked through the accessible service. */
     @Test
     @Requirement("FM-34")
@@ -391,7 +416,7 @@ class AccessibleBookingServiceTest {
     @Test
     @Requirement("FM-34")
     void refusesAUserWithoutALinkedCard() {
-        when(depositService.requireDefaultCard(USERNAME))
+        when(bookingPayments.requireCard(USERNAME))
                 .thenThrow(new PaymentMethodRequiredException());
 
         assertThatThrownBy(() -> book(TEN, HALF_PAST_ELEVEN))
