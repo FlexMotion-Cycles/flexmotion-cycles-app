@@ -228,4 +228,35 @@ class WebUiControllerTest {
                 .contains("href=\"/accessible\"")
                 .doesNotContainPattern("href=\"/accessible\"\\s+aria-current");
     }
+
+    @Test
+    @Requirement("FM-23")
+    void operatorPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/operator"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("operator"))
+                .andExpect(content().string(containsString("Operator dashboard")))
+                .andExpect(content().string(containsString("data-sla-alert")))
+                .andExpect(content().string(containsString("href=\"/css/pages/operator.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/operator.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-23")
+    void operatorLinkStartsHiddenAndIsMarkedOnlyOnTheOperatorPage() throws Exception {
+        String operator = mockMvc.perform(get("/operator"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/operator\"")
+                .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
+        assertThat(operator)
+                .containsPattern("href=\"/operator\"\\s+aria-current=\"page\"");
+    }
 }

@@ -32,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
@@ -41,6 +42,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
@@ -68,6 +70,7 @@ class TripServiceTest {
     private static final GeoPoint NEAR_CENTRAL = new GeoPoint(40.64054, -8.6538);
     private static final GeoPoint OUTSIDE_CENTRAL = new GeoPoint(40.64055, -8.6538);
     private static final BigDecimal RESERVATION_FEE = new BigDecimal("0.50");
+    private static final int MAX_TRIP_MINUTES = 90;
 
     @Mock
     private VehicleRepository vehicleRepository;
@@ -98,6 +101,11 @@ class TripServiceTest {
 
     @Mock
     private PendingPaymentService pendingPayments;
+    @Mock
+    private BatterySwapTaskRepository batterySwapTaskRepository;
+
+    @Mock
+    private RulesOfUseService rulesOfUse;
 
     private TripService service;
     private Station central;
@@ -249,6 +257,38 @@ class TripServiceTest {
     }
 
     @Test
+    @Requirement("FM-41")
+    void lockOpeningKeepsTheMaximumDurationInForceAtThatMoment() {
+        Trip trip = new Trip(USERNAME, new Vehicle("EB-01", VehicleType.E_BIKE, 80, central), NOW);
+        when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.UNLOCK_REQUESTED))
+                .thenReturn(Optional.of(trip));
+        when(rulesOfUse.maxTripMinutesAt(STARTED_AT)).thenReturn(120);
+
+        service.onLockOpened(new LockOpenedEvent("EB-01", STARTED_AT));
+
+        assertThat(trip.getMaxTripMinutes()).isEqualTo(120);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void tripEndsWithOvertimeAfterItsOwnMaximumDuration() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = new Trip(USERNAME, ebike, STARTED_AT);
+        ebike.startUse();
+        trip.start(STARTED_AT, 120);
+        when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.ACTIVE))
+                .thenReturn(Optional.of(trip));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", STARTED_AT.plus(Duration.ofMinutes(100)),
+                CENTRAL_DOCK));
+
+        assertThat(trip.getCost().billedMinutes()).isEqualTo(100);
+        assertThat(trip.getCost().overtimeMinutes()).isZero();
+        assertThat(trip.getCost().total()).isEqualByComparingTo("16.00");
+    }
+
+    @Test
     @Requirement("FM-28")
     void lockClosingWithinTheDockRadiusEndsTheTrip() {
         Trip trip = activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
@@ -376,7 +416,7 @@ class TripServiceTest {
         Instant closedAt = Instant.parse("2026-11-30T08:06:20Z");
         Trip trip = new Trip(USERNAME, ebike, openedAt, reservationOf(ebike));
         ebike.startUse();
-        trip.start(openedAt);
+        trip.start(openedAt, MAX_TRIP_MINUTES);
         when(tripRepository.findByVehicleCodeAndStatus("EB-01", TripStatus.ACTIVE))
                 .thenReturn(Optional.of(trip));
         conventionalStations(central);
@@ -499,6 +539,35 @@ class TripServiceTest {
         verify(tripPayments, never()).chargeTrip(any());
     }
 
+    @Test
+    @Requirement("FM-40")
+    void vehicleWithAnOpenBatterySwapTaskMovesToMaintenanceWhenTheTripEnds() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 19, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+        when(batterySwapTaskRepository.existsByVehicleAndStatus(ebike, TaskStatus.OPEN))
+                .thenReturn(true);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(ebike.getStation()).isSameAs(central);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-40")
+    void vehicleWithoutAnOpenBatterySwapTaskIsAvailableWhenTheTripEnds() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 20, central);
+        activeTripOn(ebike);
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -523,7 +592,7 @@ class TripServiceTest {
                 reservationService, tripRepository, stationRepository, telemetryPort,
                 new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
-                tripPayments, pendingPayments);
+                tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */
@@ -535,7 +604,7 @@ class TripServiceTest {
     private Trip activeTripOn(Vehicle ebike) {
         Trip trip = new Trip(USERNAME, ebike, STARTED_AT);
         ebike.startUse();
-        trip.start(STARTED_AT);
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
         when(tripRepository.findByVehicleCodeAndStatus(ebike.getCode(), TripStatus.ACTIVE)).thenReturn(Optional.of(trip));
         return trip;
     }

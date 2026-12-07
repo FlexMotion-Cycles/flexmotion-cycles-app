@@ -30,7 +30,7 @@ public class SecurityConfig {
 
     /** Web UI pages: public shells, their data comes from the (protected) REST API. */
     private static final String[] PUBLIC_PAGES = {"/", "/login", "/signup", "/confirm-email",
-            "/stations", "/dashboard", "/accessible"};
+            "/stations", "/dashboard", "/accessible", "/operator"};
 
     /** Account endpoints called before having a token. */
     private static final String[] PUBLIC_ACCOUNT_ENDPOINTS =
@@ -61,12 +61,14 @@ public class SecurityConfig {
                                 .hasRole(Role.END_USER.name())
                         .requestMatchers("/api/stations/**", "/api/vehicles/**")
                                 .hasRole(Role.OPERATOR.name())
-                        .requestMatchers("/api/maintenance-tickets/**")
+                        .requestMatchers("/api/maintenance-tickets/**", "/api/operator/**")
                                 .hasRole(Role.OPERATOR.name())
                         .requestMatchers("/api/trips/**", "/api/reservations/**",
                                 "/api/accessible-bookings/**", "/api/payment-methods/**",
                                 "/api/payments/**")
                                 .hasRole(Role.END_USER.name())
+                        .requestMatchers("/api/client/**")
+                                .hasRole(Role.CLIENT_MANAGER.name())
                         .requestMatchers("/api/admin/**")
                                 .hasRole(Role.ADMIN.name())
                         .anyRequest().authenticated())

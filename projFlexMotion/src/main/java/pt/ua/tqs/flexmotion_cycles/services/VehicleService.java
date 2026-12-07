@@ -3,13 +3,16 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.dto.VehicleRequest;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
@@ -20,12 +23,15 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public VehicleService(VehicleRepository vehicleRepository,
-            StationRepository stationRepository) {
+            StationRepository stationRepository,
+            BatterySwapTaskRepository batterySwapTaskRepository) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
     }
 
     /**
@@ -53,6 +59,7 @@ public class VehicleService {
     @Transactional
     public Vehicle changeState(Long id, VehicleState toState) {
         Vehicle vehicle = findVehicle(id);
+        requireNoPendingBatterySwap(vehicle, toState);
         lifecycle.apply(vehicle, toState);
         return vehicleRepository.save(vehicle);
     }
@@ -65,12 +72,24 @@ public class VehicleService {
         return vehicleRepository.save(vehicle);
     }
 
-    /** Puts a vehicle in MAINTENANCE back into service: it moves to AVAILABLE (US-04). */
+    /**
+     * Puts a vehicle in MAINTENANCE back into service: it moves to AVAILABLE (US-04), unless it
+     * waits for a battery swap (BR15).
+     */
     @Transactional
     public Vehicle activate(Long id) {
         Vehicle vehicle = findVehicle(id);
+        requireNoPendingBatterySwap(vehicle, VehicleState.AVAILABLE);
         lifecycle.activate(vehicle);
         return vehicleRepository.save(vehicle);
+    }
+
+    /** BR15: from MAINTENANCE to AVAILABLE only after the open battery swap is recorded. */
+    private void requireNoPendingBatterySwap(Vehicle vehicle, VehicleState toState) {
+        if (vehicle.getState() == VehicleState.MAINTENANCE && toState == VehicleState.AVAILABLE
+                && batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
+            throw new BatterySwapPendingException(vehicle.getCode());
+        }
     }
 
     private Vehicle findVehicle(Long id) {

@@ -49,4 +49,10 @@ public class WebUiController {
     public String accessible() {
         return "accessible";
     }
+
+    /** Operator dashboard (US-05): fleet, station occupancy and open tickets with SLA alerts. */
+    @GetMapping("/operator")
+    public String operator() {
+        return "operator";
+    }
 }

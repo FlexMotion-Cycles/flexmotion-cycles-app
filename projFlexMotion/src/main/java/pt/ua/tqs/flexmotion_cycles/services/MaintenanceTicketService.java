@@ -7,12 +7,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -34,18 +36,21 @@ public class MaintenanceTicketService {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final MaintenanceProperties maintenanceProperties;
     private final Clock clock;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public MaintenanceTicketService(TripRepository tripRepository,
             VehicleRepository vehicleRepository, UserRepository userRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
-            MaintenanceProperties maintenanceProperties, Clock clock) {
+            MaintenanceProperties maintenanceProperties, Clock clock,
+            BatterySwapTaskRepository batterySwapTaskRepository) {
         this.tripRepository = tripRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.maintenanceProperties = maintenanceProperties;
         this.clock = clock;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
     }
 
     @Transactional
@@ -96,7 +101,9 @@ public class MaintenanceTicketService {
         }
         ticket.close(clock.instant());
         Vehicle vehicle = ticket.getVehicle();
-        if (vehicle.getState() == VehicleState.MAINTENANCE) {
+        // BR15: a vehicle waiting for a battery swap stays in maintenance until it is recorded.
+        if (vehicle.getState() == VehicleState.MAINTENANCE
+                && !batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
             lifecycle.apply(vehicle, VehicleState.AVAILABLE);
         }
         return ticket;

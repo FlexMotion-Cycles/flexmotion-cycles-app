@@ -3,6 +3,7 @@
 [![CI FlexMotion Cycles](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/ci.yml)
 [![Quality Gate (backend)](https://sonarcloud.io/api/project_badges/measure?project=FlexMotion-Cycles_flexmotion-cycles-app_backend&metric=alert_status)](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_backend)
 [![Quality Gate (fleet simulator)](https://sonarcloud.io/api/project_badges/measure?project=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator&metric=alert_status)](https://sonarcloud.io/project/overview?id=FlexMotion-Cycles_flexmotion-cycles-app_fleet-simulator)
+[![Load tests (k6, weekly)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/load-tests.yml/badge.svg?event=schedule)](https://github.com/FlexMotion-Cycles/flexmotion-cycles-app/actions/workflows/load-tests.yml)
 
 ## Project abstract
 

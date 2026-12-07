@@ -18,13 +18,20 @@ public class TripCostCalculator {
     }
 
     public TripCost calculate(Duration duration, BigDecimal reservationFee) {
+        return calculate(duration, reservationFee, null);
+    }
+
+    /** BR17 with the trip's own maximum duration (BR18); null uses the configured maximum. */
+    public TripCost calculate(Duration duration, BigDecimal reservationFee,
+            Integer maxTripMinutes) {
         Objects.requireNonNull(reservationFee, "reservationFee");
         if (duration.isNegative()) {
             throw new IllegalArgumentException("Trip duration cannot be negative: " + duration);
         }
 
         long billedMinutes = startedMinutes(duration);
-        long overtimeMinutes = Math.max(0, billedMinutes - pricing.maxTripMinutes());
+        int maxMinutes = maxTripMinutes == null ? pricing.maxTripMinutes() : maxTripMinutes;
+        long overtimeMinutes = Math.max(0, billedMinutes - maxMinutes);
         long normalMinutes = billedMinutes - overtimeMinutes;
 
         BigDecimal unlockFee = money(pricing.unlockFee());

@@ -13,7 +13,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 public class StationService {
 
     /** A station needs at least one dock (US-03). */
-    private static final int MIN_DOCK_CAPACITY = 1;
+    static final int MIN_DOCK_CAPACITY = 1;
 
     /** Radius of the overflow zone of every conventional station (BR11). */
     private static final double CONVENTIONAL_OVERFLOW_RADIUS_METERS = 10.0;

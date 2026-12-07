@@ -12,8 +12,10 @@ import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
@@ -23,6 +25,8 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionExc
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaxTripDurationOutOfRangeException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.NoOpenBatterySwapTaskException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
@@ -91,6 +95,12 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    /** BR18: a maximum trip duration outside the contract limits. */
+    @ExceptionHandler(MaxTripDurationOutOfRangeException.class)
+    ProblemDetail handleMaxTripDurationOutOfRange(MaxTripDurationOutOfRangeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     @ExceptionHandler(StationNotFoundException.class)
     ProblemDetail handleStationNotFound(StationNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
@@ -100,7 +110,8 @@ public class ApiExceptionHandler {
             InvalidStateTransitionException.class, ReservationRefusedException.class,
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
             EmailNotVerifiedException.class, PendingPaymentException.class,
-            AccessibleBookingRefusedException.class})
+            AccessibleBookingRefusedException.class, DockCapacityBelowDockedException.class,
+            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

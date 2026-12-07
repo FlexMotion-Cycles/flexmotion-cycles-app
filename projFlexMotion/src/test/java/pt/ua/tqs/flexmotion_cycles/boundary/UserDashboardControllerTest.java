@@ -48,6 +48,7 @@ class UserDashboardControllerTest {
     private static final String[] DASHBOARD_PATHS =
             {"/api/trips/active", "/api/trips", "/api/reservations"};
     private static final Instant OPENED_AT = Instant.parse("2026-11-22T10:00:00Z");
+    private static final int MAX_TRIP_MINUTES = 90;
     private static final TripCost ENDED_COST = new TripCost(new BigDecimal("1.00"), 61, 0,
             new BigDecimal("9.15"), new BigDecimal("0.00"), new BigDecimal("0.00"),
             new BigDecimal("10.15"));
@@ -67,7 +68,7 @@ class UserDashboardControllerTest {
     @Requirement("FM-31")
     void activeTripShowsItsRunningCost() throws Exception {
         Trip trip = new Trip("ines", centralEbike(), OPENED_AT);
-        trip.start(OPENED_AT);
+        trip.start(OPENED_AT, MAX_TRIP_MINUTES);
         TripCost runningCost = new TripCost(new BigDecimal("1.00"), 10, 0,
                 new BigDecimal("1.50"), new BigDecimal("0.00"), new BigDecimal("0.00"),
                 new BigDecimal("2.50"));
@@ -201,7 +202,7 @@ class UserDashboardControllerTest {
     private static Trip endedTrip(Long id) {
         Vehicle ebike = centralEbike();
         Trip trip = new Trip("ines", ebike, OPENED_AT);
-        trip.start(OPENED_AT);
+        trip.start(OPENED_AT, MAX_TRIP_MINUTES);
         trip.end(OPENED_AT.plus(Duration.ofMinutes(61)), ebike.getStation(), ENDED_COST);
         ReflectionTestUtils.setField(trip, "id", id);
         return trip;

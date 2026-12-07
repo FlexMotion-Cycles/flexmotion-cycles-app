@@ -1,16 +1,27 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
 import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /**
  * A place where vehicles are docked. Conventional stations have an overflow zone (BR11);
@@ -48,6 +59,17 @@ public class Station {
 
     /** Accessible hubs only; null for conventional stations. */
     private LocalTime technicianTo;
+
+    /** Vehicle types set by the client manager (BR18); empty until then. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "station_allowed_types",
+            joinColumns = @JoinColumn(name = "station_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", nullable = false)
+    private Set<VehicleType> allowedTypes = new HashSet<>();
+
+    @Version
+    private Long version;
 
     protected Station() {
         // Required by JPA.
@@ -131,5 +153,26 @@ public class Station {
 
     public LocalTime getTechnicianTo() {
         return technicianTo;
+    }
+
+    /**
+     * Vehicle types allowed at this station (BR18). Until the client manager sets them, every
+     * type of the station's service: accessible types at accessible hubs, the others elsewhere.
+     */
+    public Set<VehicleType> getAllowedTypes() {
+        if (allowedTypes.isEmpty()) {
+            boolean accessibleHub = type == StationType.ACCESSIBLE;
+            return Collections.unmodifiableSet(Arrays.stream(VehicleType.values())
+                    .filter(vehicleType -> vehicleType.isAccessible() == accessibleHub)
+                    .collect(Collectors.toCollection(() -> EnumSet.noneOf(VehicleType.class))));
+        }
+        return Collections.unmodifiableSet(EnumSet.copyOf(allowedTypes));
+    }
+
+    /** Applies the client manager's rules of use (BR18); the caller checks them first. */
+    public void changeRulesOfUse(int dockCapacity, Set<VehicleType> allowedTypes) {
+        this.dockCapacity = dockCapacity;
+        this.allowedTypes.clear();
+        this.allowedTypes.addAll(allowedTypes);
     }
 }

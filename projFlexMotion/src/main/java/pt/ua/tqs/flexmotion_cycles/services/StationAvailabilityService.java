@@ -23,7 +23,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeExcepti
 public class StationAvailabilityService {
 
     /** Vehicles in these states do not occupy a dock. */
-    private static final Set<VehicleStatus> NOT_DOCKED =
+    static final Set<VehicleStatus> NOT_DOCKED =
             EnumSet.of(VehicleStatus.IN_USE, VehicleStatus.REMOVED);
 
     /** Accessible vehicles are booked ahead and prepared by the hub's technician. */
@@ -40,7 +40,7 @@ public class StationAvailabilityService {
 
     /** Conventional stations with their free docks and unlockable e-bikes (BR4, BR19). */
     public List<StationAvailability> findConventionalStations() {
-        return findStations(StationType.CONVENTIONAL, ConventionalUseRules.MIN_BATTERY_LEVEL,
+        return findStations(StationType.CONVENTIONAL, BatteryRules.MIN_BATTERY_LEVEL,
                 ConventionalUseRules.CONVENTIONAL_TYPES);
     }
 
