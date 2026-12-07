@@ -49,7 +49,7 @@ non-zero code when a threshold fails.
 
 | Key | SLO | File | Load | Threshold |
 |---|---|---|---|---|
-| `slo3` | SLO3 Station search is fast | `scenarios/slo3-stations.js` | 100 VUs for 1 min, 1 s think time | p95 of `GET /api/stations` < 300 ms |
+| `slo3` | SLO3 Station search is fast | `scenarios/slo3-stations.js` | 100 VUs for 1 min, 1 s think time | p95 of `GET /api/stations` < 300 ms, and every search answered 200 with stations |
 | `slo1` | SLO1 Reserving a vehicle is fast | `scenarios/slo1-reserve.js` | 50 VUs × 4 reservations, 1 s think time | p95 of `POST /api/reservations` < 500 ms, and every reservation answered 201 |
 | `slo2` | SLO2 Unlocking a vehicle is fast | `scenarios/slo2-unlock.js` | 50 VUs × 4 unlocks for immediate use, 1 s think time | p95 of `POST /api/trips` < 500 ms, and every unlock answered 202 |
 | `slo5` | SLO5 No vehicle is reserved twice | `scenarios/slo5-double-reservation.js` | 50 VUs, one reservation each, all for the same e-bike at once | `double_reservation_created` = 1 and `double_reservation_conflicts` = 49 (409); `double_reservation_version_conflicts` shows how many lost the optimistic lock |

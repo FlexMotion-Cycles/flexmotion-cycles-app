@@ -14,6 +14,7 @@ const GRACEFUL_STOP_SECONDS = 10;
 const P95_TARGET_MS = 300;
 /** A user looks at the map for a moment before searching again. */
 const THINK_TIME_SECONDS = 1;
+const OK = 200;
 const RIDERS = slots(1, USERS);
 
 export const slo3 = {
@@ -30,6 +31,7 @@ export const slo3 = {
     },
     thresholds: {
         'http_req_duration{scenario:slo3_stations}': [`p(95)<${P95_TARGET_MS}`],
+        'checks{scenario:slo3_stations}': ['rate==1'],
     },
 };
 
@@ -40,8 +42,8 @@ export function slo3Stations(data) {
             riderParams(data.tokens[rider], 'GET /api/stations'));
     recordServerErrors(response);
     check(response, {
-        'stations listed (200)': (r) => r.status === 200,
-        'stations returned': (r) => r.status === 200 && r.json().length > 0,
+        'stations listed (200)': (r) => r.status === OK,
+        'stations returned': (r) => r.status === OK && r.json().length > 0,
     });
     sleep(THINK_TIME_SECONDS);
 }
