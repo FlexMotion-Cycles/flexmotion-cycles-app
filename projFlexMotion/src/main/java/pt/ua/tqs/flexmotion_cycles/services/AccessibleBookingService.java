@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
@@ -27,6 +29,10 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 /** Bookings of accessible vehicles for a day and time, from one hub to another (US-16). */
 @Service
 public class AccessibleBookingService {
+
+    /** BR21: bookings that still hold the vehicle; finished or cancelled ones do not. */
+    private static final Set<BookingStatus> HOLDING =
+            Set.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
 
     private final AccessibleBookingRepository bookingRepository;
     private final VehicleRepository vehicleRepository;
@@ -62,7 +68,8 @@ public class AccessibleBookingService {
      * configured time zone, picking it up at its hub and returning it at the given hub. The
      * user needs a verified email and a linked card (BR2) and no pending payment (BR8). BR20:
      * the start is within the pick-up hub's technician hours, the end within the return hub's,
-     * and the booking lasts at most the maximum trip duration.
+     * and the booking lasts at most the maximum trip duration. BR21: it does not overlap
+     * another booking of the vehicle.
      */
     @Transactional
     public AccessibleBooking book(String username, String vehicleCode, Long returnStationId,
@@ -85,6 +92,7 @@ public class AccessibleBookingService {
         requireWindow(startsAt, endsAt, now);
         requireTechnicianHours(start, pickUpHub, "start within the pick-up hub's");
         requireTechnicianHours(end, returnHub, "end within the return hub's");
+        requireNoOverlap(vehicle, startsAt, endsAt);
         return bookingRepository.save(new AccessibleBooking(username, vehicle, pickUpHub,
                 returnHub, startsAt, endsAt, properties.price(), now));
     }
@@ -134,6 +142,17 @@ public class AccessibleBookingService {
             throw new AccessibleBookingRefusedException("A booking must " + rule
                     + " technician hours (" + hub.getTechnicianFrom() + "-"
                     + hub.getTechnicianTo() + ")");
+        }
+    }
+
+    /**
+     * BR21: refuses a window that shares time with another booking of the vehicle. Two
+     * concurrent requests are kept apart by the vehicle's optimistic lock (findLockedByCode).
+     */
+    private void requireNoOverlap(Vehicle vehicle, Instant startsAt, Instant endsAt) {
+        if (bookingRepository.existsOverlapping(vehicle, HOLDING, startsAt, endsAt)) {
+            throw new AccessibleBookingRefusedException("Vehicle " + vehicle.getCode()
+                    + " is already booked at that time");
         }
     }
 }

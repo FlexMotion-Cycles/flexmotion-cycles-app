@@ -17,6 +17,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,13 @@ class AccessibleBookingServiceTest {
     private static final LocalTime TEN = LocalTime.of(10, 0);
     private static final LocalTime HALF_PAST_ELEVEN = LocalTime.of(11, 30);
     private static final LocalTime SIX_PM = LocalTime.of(18, 0);
+    /** Saturday 10:00 and 11:30 in Lisbon; in December Lisbon is on UTC. */
+    private static final Instant SATURDAY_TEN = Instant.parse("2026-12-12T10:00:00Z");
+    private static final Instant SATURDAY_HALF_PAST_ELEVEN =
+            Instant.parse("2026-12-12T11:30:00Z");
+    /** BR21: bookings that still hold the vehicle. */
+    private static final Set<BookingStatus> HOLDING =
+            Set.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
     private static final String USERNAME = "rui";
     private static final String CODE = "HB-01";
     private static final Long RETURN_HUB_ID = 2L;
@@ -158,8 +166,8 @@ class AccessibleBookingServiceTest {
         assertThat(booking.getVehicle()).isSameAs(handbike);
         assertThat(booking.getPickupStation()).isSameAs(marginal);
         assertThat(booking.getReturnStation()).isSameAs(marginal);
-        assertThat(booking.getStartsAt()).isEqualTo(Instant.parse("2026-12-12T10:00:00Z"));
-        assertThat(booking.getEndsAt()).isEqualTo(Instant.parse("2026-12-12T11:30:00Z"));
+        assertThat(booking.getStartsAt()).isEqualTo(SATURDAY_TEN);
+        assertThat(booking.getEndsAt()).isEqualTo(SATURDAY_HALF_PAST_ELEVEN);
         assertThat(booking.getPrice()).isEqualByComparingTo(PRICE);
         assertThat(booking.getCreatedAt()).isEqualTo(NOW);
         assertThat(handbike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
@@ -257,6 +265,32 @@ class AccessibleBookingServiceTest {
         handbikeBetweenTwoHubs();
 
         assertRefused(start, end);
+    }
+
+    /** BR21: the window is checked against the vehicle's CONFIRMED and IN_PROGRESS bookings. */
+    @Test
+    @Requirement("FM-34")
+    void looksForOverlapsWithTheBookingsThatHoldTheVehicle() {
+        Vehicle handbike = vehicleAt(marginal, VehicleType.HANDBIKE);
+        returnHubIs(marginal);
+        savedBookingsAreReturned();
+
+        book(TEN, HALF_PAST_ELEVEN);
+
+        verify(bookingRepository).existsOverlapping(handbike, HOLDING, SATURDAY_TEN,
+                SATURDAY_HALF_PAST_ELEVEN);
+    }
+
+    /** BR21: a window that shares time with another booking of the vehicle is refused. */
+    @Test
+    @Requirement("FM-34")
+    void refusesABookingThatOverlapsAnotherOfTheVehicle() {
+        Vehicle handbike = vehicleAt(marginal, VehicleType.HANDBIKE);
+        returnHubIs(marginal);
+        when(bookingRepository.existsOverlapping(handbike, HOLDING, SATURDAY_TEN,
+                SATURDAY_HALF_PAST_ELEVEN)).thenReturn(true);
+
+        assertRefused(TEN, HALF_PAST_ELEVEN);
     }
 
     /** BR19: conventional vehicles are never booked through the accessible service. */
