@@ -82,3 +82,16 @@ one e-bike; the scripts derive the same codes:
 ## Results
 
 Each run writes an HTML report to `load-tests/results/report.html` (ignored by Git).
+
+## GitHub Actions
+
+The workflow `.github/workflows/load-tests.yml` runs the load tests on a GitHub runner:
+
+- **on demand**, from *Actions → Load tests (k6) → Run workflow*, on the chosen branch and
+  with all scenarios or the keys given in *scenarios*;
+- **every Monday at 22:00 UTC**, on `develop`, with all scenarios.
+
+Each run starts a fresh stack in the `loadtest` profile, waits for the seeded data, runs k6
+and keeps `report.html` as the `k6-report` artifact for 30 days; it fails when a threshold
+fails. GitHub reads the workflow (button and schedule) from the default branch, so it is
+active once it reaches `main`. It is not part of `ci.yml`, as a full run takes about 5 minutes.
