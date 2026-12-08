@@ -83,6 +83,8 @@ Code layout:
   the MQTT broker.
 - Infrastructure: `docker-compose.yml` (PostgreSQL 18, RabbitMQ 4.1 + MQTT, backend,
   fleet simulator), variables in `.env.example`. CI: `.github/workflows/ci.yml`.
+  Production: `docker-compose.prod.yml` (images from GHCR, database and broker ports closed),
+  deployed by `.github/workflows/cd.yml` to the VM `deti-tqs-08.ua.pt` (self-hosted runner).
 
 ## 3. Build, run and test commands
 
@@ -95,6 +97,14 @@ cd fleet-simulator && mvn verify     # fleet simulator: unit + integration tests
 ```
 
 Run the relevant tests before declaring any step finished and report the real result.
+
+Deployment is never run by hand. After a green CI run on `main`, `cd.yml` builds the backend
+and fleet simulator images, pushes them to GHCR tagged with the commit SHA, and the VM runner
+pulls them and starts the stack with `docker compose up -d --no-build --wait`. The production
+`.env` exists only on the VM (path in the `DEPLOY_ENV_FILE` repository variable) and never
+enters the repository; volumes are never removed, so data survives deploys. The VM runs the
+`demo` profile: on an empty database it seeds the demo stations, vehicles and one account per
+role, all with the password in `DEMO_PASSWORD`.
 
 ## 4. Language
 
