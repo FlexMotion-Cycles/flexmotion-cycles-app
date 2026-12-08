@@ -135,6 +135,31 @@ class PaymentRepositoryIT {
                 .isEmpty();
     }
 
+    @Test
+    @Requirement("FM-31")
+    void listsThePaymentsOfTheUsersTripsOnly() {
+        Payment deposit = persistDeposit("ines", "EB-01", PaymentStatus.AUTHORIZED);
+        Payment tripPayment = persistDeclinedTripPayment("ines", "EB-02", REQUESTED_AT);
+        persistDeclinedReservationFee("ines", "EB-03", REQUESTED_AT);
+        persistDeposit("rui", "EB-04", PaymentStatus.AUTHORIZED);
+
+        assertThat(paymentRepository.findByTripUsername("ines"))
+                .extracting(Payment::getId)
+                .containsExactlyInAnyOrder(deposit.getId(), tripPayment.getId());
+    }
+
+    @Test
+    @Requirement("FM-31")
+    void listsThePaymentsOfTheUsersReservationsOnly() {
+        Payment fee = persistDeclinedReservationFee("ines", "EB-01", REQUESTED_AT);
+        persistDeclinedReservationFee("rui", "EB-02", REQUESTED_AT);
+        persistDeposit("ines", "EB-03", PaymentStatus.AUTHORIZED);
+
+        assertThat(paymentRepository.findByReservationUsername("ines"))
+                .extracting(Payment::getId)
+                .containsExactly(fee.getId());
+    }
+
     private Payment persistDeclinedTripPayment(String username, String vehicleCode,
             Instant createdAt) {
         Vehicle vehicle = entityManager.persist(

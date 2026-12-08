@@ -151,4 +151,112 @@ class WebUiControllerTest {
         mockMvc.perform(get("/admin"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @Requirement("FM-31")
+    void dashboardPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("dashboard"))
+                .andExpect(content().string(containsString("My dashboard")))
+                .andExpect(content().string(containsString("href=\"/css/pages/dashboard.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/dashboard.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-31")
+    void navigationLinksToTheDashboardAndMarksItOnlyThere() throws Exception {
+        String dashboard = mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String stations = mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(dashboard)
+                .containsPattern("href=\"/dashboard\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/stations\"\\s+aria-current");
+        assertThat(stations)
+                .contains("href=\"/dashboard\"")
+                .doesNotContainPattern("href=\"/dashboard\"\\s+aria-current");
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void accessiblePageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("accessible"))
+                .andExpect(content().string(containsString("Book an accessible vehicle")))
+                .andExpect(content().string(containsString("href=\"/css/pages/accessible.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/accessible.js\">")));
+    }
+
+    /** Accessibility (US-16): a native radio group, labelled fields and errors tied to them. */
+    @Test
+    @Requirement("FM-34")
+    void accessiblePageHasATypeRadioGroupAndALabelledBookingForm() throws Exception {
+        String html = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("<fieldset", "<legend", "type=\"radio\"", "data-type-template")
+                .contains("for=\"booking-day\"", "for=\"booking-start\"", "for=\"booking-end\"",
+                        "for=\"booking-return\"")
+                .contains("aria-describedby=\"booking-day-error\"",
+                        "aria-describedby=\"booking-return-error\"")
+                .contains("aria-live=\"polite\" data-summary", "<dialog class=\"dialog\"");
+    }
+
+    @Test
+    @Requirement("FM-34")
+    void navigationLinksToTheAccessiblePageAndMarksItOnlyThere() throws Exception {
+        String accessible = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String stations = mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(accessible)
+                .containsPattern("href=\"/accessible\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/stations\"\\s+aria-current");
+        assertThat(stations)
+                .contains("href=\"/accessible\"")
+                .doesNotContainPattern("href=\"/accessible\"\\s+aria-current");
+    }
+
+    @Test
+    @Requirement("FM-23")
+    void operatorPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/operator"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("operator"))
+                .andExpect(content().string(containsString("Operator dashboard")))
+                .andExpect(content().string(containsString("data-sla-alert")))
+                .andExpect(content().string(containsString("href=\"/css/pages/operator.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/operator.js\">")));
+    }
+
+    @Test
+    @Requirement("FM-23")
+    void operatorLinkStartsHiddenAndIsMarkedOnlyOnTheOperatorPage() throws Exception {
+        String operator = mockMvc.perform(get("/operator"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/operator\"")
+                .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
+        assertThat(operator)
+                .containsPattern("href=\"/operator\"\\s+aria-current=\"page\"");
+    }
 }

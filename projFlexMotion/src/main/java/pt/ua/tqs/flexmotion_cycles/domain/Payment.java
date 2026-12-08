@@ -63,7 +63,7 @@ public class Payment {
     @JoinColumn(name = "payment_method_id", nullable = false)
     private PaymentMethod paymentMethod;
 
-    /** Trip this payment is for, if any; booking links come with US-16. */
+    /** Trip this payment is for, if any. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "trip_id")
     private Trip trip;
@@ -72,6 +72,11 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reservation_id")
     private Reservation reservation;
+
+    /** Accessible booking whose fixed price this payment charges (BR20), if any. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "accessible_booking_id")
+    private AccessibleBooking accessibleBooking;
 
     @Column(nullable = false)
     private Instant createdAt;
@@ -92,6 +97,13 @@ public class Payment {
             Reservation reservation, Instant createdAt) {
         this(type, amount, paymentMethod, createdAt);
         this.reservation = reservation;
+    }
+
+    /** The fixed price of an accessible booking, about to be sent to the gateway (BR20). */
+    public Payment(PaymentType type, BigDecimal amount, PaymentMethod paymentMethod,
+            AccessibleBooking accessibleBooking, Instant createdAt) {
+        this(type, amount, paymentMethod, createdAt);
+        this.accessibleBooking = accessibleBooking;
     }
 
     private Payment(PaymentType type, BigDecimal amount, PaymentMethod paymentMethod,
@@ -208,6 +220,10 @@ public class Payment {
 
     public Reservation getReservation() {
         return reservation;
+    }
+
+    public AccessibleBooking getAccessibleBooking() {
+        return accessibleBooking;
     }
 
     public Instant getCreatedAt() {

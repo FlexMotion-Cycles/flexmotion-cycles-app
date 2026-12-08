@@ -152,4 +152,14 @@ class FakePaymentAdapterTest {
 
         assertThat(payments.charge(FakePaymentAdapter.APPROVED_CARD, DEPOSIT).approved()).isTrue();
     }
+
+    @Test
+    @Requirement("FM-34")
+    void refundsAreRecordedUntilReset() {
+        payments.refund("fake_pi_1", new BigDecimal("5.00"));
+
+        assertThat(payments.refundedCharges()).containsExactly("fake_pi_1");
+        payments.reset();
+        assertThat(payments.refundedCharges()).isEmpty();
+    }
 }

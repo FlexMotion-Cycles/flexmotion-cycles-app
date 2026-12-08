@@ -1,6 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -20,10 +20,13 @@ import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripCost;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
@@ -31,8 +34,6 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
 
 @Service
 public class TripService {
-
-    private static final BigDecimal NO_RESERVATION_FEE = BigDecimal.ZERO;
 
     private final VehicleRepository vehicleRepository;
     private final ConventionalVehicleEligibility eligibility;
@@ -47,6 +48,9 @@ public class TripService {
     private final AccountService accountService;
     private final TripPaymentService tripPayments;
     private final PendingPaymentService pendingPayments;
+    private final RulesOfUseService rulesOfUse;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public TripService(VehicleRepository vehicleRepository,
             ConventionalVehicleEligibility eligibility, ReservationService reservationService,
@@ -54,7 +58,8 @@ public class TripService {
             TelemetryPort telemetryPort, TripCostCalculator costCalculator,
             TripProperties tripProperties, Clock clock, DepositService depositService,
             AccountService accountService, TripPaymentService tripPayments,
-            PendingPaymentService pendingPayments) {
+            PendingPaymentService pendingPayments, RulesOfUseService rulesOfUse,
+            BatterySwapTaskRepository batterySwapTaskRepository) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -68,6 +73,8 @@ public class TripService {
         this.accountService = accountService;
         this.tripPayments = tripPayments;
         this.pendingPayments = pendingPayments;
+        this.rulesOfUse = rulesOfUse;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
     }
 
     /**
@@ -104,7 +111,10 @@ public class TripService {
         return tripRepository.findByIdAndUsername(tripId, username).orElseThrow(() -> new TripNotFoundException(tripId));
     }
 
-    /** Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7). */
+    /**
+     * Telemetry: the lock opened, so the vehicle is IN_USE and the trip starts (BR7) under the
+     * maximum trip duration in force at that moment (BR18).
+     */
     @EventListener
     @Transactional
     public void onLockOpened(LockOpenedEvent event) {
@@ -113,7 +123,8 @@ public class TripService {
                 .findByVehicleCodeAndStatus(event.vehicleCode(), TripStatus.UNLOCK_REQUESTED)
                 .ifPresent(trip -> {
                     trip.getVehicle().startUse();
-                    trip.start(event.openedAt());
+                    trip.start(event.openedAt(),
+                            rulesOfUse.maxTripMinutesAt(event.openedAt()));
                 });
     }
 
@@ -134,15 +145,16 @@ public class TripService {
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */
     private void endTrip(Trip trip, Station dock, Instant closedAt) {
         TripCost cost = costCalculator.calculate(
-                Duration.between(trip.getStartedAt(), closedAt), reservationFeeOf(trip));
+                Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue(),
+                trip.getMaxTripMinutes());
         trip.end(closedAt, dock, cost);
-        trip.getVehicle().endUse(dock);
+        Vehicle vehicle = trip.getVehicle();
+        vehicle.endUse(dock);
+        // BR15: a vehicle whose battery dropped below the critical level during the trip.
+        if (batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
+            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
+        }
         tripPayments.chargeTrip(trip);
-    }
-
-    /** BR6: a trip that fulfils a reservation adds its fee; an immediate use adds nothing. */
-    private static BigDecimal reservationFeeOf(Trip trip) {
-        return trip.getReservation() == null ? NO_RESERVATION_FEE : trip.getReservation().getFee();
     }
 
     /** BR9: an official dock is a conventional station within the dock radius; closest wins. */

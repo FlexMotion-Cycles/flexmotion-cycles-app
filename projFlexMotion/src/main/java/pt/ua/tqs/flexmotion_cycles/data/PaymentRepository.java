@@ -32,4 +32,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /** A payment of the user's; another user's is not found, like an unknown one. */
     Optional<Payment> findByIdAndPaymentMethodUsername(Long id, String username);
+
+    /** All the payments of the user's trips (deposit, charge, fines), for the US-13 breakdown. */
+    List<Payment> findByTripUsername(String username);
+
+    /** All the payments of the user's reservations (fees of expired ones, BR6), for US-13. */
+    List<Payment> findByReservationUsername(String username);
 }

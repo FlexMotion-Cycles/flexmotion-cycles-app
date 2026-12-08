@@ -1,0 +1,99 @@
+# Dependabot version updates (QA Manual Q3: dependency vulnerability scanning).
+# GitHub reads this file from the default branch (main) only.
+# Alerts and security updates are switched on in Settings > Code security; their pull requests
+# go to the default branch. Version updates below go to develop, like every other change.
+# Minor and patch updates come grouped in one pull request per ecosystem; a major update
+# comes on its own, since it can break the build and needs a human decision.
+# Dependabot pull requests cannot read Actions secrets: CI needs SONAR_TOKEN as a Dependabot
+# secret too (Settings > Secrets and variables > Dependabot).
+version: 2
+
+updates:
+  # Backend and fleet simulator: Spring Boot parent, plugins and libraries.
+  - package-ecosystem: "maven"
+    directories:
+      - "/projFlexMotion"
+      - "/fleet-simulator"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Lisbon"
+    target-branch: "develop"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      maven-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Actions used by .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Lisbon"
+    target-branch: "develop"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Base images of the backend and fleet simulator Dockerfiles.
+  - package-ecosystem: "docker"
+    directories:
+      - "/projFlexMotion"
+      - "/fleet-simulator"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Lisbon"
+    target-branch: "develop"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      docker-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # The stack is fixed at Java 21.
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "maven"
+        update-types: ["version-update:semver-major"]
+
+  # Images in docker-compose.yml: PostgreSQL, RabbitMQ and Mailpit.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Lisbon"
+    target-branch: "develop"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      compose-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # The stack is fixed at PostgreSQL 18 and RabbitMQ 4 (AGENTS.md); a new major is a team
+    # decision.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "rabbitmq"
+        update-types: ["version-update:semver-major"]

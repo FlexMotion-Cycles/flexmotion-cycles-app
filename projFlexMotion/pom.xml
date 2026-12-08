@@ -25,6 +25,14 @@
 		<exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
+		<axe-core-playwright.version>4.14.1</axe-core-playwright.version>
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+
+		<!-- SonarQube Cloud analysis, run in CI; the token comes from the SONAR_TOKEN variable. -->
+		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
+		<sonar.organization>flexmotion-cycles</sonar.organization>
+		<sonar.projectKey>FlexMotion-Cycles_flexmotion-cycles-app_backend</sonar.projectKey>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 
 	<dependencyManagement>
@@ -189,9 +197,27 @@
 			<version>${xray-junit-extensions.version}</version>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- axe-core for Playwright: automated accessibility checks of the pages (*E2E). -->
+		<dependency>
+			<groupId>com.deque.html.axe-core</groupId>
+			<artifactId>playwright</artifactId>
+			<version>${axe-core-playwright.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
+		<pluginManagement>
+			<plugins>
+				<!-- Not bound to a phase: CI runs the analysis after "mvn verify". -->
+				<plugin>
+					<groupId>org.sonarsource.scanner.maven</groupId>
+					<artifactId>sonar-maven-plugin</artifactId>
+					<version>${sonar-maven-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
@@ -238,7 +264,7 @@
 				</configuration>
 			</plugin>
 
-			<!-- JaCoCo Coverage -->
+			<!-- JaCoCo Coverage: unit tests in "mvn test", unit and integration tests in "mvn verify". -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -253,6 +279,13 @@
 					<execution>
 						<id>report</id>
 						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report-all</id>
+						<phase>verify</phase>
 						<goals>
 							<goal>report</goal>
 						</goals>
@@ -272,4 +305,28 @@
 
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- Browser end-to-end tests (*E2E: Playwright + axe), not run on every build:
+		     mvn verify -Pe2e. Chromium once: mvn exec:java -Dexec.args="install chromium". -->
+		<profile>
+			<id>e2e</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<configuration>
+							<includes>
+								<include>**/IT*.java</include>
+								<include>**/*IT.java</include>
+								<include>**/*ITCase.java</include>
+								<include>**/*E2E.java</include>
+							</includes>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

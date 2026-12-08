@@ -1,5 +1,11 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.empty;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import java.time.LocalTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +23,10 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -153,5 +163,29 @@ class StationControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CONVENTIONAL_STATION))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** Real query: hubs only, the requested type, no battery minimum. */
+    @Test
+    @Requirement("FM-34")
+    void endUserFindsAccessibleHubsWithBookableVehiclesOfTheType() throws Exception {
+        Station marginal = stationRepository.save(Station.accessible("Marginal",
+                new GeoPoint(40.64, -8.65), 4, true, LocalTime.of(9, 0), LocalTime.of(18, 0)));
+        Station cityPark = stationRepository.save(Station.accessible("City Park",
+                new GeoPoint(40.63, -8.66), 4, true, LocalTime.of(10, 0), LocalTime.of(17, 0)));
+        stationRepository.save(Station.conventional("Central", new GeoPoint(40.64, -8.65), 10,
+                10.0));
+        vehicleRepository.save(new Vehicle("HB-01", VehicleType.HANDBIKE, 5, marginal));
+        vehicleRepository.save(new Vehicle("AT-01", VehicleType.ADAPTED_TRICYCLE, 90, cityPark));
+
+        mockMvc.perform(get(STATIONS_URL + "/accessible").param("type", "HANDBIKE")
+                        .with(user("rui").roles("END_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("Marginal", "City Park")))
+                .andExpect(jsonPath("$[?(@.name == 'Marginal')].availableVehicles[*].code",
+                        contains("HB-01")))
+                .andExpect(jsonPath("$[?(@.name == 'City Park')].availableVehicles[*]", empty()))
+                .andExpect(jsonPath("$[?(@.name == 'City Park')].technicianFrom",
+                        contains("10:00:00")));
     }
 }

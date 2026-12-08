@@ -24,4 +24,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     /** A reservation of its owner only, with the vehicle loaded for the response DTO. */
     @EntityGraph(attributePaths = "vehicle")
     Optional<Reservation> findByIdAndUsername(Long id, String username);
+
+    /** All the user's reservations, newest first, with the vehicle loaded (US-13 dashboard). */
+    @EntityGraph(attributePaths = "vehicle")
+    List<Reservation> findByUsernameOrderByCreatedAtDesc(String username);
 }

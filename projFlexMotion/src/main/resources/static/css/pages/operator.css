@@ -1,0 +1,247 @@
+/* Operator dashboard (US-05): SLA alert, fleet by state, stations, tickets and vehicles. */
+
+.operator-hero {
+    padding-bottom: var(--space-6);
+}
+
+.operator-hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+}
+
+.operator-updated {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Layout ---------- */
+.operator {
+    display: grid;
+    gap: var(--space-6);
+    padding-bottom: var(--space-9);
+}
+
+.operator__content {
+    display: grid;
+    gap: var(--space-7);
+}
+
+.operator__section {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.operator-note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.operator-muted {
+    color: var(--color-text-muted);
+}
+
+.operator-error {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.operator-skeleton {
+    height: 9rem;
+    border-radius: var(--radius-lg);
+    list-style: none;
+}
+
+.operator-skeleton--tiles {
+    grid-column: 1 / -1;
+    height: 6rem;
+}
+
+.operator-empty {
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    text-align: center;
+    list-style: none;
+}
+
+/* ---------- SLA alert (BR24): words and colour, never colour alone ---------- */
+.operator-sla {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    border-left: 4px solid var(--color-danger);
+    background: var(--color-danger-soft);
+}
+
+.operator-sla__title {
+    margin: 0;
+    font-weight: 700;
+    color: var(--color-danger);
+}
+
+.operator-sla__text {
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.operator-sla__text a {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+/* ---------- Fleet by state ---------- */
+.operator-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.operator-tile {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+}
+
+.operator-tile__value {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    font-variant-numeric: tabular-nums;
+}
+
+.operator-tile__label {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.operator-tile--warning {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
+}
+
+.operator-tile--warning .operator-tile__value {
+    color: var(--color-danger);
+}
+
+/* ---------- Stations: docks taken against capacity ---------- */
+.operator-stations {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.operator-station {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+}
+
+.operator-station__name {
+    margin: 0;
+    font-size: var(--text-md);
+}
+
+.operator-station__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.operator-station__docks,
+.operator-station__states {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.operator-station__states {
+    color: var(--color-text-muted);
+}
+
+/* Set --fill (0 to 1) on .operator-bar__fill. */
+.operator-bar {
+    height: 0.625rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-muted);
+    overflow: hidden;
+}
+
+.operator-bar__fill {
+    --fill: 0;
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transform: scaleX(var(--fill));
+    transform-origin: left center;
+}
+
+.operator-station.is-full .operator-bar__fill {
+    background: var(--color-warning);
+}
+
+.operator-station.is-full,
+.operator-station.is-empty {
+    border-color: var(--color-warning);
+}
+
+/* ---------- Tickets and vehicles: tables scroll sideways on small screens ---------- */
+.operator-table {
+    overflow-x: auto;
+}
+
+.operator-table__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+}
+
+.operator-table__table th,
+.operator-table__table td {
+    padding: var(--space-3);
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.operator-table__table th {
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.operator-table__table td {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The monospace font looks larger than the text font at the same size. */
+.operator-table__table .mono {
+    font-size: var(--text-xs);
+}
+
+/* BR24 and BR15: rows that need action stand out; their badge says why in words. */
+.operator-table__table tr.is-alert {
+    background: var(--color-danger-soft);
+}
+
+.operator-table__table tr.is-alert td:first-child,
+.operator-table__table tr.is-low td:first-child {
+    box-shadow: inset 4px 0 0 var(--color-danger);
+}

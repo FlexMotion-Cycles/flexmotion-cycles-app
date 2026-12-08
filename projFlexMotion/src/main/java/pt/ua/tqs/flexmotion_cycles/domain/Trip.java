@@ -62,6 +62,9 @@ public class Trip {
     @JoinColumn(name = "end_station_id")
     private Station endStation;
 
+    /** BR18: maximum trip duration in force when the lock opened; null for older trips. */
+    private Integer maxTripMinutes;
+
     // Cost breakdown (BR6, BR7, BR17), stored per column; all null until the trip ends.
     @Column(precision = MONEY_PRECISION, scale = MONEY_SCALE)
     private BigDecimal unlockFee;
@@ -101,13 +104,17 @@ public class Trip {
         this.status = TripStatus.UNLOCK_REQUESTED;
     }
 
-    /** The lock opened: trip time counts from here (BR7). */
-    public void start(Instant startedAt) {
+    /**
+     * The lock opened: trip time counts from here (BR7), under the maximum trip duration in
+     * force, which the trip keeps (BR18).
+     */
+    public void start(Instant startedAt, int maxTripMinutes) {
         if (status != TripStatus.UNLOCK_REQUESTED) {
             throw new IllegalStateException("Trip " + id + " is " + status + ", not UNLOCK_REQUESTED");
         }
         this.status = TripStatus.ACTIVE;
         this.startedAt = startedAt;
+        this.maxTripMinutes = maxTripMinutes;
     }
 
     public void end(Instant endedAt, Station endStation, TripCost cost) {
@@ -173,10 +180,19 @@ public class Trip {
         return endStation;
     }
 
+    public Integer getMaxTripMinutes() {
+        return maxTripMinutes;
+    }
+
     public TripCost getCost() {
         if (status != TripStatus.ENDED) {
             return null;
         }
         return new TripCost(unlockFee, billedMinutes, overtimeMinutes, usageCost, overtimeCost, reservationFee, totalCost);
+    }
+
+    /** BR6: the fee of the reservation this trip fulfils; zero for an immediate use. */
+    public BigDecimal reservationFeeDue() {
+        return reservation == null ? BigDecimal.ZERO : reservation.getFee();
     }
 }

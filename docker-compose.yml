@@ -78,6 +78,9 @@ services:
       MAIL_FROM: ${MAIL_FROM}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
       JAVA_OPTS: ${JAVA_OPTS}
+      # Rider password of the loadtest profile (FM-793); the other profiles ignore it.
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
       - "${BACKEND_HOST_PORT}:${BACKEND_PORT}"
     depends_on:
@@ -101,6 +104,8 @@ services:
       context: ./fleet-simulator
     restart: unless-stopped
     environment:
+      # "loadtest" simulates the e-bikes of the load tests (FM-793) instead of the demo fleet.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       MQTT_BROKER_URL: ${MQTT_BROKER_URL}
       MQTT_USERNAME: ${RABBITMQ_USER}
       MQTT_PASSWORD: ${RABBITMQ_PASSWORD}
@@ -112,6 +117,30 @@ services:
       JAVA_OPTS: ${SIMULATOR_JAVA_OPTS:--Xms64m -Xmx256m}
     depends_on:
       rabbitmq:
+        condition: service_healthy
+    networks:
+      - flexmotion
+
+  # Load tests (FM-793): k6 runs only with "--profile loadtest", inside the Compose network,
+  # against a backend and a fleet simulator started with SPRING_PROFILES_ACTIVE=loadtest.
+  # See load-tests/README.md.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["loadtest"]
+    # The host user, so k6 can write its reports into the mounted load-tests/results/.
+    user: "${LOADTEST_UID:-1000}:${LOADTEST_GID:-1000}"
+    command: ["run", "/load-tests/load-tests.js"]
+    environment:
+      BASE_URL: http://backend:${BACKEND_PORT}
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-}
+      # Comma-separated scenarios to run, e.g. "slo1,slo3"; empty runs them all.
+      SCENARIOS: ${SCENARIOS:-}
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_EXPORT: /load-tests/results/report.html
+    volumes:
+      - ./load-tests:/load-tests
+    depends_on:
+      backend:
         condition: service_healthy
     networks:
       - flexmotion

@@ -1,0 +1,57 @@
+# Load tests (FM-793), see load-tests/README.md. Replaces the demo fleet of application.yml
+# (Spring Boot replaces a whole list, it does not merge it) with the e-bikes of the SLO7 slots,
+# LT-0451 to LT-0500. Each one stands exactly where the backend's LoadTestDataSeeder docks it:
+# e-bike n at "LT Station" (n - 1) % 20 + 1, on a grid from (40.6300, -8.6650) with 5 columns
+# and steps of 0.005 degrees, so the platform keeps it at that station.
+simulator:
+  fleet:
+    - {code: LT-0451, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}  # LT Station 11
+    - {code: LT-0452, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}  # LT Station 12
+    - {code: LT-0453, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}  # LT Station 13
+    - {code: LT-0454, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}  # LT Station 14
+    - {code: LT-0455, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}  # LT Station 15
+    - {code: LT-0456, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}  # LT Station 16
+    - {code: LT-0457, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}  # LT Station 17
+    - {code: LT-0458, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}  # LT Station 18
+    - {code: LT-0459, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}  # LT Station 19
+    - {code: LT-0460, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}  # LT Station 20
+    - {code: LT-0461, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}  # LT Station 01
+    - {code: LT-0462, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}  # LT Station 02
+    - {code: LT-0463, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}  # LT Station 03
+    - {code: LT-0464, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}  # LT Station 04
+    - {code: LT-0465, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}  # LT Station 05
+    - {code: LT-0466, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}  # LT Station 06
+    - {code: LT-0467, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}  # LT Station 07
+    - {code: LT-0468, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}  # LT Station 08
+    - {code: LT-0469, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}  # LT Station 09
+    - {code: LT-0470, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}  # LT Station 10
+    - {code: LT-0471, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}  # LT Station 11
+    - {code: LT-0472, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}  # LT Station 12
+    - {code: LT-0473, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}  # LT Station 13
+    - {code: LT-0474, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}  # LT Station 14
+    - {code: LT-0475, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}  # LT Station 15
+    - {code: LT-0476, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}  # LT Station 16
+    - {code: LT-0477, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}  # LT Station 17
+    - {code: LT-0478, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}  # LT Station 18
+    - {code: LT-0479, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}  # LT Station 19
+    - {code: LT-0480, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}  # LT Station 20
+    - {code: LT-0481, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}  # LT Station 01
+    - {code: LT-0482, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}  # LT Station 02
+    - {code: LT-0483, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}  # LT Station 03
+    - {code: LT-0484, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}  # LT Station 04
+    - {code: LT-0485, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}  # LT Station 05
+    - {code: LT-0486, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}  # LT Station 06
+    - {code: LT-0487, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}  # LT Station 07
+    - {code: LT-0488, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}  # LT Station 08
+    - {code: LT-0489, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}  # LT Station 09
+    - {code: LT-0490, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}  # LT Station 10
+    - {code: LT-0491, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}  # LT Station 11
+    - {code: LT-0492, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}  # LT Station 12
+    - {code: LT-0493, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}  # LT Station 13
+    - {code: LT-0494, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}  # LT Station 14
+    - {code: LT-0495, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}  # LT Station 15
+    - {code: LT-0496, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}  # LT Station 16
+    - {code: LT-0497, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}  # LT Station 17
+    - {code: LT-0498, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}  # LT Station 18
+    - {code: LT-0499, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}  # LT Station 19
+    - {code: LT-0500, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}  # LT Station 20

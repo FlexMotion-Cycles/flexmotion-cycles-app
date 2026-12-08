@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -19,4 +20,16 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     @EntityGraph(attributePaths = {"vehicle", "endStation"})
     Optional<Trip> findByIdAndUsername(Long id, String username);
+
+    /**
+     * The user's latest trip in one of these states (e.g. the trip in progress, US-13), with the
+     * vehicle and the reservation it fulfils loaded for the running cost.
+     */
+    @EntityGraph(attributePaths = {"vehicle", "reservation"})
+    Optional<Trip> findFirstByUsernameAndStatusInOrderByRequestedAtDesc(String username,
+            Collection<TripStatus> statuses);
+
+    /** The user's trips in this state, newest end first (e.g. past trips, US-13). */
+    @EntityGraph(attributePaths = {"vehicle", "endStation"})
+    List<Trip> findByUsernameAndStatusOrderByEndedAtDesc(String username, TripStatus status);
 }
