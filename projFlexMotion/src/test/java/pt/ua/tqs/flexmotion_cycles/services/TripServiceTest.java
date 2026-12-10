@@ -568,6 +568,38 @@ class TripServiceTest {
         assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
     }
 
+    @Test
+    @Requirement("FM-30")
+    void lockClosingInTheOverflowZoneOfAFullStationEndsTheTripThere() {
+        Station full = Station.conventional("Full", CENTRAL_DOCK, 20, 10.0);
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, full);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(full);
+        when(vehicleRepository.countByStationAndStatusNotIn(full,
+                StationAvailabilityService.NOT_DOCKED)).thenReturn(20L);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(trip.isEndedInOverflow()).isTrue();
+        assertThat(trip.getEndStation()).isSameAs(full);
+        assertThat(trip.getCost().total()).isEqualByComparingTo("1.30");
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(ebike.getStation()).isSameAs(full);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void lockClosingAtAFreeDockIsNotAnOverflowEnd() {
+        Trip trip = activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.isEndedInOverflow()).isFalse();
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -589,8 +621,10 @@ class TripServiceTest {
     private TripService serviceWithDockRadius(double dockRadiusMeters) {
         return new TripService(vehicleRepository,
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
-                reservationService, tripRepository, stationRepository, telemetryPort,
-                new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
+                reservationService, tripRepository,
+                new TripEndLocator(stationRepository, vehicleRepository,
+                        new TripProperties(dockRadiusMeters)),
+                telemetryPort, new TripCostCalculator(PRICING),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
                 tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository);
     }

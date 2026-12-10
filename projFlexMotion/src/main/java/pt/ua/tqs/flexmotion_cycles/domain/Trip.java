@@ -17,6 +17,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.ColumnDefault;
+
 /** Prototype: only what FM-27 needs to request an unlock and start a trip. */
 @Entity
 @Table(name = "trips")
@@ -64,6 +66,11 @@ public class Trip {
 
     /** BR18: maximum trip duration in force when the lock opened; null for older trips. */
     private Integer maxTripMinutes;
+
+    /** BR11: the trip ended in the overflow zone of a full station; false for older trips. */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean endedInOverflow;
 
     // Cost breakdown (BR6, BR7, BR17), stored per column; all null until the trip ends.
     @Column(precision = MONEY_PRECISION, scale = MONEY_SCALE)
@@ -139,6 +146,12 @@ public class Trip {
         this.totalCost = cost.total();
     }
 
+    /** BR11: the trip ended in the overflow zone of the given full station, paying only its use. */
+    public void endInOverflow(Instant endedAt, Station station, TripCost cost) {
+        end(endedAt, station, cost);
+        this.endedInOverflow = true;
+    }
+
     public Long getId() {
         return id;
     }
@@ -182,6 +195,10 @@ public class Trip {
 
     public Integer getMaxTripMinutes() {
         return maxTripMinutes;
+    }
+
+    public boolean isEndedInOverflow() {
+        return endedInOverflow;
     }
 
     public TripCost getCost() {
