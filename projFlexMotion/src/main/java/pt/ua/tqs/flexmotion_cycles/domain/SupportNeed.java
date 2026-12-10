@@ -1,16 +1,22 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 
 /**
@@ -32,8 +38,11 @@ public class SupportNeed {
     @Column(nullable = false, unique = true, length = NAME_MAX_LENGTH)
     private String name;
 
-    // Red: not persisted yet.
-    @Transient
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "support_need_eligible_types",
+            joinColumns = @JoinColumn(name = "support_need_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", nullable = false)
     private Set<VehicleType> eligibleTypes = new HashSet<>();
 
     /** Optimistic locking: two concurrent changes by the client manager cannot both win. */
@@ -46,16 +55,18 @@ public class SupportNeed {
 
     public SupportNeed(String name, Set<VehicleType> eligibleTypes) {
         this.name = Objects.requireNonNull(name, "name");
+        this.eligibleTypes.addAll(eligibleTypes);
     }
 
     /** Whether this need gives access to vehicles of the given type. */
     public boolean isEligibleFor(VehicleType type) {
-        return false;
+        return eligibleTypes.contains(type);
     }
 
     /** Replaces the types this need gives access to; the caller checks them first. */
     public void changeEligibleTypes(Set<VehicleType> types) {
-        // Red: not implemented yet.
+        eligibleTypes.clear();
+        eligibleTypes.addAll(types);
     }
 
     public Long getId() {
@@ -67,6 +78,6 @@ public class SupportNeed {
     }
 
     public Set<VehicleType> getEligibleTypes() {
-        return eligibleTypes;
+        return Collections.unmodifiableSet(eligibleTypes);
     }
 }
