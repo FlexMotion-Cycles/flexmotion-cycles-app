@@ -44,6 +44,7 @@ public class TripService {
     private final PendingPaymentService pendingPayments;
     private final RulesOfUseService rulesOfUse;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final ParkingFineService parkingFines;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public TripService(VehicleRepository vehicleRepository,
@@ -52,7 +53,8 @@ public class TripService {
             TelemetryPort telemetryPort, TripCostCalculator costCalculator, Clock clock,
             DepositService depositService, AccountService accountService,
             TripPaymentService tripPayments, PendingPaymentService pendingPayments,
-            RulesOfUseService rulesOfUse, BatterySwapTaskRepository batterySwapTaskRepository) {
+            RulesOfUseService rulesOfUse, BatterySwapTaskRepository batterySwapTaskRepository,
+            ParkingFineService parkingFines) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
@@ -67,6 +69,7 @@ public class TripService {
         this.pendingPayments = pendingPayments;
         this.rulesOfUse = rulesOfUse;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.parkingFines = parkingFines;
     }
 
     /**
@@ -123,15 +126,17 @@ public class TripService {
     /**
      * Telemetry: the lock closed. At a free dock (BR9) or in the overflow zone of a full station
      * (BR11) the trip ends with its cost, which is charged at once (BR8), and the vehicle is
-     * AVAILABLE there; anywhere else the trip keeps running and being charged (BR9).
+     * AVAILABLE there. Anywhere else the improper parking is fined (BR10) and the trip keeps
+     * running and being charged (BR9).
      */
     @EventListener
     @Transactional
     public void onLockClosed(LockClosedEvent event) {
         // No active trip (repeated reading, technician, trip already ended): nothing to end.
         tripRepository.findByVehicleCodeAndStatus(event.vehicleCode(), TripStatus.ACTIVE)
-                .ifPresent(trip -> tripEndLocator.locate(event.position())
-                        .ifPresent(place -> endTrip(trip, place, event.closedAt())));
+                .ifPresent(trip -> tripEndLocator.locate(event.position()).ifPresentOrElse(
+                        place -> endTrip(trip, place, event.closedAt()),
+                        () -> parkingFines.fineImproperParking(trip, event.closedAt())));
     }
 
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */

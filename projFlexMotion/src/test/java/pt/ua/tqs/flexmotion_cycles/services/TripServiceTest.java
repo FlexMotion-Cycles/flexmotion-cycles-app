@@ -107,6 +107,9 @@ class TripServiceTest {
     @Mock
     private RulesOfUseService rulesOfUse;
 
+    @Mock
+    private ParkingFineService parkingFines;
+
     private TripService service;
     private Station central;
 
@@ -600,6 +603,29 @@ class TripServiceTest {
         assertThat(trip.isEndedInOverflow()).isFalse();
     }
 
+    @Test
+    @Requirement("FM-30")
+    void lockClosingOutsideEveryDockAndOverflowZoneFinesTheImproperParking() {
+        Trip trip = activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ACTIVE);
+        verify(parkingFines).fineImproperParking(trip, CLOSED_AT);
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void tripEndedAtADockIsNotFined() {
+        activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        verify(parkingFines, never()).fineImproperParking(any(), any());
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -626,7 +652,8 @@ class TripServiceTest {
                         new TripProperties(dockRadiusMeters)),
                 telemetryPort, new TripCostCalculator(PRICING),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
-                tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository);
+                tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository,
+                parkingFines);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */
