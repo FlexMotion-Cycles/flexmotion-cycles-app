@@ -280,6 +280,44 @@ class UserDashboardServiceTest {
         assertThat(service.reservations(USERNAME)).isEmpty();
     }
 
+    @Test
+    @Requirement("FM-30")
+    void tripInProgressShowsItsImproperParkingFine() {
+        Trip trip = startedTrip(ebike("EB-01"), null);
+        stubActiveTrip(trip);
+        Payment fine = payment(PaymentType.FINE, new BigDecimal("30.00"), trip);
+        fine.markCaptured("ch_fine");
+        when(paymentRepository.findByTripAndType(trip, PaymentType.FINE))
+                .thenReturn(Optional.of(fine));
+
+        assertThat(serviceAt(OPENED_AT.plusSeconds(300)).activeTrip(USERNAME).orElseThrow()
+                .fines()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void tripInProgressWithoutAFineShowsNone() {
+        stubActiveTrip(startedTrip(ebike("EB-01"), null));
+
+        assertThat(serviceAt(OPENED_AT).activeTrip(USERNAME).orElseThrow().fines())
+                .isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void pastTripWithADeclinedFineShowsItAsFinedAndPending() {
+        Trip trip = endedTrip(1L, "EB-01");
+        Payment fine = payment(PaymentType.FINE, new BigDecimal("30.00"), trip);
+        fine.markDeclined();
+        stubPastTrips(List.of(trip), List.of(fine));
+
+        PastTripSummary summary = serviceAt(OPENED_AT).pastTrips(USERNAME).getFirst();
+
+        assertThat(summary.fines()).isEqualByComparingTo("30.00");
+        assertThat(summary.pendingAmount()).isEqualByComparingTo("30.00");
+        assertThat(summary.pending()).isTrue();
+    }
+
     private UserDashboardService serviceAt(Instant now) {
         return new UserDashboardService(tripRepository, reservationRepository, paymentRepository,
                 new TripCostCalculator(PRICING), Clock.fixed(now, ZoneOffset.UTC));

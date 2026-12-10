@@ -10,7 +10,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Trip;
  *
  * @param trip the ended trip, with its cost (unlock fee, minutes, reservation fee, overtime)
  * @param deposit the deposit held for the trip (BR16); null when none was held
- * @param fines sum of the trip's fines (0.00 until fines exist, US-12)
+ * @param fines the trip's improper parking fine plus recovery cost (BR10); 0.00 without one
  * @param pendingAmount sum still owed for the trip (BR8)
  */
 public record PastTripSummary(Trip trip, Payment deposit, BigDecimal fines,
