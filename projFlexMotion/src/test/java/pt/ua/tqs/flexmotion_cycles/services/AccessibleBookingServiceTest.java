@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -65,8 +66,11 @@ class AccessibleBookingServiceTest {
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
     private static final BigDecimal PRICE = new BigDecimal("5.00");
     private static final int MAX_TRIP_MINUTES = 90;
+    /** A shorter maximum trip duration set by the client manager (BR18). */
+    private static final int CLIENT_MAX_TRIP_MINUTES = 60;
     private static final LocalTime NINE = LocalTime.of(9, 0);
     private static final LocalTime TEN = LocalTime.of(10, 0);
+    private static final LocalTime ELEVEN = LocalTime.of(11, 0);
     private static final LocalTime HALF_PAST_ELEVEN = LocalTime.of(11, 30);
     private static final LocalTime SIX_PM = LocalTime.of(18, 0);
     /** Saturday 10:00 and 11:30 in Lisbon; in December Lisbon is on UTC. */
@@ -102,11 +106,16 @@ class AccessibleBookingServiceTest {
     @Mock
     private AccessibleBookingPaymentService bookingPayments;
 
+    @Mock
+    private RulesOfUseService rulesOfUse;
+
     private Station marginal;
 
     @BeforeEach
     void setUp() {
         marginal = hub("Marginal", NINE, SIX_PM);
+        // Until the client manager sets one, the configured maximum applies (BR17, BR18).
+        lenient().when(rulesOfUse.maxTripMinutesAt(any())).thenReturn(MAX_TRIP_MINUTES);
     }
 
     private AccessibleBookingService serviceAt(Instant now) {
@@ -115,7 +124,7 @@ class AccessibleBookingServiceTest {
                 bookingPayments, new AccessibleBookingProperties(PRICE, LISBON),
                 new PricingProperties(new BigDecimal("1.00"), new BigDecimal("0.15"),
                         new BigDecimal("0.30"), MAX_TRIP_MINUTES),
-                Clock.fixed(now, ZoneOffset.UTC));
+                rulesOfUse, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static Station hub(String name, LocalTime technicianFrom, LocalTime technicianTo) {
@@ -195,6 +204,28 @@ class AccessibleBookingServiceTest {
         savedBookingsAreReturned();
 
         assertThat(book(start, end).getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    /** BR20 with BR18: with a maximum of 60 minutes set by the client manager, 60 are accepted. */
+    @Test
+    @Requirement("FM-35")
+    void acceptsABookingUpToTheMaximumDurationInForce() {
+        when(rulesOfUse.maxTripMinutesAt(NOW)).thenReturn(CLIENT_MAX_TRIP_MINUTES);
+        handbikeBetweenTwoHubs();
+        savedBookingsAreReturned();
+
+        assertThat(book(TEN, ELEVEN).getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        verify(rulesOfUse).maxTripMinutesAt(NOW);
+    }
+
+    /** BR20 with BR18: with a maximum of 60 minutes set by the client manager, 61 are refused. */
+    @Test
+    @Requirement("FM-35")
+    void refusesABookingBeyondTheMaximumDurationInForce() {
+        when(rulesOfUse.maxTripMinutesAt(NOW)).thenReturn(CLIENT_MAX_TRIP_MINUTES);
+        handbikeBetweenTwoHubs();
+
+        assertRefused(TEN, ELEVEN.plusMinutes(1));
     }
 
     /** BR20 table: start 8:59, end 18:01 and 91 minutes are refused. */

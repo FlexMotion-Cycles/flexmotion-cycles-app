@@ -45,6 +45,7 @@ public class AccessibleBookingService {
     private final AccessibleBookingPaymentService bookingPayments;
     private final AccessibleBookingProperties properties;
     private final PricingProperties pricing;
+    private final RulesOfUseService rulesOfUse;
     private final Clock clock;
 
     public AccessibleBookingService(AccessibleBookingRepository bookingRepository,
@@ -52,7 +53,8 @@ public class AccessibleBookingService {
             MaintenanceTicketRepository maintenanceTicketRepository,
             AccountService accountService, PendingPaymentService pendingPayments,
             AccessibleBookingPaymentService bookingPayments,
-            AccessibleBookingProperties properties, PricingProperties pricing, Clock clock) {
+            AccessibleBookingProperties properties, PricingProperties pricing,
+            RulesOfUseService rulesOfUse, Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
@@ -62,6 +64,7 @@ public class AccessibleBookingService {
         this.bookingPayments = bookingPayments;
         this.properties = properties;
         this.pricing = pricing;
+        this.rulesOfUse = rulesOfUse;
         this.clock = clock;
     }
 
