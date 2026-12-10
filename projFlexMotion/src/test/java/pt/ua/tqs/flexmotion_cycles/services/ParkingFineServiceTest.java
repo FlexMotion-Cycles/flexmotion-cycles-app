@@ -1,21 +1,20 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -154,10 +153,12 @@ class ParkingFineServiceTest {
         verify(paymentPort).refund(FINE_REF, FINE_AND_RECOVERY);
     }
 
-    /** The 10.00 € deposit authorized on the card for the trip (BR16). */
+    /** A trip not fined yet, with its 10.00 € deposit authorized on the card (BR16). */
     private void depositOnCard() {
         Payment deposit = new Payment(PaymentType.DEPOSIT, DEPOSIT, card, trip, STARTED_AT);
         deposit.markAuthorized("pi_deposit");
+        when(paymentRepository.findByTripAndType(trip, PaymentType.FINE))
+                .thenReturn(Optional.empty());
         when(paymentRepository.findByTripAndType(trip, PaymentType.DEPOSIT))
                 .thenReturn(Optional.of(deposit));
     }
