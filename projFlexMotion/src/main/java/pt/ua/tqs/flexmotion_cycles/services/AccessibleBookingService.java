@@ -17,9 +17,11 @@ import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.Passenger;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
@@ -27,7 +29,10 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFound
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 
-/** Bookings of accessible vehicles for a day and time, from one hub to another (US-16). */
+/**
+ * Bookings of accessible vehicles for a day and time, from one hub to another (US-16), for a
+ * passenger with support needs (US-17).
+ */
 @Service
 public class AccessibleBookingService {
 
@@ -44,6 +49,7 @@ public class AccessibleBookingService {
     private final AccessibleBookingPaymentService bookingPayments;
     private final AccessibleBookingProperties properties;
     private final RulesOfUseService rulesOfUse;
+    private final SupportNeedService supportNeeds;
     private final Clock clock;
 
     public AccessibleBookingService(AccessibleBookingRepository bookingRepository,
@@ -52,7 +58,7 @@ public class AccessibleBookingService {
             AccountService accountService, PendingPaymentService pendingPayments,
             AccessibleBookingPaymentService bookingPayments,
             AccessibleBookingProperties properties, RulesOfUseService rulesOfUse,
-            Clock clock) {
+            SupportNeedService supportNeeds, Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
@@ -62,6 +68,7 @@ public class AccessibleBookingService {
         this.bookingPayments = bookingPayments;
         this.properties = properties;
         this.rulesOfUse = rulesOfUse;
+        this.supportNeeds = supportNeeds;
         this.clock = clock;
     }
 
@@ -72,12 +79,13 @@ public class AccessibleBookingService {
      * the start is within the pick-up hub's technician hours, the end within the return hub's,
      * and the booking lasts at most the maximum trip duration in force when it is booked
      * (BR18). BR21: it does not overlap
-     * another booking of the vehicle. The fixed price is charged to the linked card; if it is
-     * declined, the booking is rolled back.
+     * another booking of the vehicle. BR19: it names the passenger and at least one support
+     * need, and one of them gives access to the vehicle's type. The fixed price is charged to
+     * the linked card; if it is declined, the booking is rolled back.
      */
     @Transactional
     public AccessibleBooking book(String username, String vehicleCode, Long returnStationId,
-            LocalDate day, LocalTime start, LocalTime end) {
+            LocalDate day, LocalTime start, LocalTime end, PassengerDetails passenger) {
         accountService.requireVerifiedEmail(username);
         pendingPayments.requireNoPendingPayment(username);
         PaymentMethod card = bookingPayments.requireCard(username);
@@ -97,8 +105,12 @@ public class AccessibleBookingService {
         requireTechnicianHours(start, pickUpHub, "start within the pick-up hub's");
         requireTechnicianHours(end, returnHub, "end within the return hub's");
         requireNoOverlap(vehicle, startsAt, endsAt);
+        Set<SupportNeed> needs =
+                supportNeeds.requireAccessTo(vehicle.getType(), passenger.supportNeedIds());
         AccessibleBooking booking = bookingRepository.save(new AccessibleBooking(username,
-                vehicle, pickUpHub, returnHub, startsAt, endsAt, properties.price(), now));
+                vehicle, pickUpHub, returnHub, startsAt, endsAt, properties.price(), now,
+                new Passenger(passenger.name(), passenger.usesWheelchair(), needs,
+                        passenger.notes())));
         bookingPayments.chargePrice(booking, card);
         return booking;
     }

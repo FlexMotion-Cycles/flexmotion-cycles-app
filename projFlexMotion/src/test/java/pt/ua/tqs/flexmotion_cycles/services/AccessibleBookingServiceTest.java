@@ -34,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
@@ -44,6 +45,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
@@ -83,6 +85,9 @@ class AccessibleBookingServiceTest {
     private static final String CODE = "HB-01";
     private static final Long RETURN_HUB_ID = 2L;
     private static final PaymentMethod CARD = new PaymentMethod(USERNAME, "pm_card_visa", "4242");
+    private static final Long NEED_ID = 1L;
+    private static final PassengerDetails PASSENGER =
+            new PassengerDetails(TestPassengers.PASSENGER_NAME, true, Set.of(NEED_ID), null);
 
     @Mock
     private AccessibleBookingRepository bookingRepository;
@@ -108,6 +113,9 @@ class AccessibleBookingServiceTest {
     @Mock
     private RulesOfUseService rulesOfUse;
 
+    @Mock
+    private SupportNeedService supportNeeds;
+
     private Station marginal;
 
     @BeforeEach
@@ -115,13 +123,16 @@ class AccessibleBookingServiceTest {
         marginal = hub("Marginal", NINE, SIX_PM);
         // Until the client manager sets one, the configured maximum applies (BR17, BR18).
         lenient().when(rulesOfUse.maxTripMinutesAt(any())).thenReturn(MAX_TRIP_MINUTES);
+        // The passenger's support needs give access to the vehicle unless a test says otherwise.
+        lenient().when(supportNeeds.requireAccessTo(any(), any()))
+                .thenReturn(Set.of(TestPassengers.needFor(VehicleType.HANDBIKE)));
     }
 
     private AccessibleBookingService serviceAt(Instant now) {
         return new AccessibleBookingService(bookingRepository, vehicleRepository,
                 stationRepository, maintenanceTicketRepository, accountService, pendingPayments,
                 bookingPayments, new AccessibleBookingProperties(PRICE, LISBON), rulesOfUse,
-                Clock.fixed(now, ZoneOffset.UTC));
+                supportNeeds, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static Station hub(String name, LocalTime technicianFrom, LocalTime technicianTo) {
@@ -156,7 +167,8 @@ class AccessibleBookingServiceTest {
     }
 
     private AccessibleBooking book(LocalTime start, LocalTime end) {
-        return serviceAt(NOW).book(USERNAME, CODE, RETURN_HUB_ID, SATURDAY, start, end);
+        return serviceAt(NOW).book(USERNAME, CODE, RETURN_HUB_ID, SATURDAY, start, end,
+                PASSENGER);
     }
 
     /** A refused booking is neither saved nor charged. */
@@ -190,6 +202,34 @@ class AccessibleBookingServiceTest {
         InOrder saveThenCharge = inOrder(bookingRepository, bookingPayments);
         saveThenCharge.verify(bookingRepository).save(booking);
         saveThenCharge.verify(bookingPayments).chargePrice(booking, CARD);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void booksWithThePassengerAndTheSupportNeedsThatGiveAccess() {
+        SupportNeed transfer = TestPassengers.needFor(VehicleType.HANDBIKE);
+        when(supportNeeds.requireAccessTo(VehicleType.HANDBIKE, Set.of(NEED_ID)))
+                .thenReturn(Set.of(transfer));
+        handbikeBetweenTwoHubs();
+        savedBookingsAreReturned();
+
+        AccessibleBooking booking = book(TEN, HALF_PAST_ELEVEN);
+
+        assertThat(booking.getPassengerName()).isEqualTo(TestPassengers.PASSENGER_NAME);
+        assertThat(booking.usesWheelchair()).isTrue();
+        assertThat(booking.getSupportNeeds()).containsExactly(transfer);
+    }
+
+    /** BR19: support needs that give no access to the vehicle refuse the whole booking. */
+    @Test
+    @Requirement("FM-35")
+    void aBookingWhoseSupportNeedsAreRefusedIsNeitherSavedNorCharged() {
+        when(supportNeeds.requireAccessTo(VehicleType.HANDBIKE, Set.of(NEED_ID)))
+                .thenThrow(new AccessibleBookingRefusedException(
+                        "None of the support needs gives access to a HANDBIKE"));
+        handbikeBetweenTwoHubs();
+
+        assertRefused(TEN, HALF_PAST_ELEVEN);
     }
 
     /** BR20 table: start 9:00, end 18:00 and 90 minutes are accepted. */
@@ -278,7 +318,7 @@ class AccessibleBookingServiceTest {
         savedBookingsAreReturned();
 
         AccessibleBooking booking = serviceAt(NOW).book(USERNAME, CODE, RETURN_HUB_ID,
-                LocalDate.of(2027, 7, 10), NINE, TEN);
+                LocalDate.of(2027, 7, 10), NINE, TEN, PASSENGER);
 
         assertThat(booking.getStartsAt()).isEqualTo(Instant.parse("2027-07-10T08:00:00Z"));
         assertThat(booking.getEndsAt()).isEqualTo(Instant.parse("2027-07-10T09:00:00Z"));
@@ -293,9 +333,11 @@ class AccessibleBookingServiceTest {
         AccessibleBookingService atTen = serviceAt(Instant.parse("2026-12-12T10:00:00Z"));
 
         assertThatThrownBy(() -> atTen.book(USERNAME, CODE, RETURN_HUB_ID, SATURDAY, TEN,
-                HALF_PAST_ELEVEN)).isInstanceOf(AccessibleBookingRefusedException.class);
+                HALF_PAST_ELEVEN, PASSENGER))
+                .isInstanceOf(AccessibleBookingRefusedException.class);
         assertThat(atTen.book(USERNAME, CODE, RETURN_HUB_ID, SATURDAY, LocalTime.of(10, 1),
-                HALF_PAST_ELEVEN).getStartsAt()).isEqualTo(Instant.parse("2026-12-12T10:01:00Z"));
+                HALF_PAST_ELEVEN, PASSENGER).getStartsAt())
+                .isEqualTo(Instant.parse("2026-12-12T10:01:00Z"));
     }
 
     @ParameterizedTest(name = "{0}-{1} is refused")
@@ -458,7 +500,8 @@ class AccessibleBookingServiceTest {
     void findsABookingOfItsOwner() {
         AccessibleBooking booking = new AccessibleBooking(USERNAME,
                 new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal), marginal, marginal,
-                SATURDAY_TEN, SATURDAY_HALF_PAST_ELEVEN, PRICE, NOW);
+                SATURDAY_TEN, SATURDAY_HALF_PAST_ELEVEN, PRICE, NOW,
+                TestPassengers.passengerFor(VehicleType.HANDBIKE));
         when(bookingRepository.findByIdAndUsername(7L, USERNAME)).thenReturn(Optional.of(booking));
 
         assertThat(serviceAt(NOW).findBooking(USERNAME, 7L)).isSameAs(booking);

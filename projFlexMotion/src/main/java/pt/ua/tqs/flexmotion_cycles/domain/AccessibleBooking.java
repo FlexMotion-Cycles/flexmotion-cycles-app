@@ -2,7 +2,10 @@ package pt.ua.tqs.flexmotion_cycles.domain;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,13 +16,16 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 /**
  * Books an accessible vehicle for a time window, from its pick-up hub to a return hub, for a
- * fixed price (BR20). Bookings of the same vehicle must not overlap (BR21).
+ * fixed price (BR20). Bookings of the same vehicle must not overlap (BR21). It names the
+ * passenger and at least one support need (BR19), seen only by the hubs' technicians.
  */
 @Entity
 @Table(name = "accessible_bookings")
@@ -65,6 +71,22 @@ public class AccessibleBooking {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(nullable = false, length = Passenger.NAME_MAX_LENGTH)
+    private String passengerName;
+
+    @Column(nullable = false)
+    private boolean usesWheelchair;
+
+    @Column(length = Passenger.NOTES_MAX_LENGTH)
+    private String notes;
+
+    /** At least one of them gives access to the vehicle's type (BR19). */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "accessible_booking_support_needs",
+            joinColumns = @JoinColumn(name = "accessible_booking_id"),
+            inverseJoinColumns = @JoinColumn(name = "support_need_id"))
+    private Set<SupportNeed> supportNeeds = new HashSet<>();
+
     /** Optimistic locking: the booking and later hub operations cannot both change it. */
     @Version
     private Long version;
@@ -76,7 +98,7 @@ public class AccessibleBooking {
     /** A new booking is CONFIRMED once its price has been paid. */
     public AccessibleBooking(String username, Vehicle vehicle, Station pickupStation,
             Station returnStation, Instant startsAt, Instant endsAt, BigDecimal price,
-            Instant createdAt) {
+            Instant createdAt, Passenger passenger) {
         this.username = Objects.requireNonNull(username, "username");
         this.vehicle = Objects.requireNonNull(vehicle, "vehicle");
         this.pickupStation = Objects.requireNonNull(pickupStation, "pickupStation");
@@ -89,6 +111,11 @@ public class AccessibleBooking {
         this.price = Objects.requireNonNull(price, "price");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.status = BookingStatus.CONFIRMED;
+        Objects.requireNonNull(passenger, "passenger");
+        this.passengerName = passenger.name();
+        this.usesWheelchair = passenger.usesWheelchair();
+        this.notes = passenger.notes();
+        this.supportNeeds.addAll(passenger.supportNeeds());
     }
 
     /**
@@ -137,5 +164,21 @@ public class AccessibleBooking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getPassengerName() {
+        return passengerName;
+    }
+
+    public boolean usesWheelchair() {
+        return usesWheelchair;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public Set<SupportNeed> getSupportNeeds() {
+        return Collections.unmodifiableSet(supportNeeds);
     }
 }
