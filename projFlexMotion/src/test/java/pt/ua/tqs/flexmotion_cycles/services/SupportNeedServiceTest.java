@@ -3,7 +3,9 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,11 +21,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateSupportNeedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.SupportNeedNotFoundException;
@@ -33,6 +37,9 @@ class SupportNeedServiceTest {
 
     private static final String TRANSFER = "Help with the transfer";
     private static final Long NEED_ID = 3L;
+    private static final Long OWN_WHEELCHAIR_ID = 1L;
+    private static final Long BALANCE_ID = 2L;
+    private static final Long UNKNOWN_ID = 99L;
 
     @Mock
     private SupportNeedRepository supportNeedRepository;
@@ -53,6 +60,81 @@ class SupportNeedServiceTest {
         SupportNeed need = new SupportNeed(TRANSFER, eligibleTypes);
         when(supportNeedRepository.findById(NEED_ID)).thenReturn(Optional.of(need));
         return need;
+    }
+
+    private static SupportNeed needWithId(Long id, String name, VehicleType eligibleType) {
+        SupportNeed need = new SupportNeed(name, Set.of(eligibleType));
+        ReflectionTestUtils.setField(need, "id", id);
+        return need;
+    }
+
+    private static SupportNeed ownWheelchair() {
+        return needWithId(OWN_WHEELCHAIR_ID, "Rides in their own wheelchair",
+                VehicleType.WHEELCHAIR_BIKE);
+    }
+
+    private static SupportNeed balance() {
+        return needWithId(BALANCE_ID, "Needs extra balance to pedal",
+                VehicleType.ADAPTED_TRICYCLE);
+    }
+
+    private void needsFound(SupportNeed... needs) {
+        when(supportNeedRepository.findAllById(anyIterable())).thenReturn(List.of(needs));
+    }
+
+    /** BR19 boundary: a booking without a support need is refused. */
+    @Test
+    @Requirement("FM-35")
+    void refusesABookingWithoutSupportNeeds() {
+        Set<Long> noNeeds = Set.of();
+
+        assertThatThrownBy(() -> service.requireAccessTo(VehicleType.WHEELCHAIR_BIKE, noNeeds))
+                .isInstanceOf(AccessibleBookingRefusedException.class);
+        verifyNoInteractions(supportNeedRepository);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void refusesNeedsThatDoNotGiveAccessToTheVehicleType() {
+        needsFound(balance());
+        Set<Long> balanceOnly = Set.of(BALANCE_ID);
+
+        assertThatThrownBy(() -> service.requireAccessTo(VehicleType.WHEELCHAIR_BIKE,
+                balanceOnly)).isInstanceOf(AccessibleBookingRefusedException.class);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void acceptsANeedThatGivesAccessToTheVehicleType() {
+        SupportNeed ownWheelchair = ownWheelchair();
+        needsFound(ownWheelchair);
+
+        assertThat(service.requireAccessTo(VehicleType.WHEELCHAIR_BIKE,
+                Set.of(OWN_WHEELCHAIR_ID))).containsExactly(ownWheelchair);
+    }
+
+    /** D8: one matching need is enough, and the other needs are kept for the technician. */
+    @Test
+    @Requirement("FM-35")
+    void acceptsWhenOneOfSeveralNeedsGivesAccess() {
+        SupportNeed ownWheelchair = ownWheelchair();
+        SupportNeed balance = balance();
+        needsFound(balance, ownWheelchair);
+
+        assertThat(service.requireAccessTo(VehicleType.WHEELCHAIR_BIKE,
+                Set.of(BALANCE_ID, OWN_WHEELCHAIR_ID)))
+                .containsExactlyInAnyOrder(balance, ownWheelchair);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void anUnknownSupportNeedOfABookingIsNotFound() {
+        needsFound(ownWheelchair());
+        Set<Long> withUnknown = Set.of(OWN_WHEELCHAIR_ID, UNKNOWN_ID);
+
+        assertThatThrownBy(() -> service.requireAccessTo(VehicleType.WHEELCHAIR_BIKE,
+                withUnknown)).isInstanceOf(SupportNeedNotFoundException.class)
+                .hasMessageContaining(UNKNOWN_ID.toString());
     }
 
     /** BR19 boundary: one accessible type is enough. */

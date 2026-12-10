@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateSupportNeedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.SupportNeedNotFoundException;
@@ -62,6 +64,33 @@ public class SupportNeedService {
         requireEligibleTypes(eligibleTypes);
         need.changeEligibleTypes(eligibleTypes);
         return supportNeedRepository.save(need);
+    }
+
+    /**
+     * BR19 and US-17: the support needs of a booking; at least one must give access to the
+     * vehicle's type. The passenger's other needs are kept, so the technician sees them all.
+     *
+     * @throws AccessibleBookingRefusedException if there is no need, or none gives access
+     * @throws SupportNeedNotFoundException if one of the needs does not exist
+     */
+    @Transactional(readOnly = true)
+    public Set<SupportNeed> requireAccessTo(VehicleType type, Set<Long> supportNeedIds) {
+        if (supportNeedIds.isEmpty()) {
+            throw new AccessibleBookingRefusedException(
+                    "A booking must name at least one support need (BR19)");
+        }
+        Set<SupportNeed> needs = new HashSet<>(supportNeedRepository.findAllById(supportNeedIds));
+        supportNeedIds.stream()
+                .filter(id -> needs.stream().noneMatch(need -> id.equals(need.getId())))
+                .findFirst()
+                .ifPresent(missing -> {
+                    throw new SupportNeedNotFoundException(missing);
+                });
+        if (needs.stream().noneMatch(need -> need.isEligibleFor(type))) {
+            throw new AccessibleBookingRefusedException(
+                    "None of the support needs gives access to a " + type);
+        }
+        return needs;
     }
 
     /** At least one type, and only accessible ones (BR19). */
