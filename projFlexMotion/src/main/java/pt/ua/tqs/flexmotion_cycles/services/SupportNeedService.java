@@ -1,7 +1,9 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -32,6 +34,17 @@ public class SupportNeedService {
     @Transactional(readOnly = true)
     public List<SupportNeed> list() {
         return supportNeedRepository.findAllByOrderByNameAsc();
+    }
+
+    /** The needs that give access to each accessible vehicle type, in type order (US-17). */
+    @Transactional(readOnly = true)
+    public Map<VehicleType, List<SupportNeed>> byAccessibleType() {
+        List<SupportNeed> needs = supportNeedRepository.findAllByOrderByNameAsc();
+        Map<VehicleType, List<SupportNeed>> byType = new LinkedHashMap<>();
+        for (VehicleType type : VehicleType.accessibleTypes()) {
+            byType.put(type, needs.stream().filter(need -> need.isEligibleFor(type)).toList());
+        }
+        return byType;
     }
 
     /**

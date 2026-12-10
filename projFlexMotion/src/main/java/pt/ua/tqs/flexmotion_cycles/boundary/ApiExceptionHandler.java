@@ -16,6 +16,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingExcepti
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateSupportNeedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
@@ -39,6 +40,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleChangeNotAllowedExcep
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleNotAssignableException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.SupportNeedNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
@@ -54,7 +56,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
             UserNotFoundException.class, ReservationNotFoundException.class,
             PaymentNotFoundException.class, MaintenanceTicketNotFoundException.class,
-            AccessibleBookingNotFoundException.class})
+            AccessibleBookingNotFoundException.class, SupportNeedNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
@@ -111,7 +113,8 @@ public class ApiExceptionHandler {
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
             EmailNotVerifiedException.class, PendingPaymentException.class,
             AccessibleBookingRefusedException.class, DockCapacityBelowDockedException.class,
-            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class})
+            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class,
+            DuplicateSupportNeedException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

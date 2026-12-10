@@ -61,6 +61,10 @@ class RoleAccessIT {
         CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
                 Role.CLIENT_MANAGER),
         CHANGE_STATION_RULES(HttpMethod.PUT, "/api/client/stations/" + ANY_ID + "/rules",
+                Role.CLIENT_MANAGER),
+        LIST_SUPPORT_NEEDS(HttpMethod.GET, "/api/client/support-needs", Role.CLIENT_MANAGER),
+        CREATE_SUPPORT_NEED(HttpMethod.POST, "/api/client/support-needs", Role.CLIENT_MANAGER),
+        CHANGE_SUPPORT_NEED(HttpMethod.PUT, "/api/client/support-needs/" + ANY_ID,
                 Role.CLIENT_MANAGER);
 
         private final HttpMethod method;

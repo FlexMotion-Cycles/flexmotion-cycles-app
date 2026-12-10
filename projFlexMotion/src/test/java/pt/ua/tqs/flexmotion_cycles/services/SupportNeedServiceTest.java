@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -241,6 +242,25 @@ class SupportNeedServiceTest {
 
         assertThatThrownBy(() -> service.changeEligibleTypes(NEED_ID, handbike))
                 .isInstanceOf(SupportNeedNotFoundException.class);
+    }
+
+    /** Each accessible type lists the needs that give access to it, even when there is none. */
+    @Test
+    @Requirement("FM-35")
+    void groupsTheSupportNeedsByAccessibleType() {
+        SupportNeed ownWheelchair = ownWheelchair();
+        SupportNeed transfer = new SupportNeed(TRANSFER,
+                Set.of(VehicleType.HANDBIKE, VehicleType.WHEELCHAIR_BIKE));
+        when(supportNeedRepository.findAllByOrderByNameAsc())
+                .thenReturn(List.of(transfer, ownWheelchair));
+
+        Map<VehicleType, List<SupportNeed>> byType = service.byAccessibleType();
+
+        assertThat(byType.keySet()).containsExactlyElementsOf(VehicleType.accessibleTypes());
+        assertThat(byType.get(VehicleType.WHEELCHAIR_BIKE))
+                .containsExactly(transfer, ownWheelchair);
+        assertThat(byType.get(VehicleType.HANDBIKE)).containsExactly(transfer);
+        assertThat(byType.get(VehicleType.ADAPTED_TRICYCLE)).isEmpty();
     }
 
     @Test
