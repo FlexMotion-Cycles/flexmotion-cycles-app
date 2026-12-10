@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
-import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
@@ -44,7 +43,6 @@ public class AccessibleBookingService {
     private final PendingPaymentService pendingPayments;
     private final AccessibleBookingPaymentService bookingPayments;
     private final AccessibleBookingProperties properties;
-    private final PricingProperties pricing;
     private final RulesOfUseService rulesOfUse;
     private final Clock clock;
 
@@ -53,8 +51,8 @@ public class AccessibleBookingService {
             MaintenanceTicketRepository maintenanceTicketRepository,
             AccountService accountService, PendingPaymentService pendingPayments,
             AccessibleBookingPaymentService bookingPayments,
-            AccessibleBookingProperties properties, PricingProperties pricing,
-            RulesOfUseService rulesOfUse, Clock clock) {
+            AccessibleBookingProperties properties, RulesOfUseService rulesOfUse,
+            Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
@@ -63,7 +61,6 @@ public class AccessibleBookingService {
         this.pendingPayments = pendingPayments;
         this.bookingPayments = bookingPayments;
         this.properties = properties;
-        this.pricing = pricing;
         this.rulesOfUse = rulesOfUse;
         this.clock = clock;
     }
@@ -73,7 +70,8 @@ public class AccessibleBookingService {
      * configured time zone, picking it up at its hub and returning it at the given hub. The
      * user needs a verified email and a linked card (BR2) and no pending payment (BR8). BR20:
      * the start is within the pick-up hub's technician hours, the end within the return hub's,
-     * and the booking lasts at most the maximum trip duration. BR21: it does not overlap
+     * and the booking lasts at most the maximum trip duration in force when it is booked
+     * (BR18). BR21: it does not overlap
      * another booking of the vehicle. The fixed price is charged to the linked card; if it is
      * declined, the booking is rolled back.
      */
@@ -136,7 +134,10 @@ public class AccessibleBookingService {
         return station;
     }
 
-    /** Starts in the future, ends after it starts, lasts at most the maximum (BR20). */
+    /**
+     * Starts in the future, ends after it starts and lasts at most the maximum trip duration in
+     * force when it is booked (BR20, BR18).
+     */
     private void requireWindow(Instant startsAt, Instant endsAt, Instant now) {
         if (!endsAt.isAfter(startsAt)) {
             throw new AccessibleBookingRefusedException("A booking must end after it starts");
@@ -144,10 +145,10 @@ public class AccessibleBookingService {
         if (!startsAt.isAfter(now)) {
             throw new AccessibleBookingRefusedException("A booking must start in the future");
         }
-        Duration maximum = Duration.ofMinutes(pricing.maxTripMinutes());
-        if (Duration.between(startsAt, endsAt).compareTo(maximum) > 0) {
+        int maxMinutes = rulesOfUse.maxTripMinutesAt(now);
+        if (Duration.between(startsAt, endsAt).compareTo(Duration.ofMinutes(maxMinutes)) > 0) {
             throw new AccessibleBookingRefusedException(
-                    "A booking cannot last more than " + pricing.maxTripMinutes() + " minutes");
+                    "A booking cannot last more than " + maxMinutes + " minutes");
         }
     }
 

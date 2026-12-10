@@ -35,7 +35,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
-import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
@@ -121,10 +120,8 @@ class AccessibleBookingServiceTest {
     private AccessibleBookingService serviceAt(Instant now) {
         return new AccessibleBookingService(bookingRepository, vehicleRepository,
                 stationRepository, maintenanceTicketRepository, accountService, pendingPayments,
-                bookingPayments, new AccessibleBookingProperties(PRICE, LISBON),
-                new PricingProperties(new BigDecimal("1.00"), new BigDecimal("0.15"),
-                        new BigDecimal("0.30"), MAX_TRIP_MINUTES),
-                rulesOfUse, Clock.fixed(now, ZoneOffset.UTC));
+                bookingPayments, new AccessibleBookingProperties(PRICE, LISBON), rulesOfUse,
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static Station hub(String name, LocalTime technicianFrom, LocalTime technicianTo) {
