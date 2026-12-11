@@ -209,4 +209,20 @@ class AccessibleBookingRepositoryIT {
         assertThat(found.getTrip()).isNull();
         assertThat(found.getReservation()).isNull();
     }
+
+    @Test
+    @Requirement("FM-35")
+    void findsABookingWithItsPassengerAndSupportNeedsLoaded() {
+        Long id = entityManager.persistAndGetId(
+                bookingOf(OWNER, handbike, TEN, HALF_PAST_ELEVEN), Long.class);
+        entityManager.flush();
+        entityManager.clear();
+
+        AccessibleBooking found = bookingRepository.findWithPassengerById(id).orElseThrow();
+        entityManager.clear();
+
+        assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
+                .containsExactly(transfer.getName());
+        assertThat(found.getReturnStation().getName()).isEqualTo("City Park");
+    }
 }

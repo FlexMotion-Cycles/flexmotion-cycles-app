@@ -111,4 +111,25 @@ class AccessibleBookingTest {
             boolean overlaps) {
         assertThat(booking(TEN, NOON).overlaps(at(start), at(end))).isEqualTo(overlaps);
     }
+
+    private static User operator(String email) {
+        User operator = new User("Technician", email, "hash", LocalDate.of(1994, 3, 2));
+        operator.changeRole(Role.OPERATOR);
+        return operator;
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void isStaffedByTheTechniciansOfItsPickUpOrReturnHub() {
+        Station cityPark = Station.accessible("City Park", new GeoPoint(40.64, -8.66), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        marginal.addTechnician(operator("bruno@valeclaro.test"));
+        cityPark.addTechnician(operator("marta@valeclaro.test"));
+        AccessibleBooking booking = new AccessibleBooking("helena", handbike, cityPark, marginal,
+                TEN, NOON, PRICE, CREATED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
+
+        assertThat(booking.isStaffedBy("marta@valeclaro.test")).isTrue();
+        assertThat(booking.isStaffedBy("bruno@valeclaro.test")).isTrue();
+        assertThat(booking.isStaffedBy("sofia@valeclaro.test")).isFalse();
+    }
 }

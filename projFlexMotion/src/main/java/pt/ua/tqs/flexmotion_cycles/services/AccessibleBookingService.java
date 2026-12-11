@@ -27,6 +27,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PassengerDataForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 
 /**
@@ -120,6 +121,23 @@ public class AccessibleBookingService {
     public AccessibleBooking findBooking(String username, Long bookingId) {
         return bookingRepository.findByIdAndUsername(bookingId, username)
                 .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+    }
+
+    /**
+     * A booking with its passenger data, for a technician of its pick-up or return hub only:
+     * support needs are health data (US-17).
+     *
+     * @throws AccessibleBookingNotFoundException if the booking does not exist
+     * @throws PassengerDataForbiddenException if the account staffs neither hub
+     */
+    @Transactional(readOnly = true)
+    public AccessibleBooking findForTechnician(String technicianEmail, Long bookingId) {
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        if (!booking.isStaffedBy(technicianEmail)) {
+            throw new PassengerDataForbiddenException(bookingId);
+        }
+        return booking;
     }
 
     /** BR19: only accessible vehicles, and only one that is AVAILABLE with no open ticket. */

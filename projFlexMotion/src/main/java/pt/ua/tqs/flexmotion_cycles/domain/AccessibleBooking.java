@@ -126,6 +126,11 @@ public class AccessibleBooking {
         return startsAt.isBefore(end) && start.isBefore(endsAt);
     }
 
+    /** Whether the account is a technician of the pick-up or the return hub (US-17). */
+    public boolean isStaffedBy(String email) {
+        return pickupStation.isStaffedBy(email) || returnStation.isStaffedBy(email);
+    }
+
     public Long getId() {
         return id;
     }

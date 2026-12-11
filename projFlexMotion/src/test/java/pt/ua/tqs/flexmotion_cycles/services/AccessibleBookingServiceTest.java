@@ -44,15 +44,18 @@ import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PassengerDataForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
@@ -515,5 +518,47 @@ class AccessibleBookingServiceTest {
         assertThatThrownBy(() -> serviceAt(NOW).findBooking(USERNAME, 7L))
                 .isInstanceOf(AccessibleBookingNotFoundException.class)
                 .hasMessage("Accessible booking 7 not found");
+    }
+
+    private AccessibleBooking bookingAtMarginalStaffedBy(String technicianEmail) {
+        User technician = new User("Bruno Lopes", technicianEmail, "hash",
+                LocalDate.of(1994, 3, 2));
+        technician.changeRole(Role.OPERATOR);
+        marginal.addTechnician(technician);
+        AccessibleBooking booking = new AccessibleBooking(USERNAME,
+                new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal), marginal, marginal,
+                SATURDAY_TEN, SATURDAY_HALF_PAST_ELEVEN, PRICE, NOW,
+                TestPassengers.passengerFor(VehicleType.HANDBIKE));
+        when(bookingRepository.findWithPassengerById(7L)).thenReturn(Optional.of(booking));
+        return booking;
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void aTechnicianOfTheBookingsHubSeesItsPassenger() {
+        AccessibleBooking booking = bookingAtMarginalStaffedBy("bruno@valeclaro.test");
+
+        assertThat(serviceAt(NOW).findForTechnician("bruno@valeclaro.test", 7L))
+                .isSameAs(booking);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void anotherOperatorCannotSeeThePassenger() {
+        bookingAtMarginalStaffedBy("bruno@valeclaro.test");
+        AccessibleBookingService service = serviceAt(NOW);
+
+        assertThatThrownBy(() -> service.findForTechnician("sofia@valeclaro.test", 7L))
+                .isInstanceOf(PassengerDataForbiddenException.class);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void anUnknownBookingIsNotFoundForATechnician() {
+        when(bookingRepository.findWithPassengerById(7L)).thenReturn(Optional.empty());
+        AccessibleBookingService service = serviceAt(NOW);
+
+        assertThatThrownBy(() -> service.findForTechnician("bruno@valeclaro.test", 7L))
+                .isInstanceOf(AccessibleBookingNotFoundException.class);
     }
 }
