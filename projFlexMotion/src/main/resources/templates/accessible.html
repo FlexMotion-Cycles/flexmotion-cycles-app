@@ -54,6 +54,13 @@
         </div>
     </template>
 
+    <template data-need-template>
+        <div class="check">
+            <input class="check__input" type="checkbox" name="supportNeedIds">
+            <label class="check__label"></label>
+        </div>
+    </template>
+
     <template data-hub-template>
         <article class="card accessible-card" data-hub>
             <header class="accessible-card__header">
@@ -114,6 +121,38 @@
                         aria-describedby="booking-return-error"></select>
                 <p class="field__error" id="booking-return-error" hidden></p>
             </div>
+            <!--/* US-17: who rides and what they need; health data, shown to the hubs only. */-->
+            <fieldset class="accessible-passenger" aria-describedby="booking-privacy">
+                <legend class="accessible-passenger__legend">Passenger</legend>
+                <p class="field__hint" id="booking-privacy">Only the technicians of the pick-up
+                    and return hubs see the wheelchair use, the support needs and the notes.</p>
+                <div class="field">
+                    <label class="field__label" for="booking-passenger">Passenger name</label>
+                    <input class="field__input" id="booking-passenger" name="passengerName"
+                           type="text" maxlength="100" required
+                           aria-describedby="booking-passenger-error">
+                    <p class="field__error" id="booking-passenger-error" hidden></p>
+                </div>
+                <div class="check">
+                    <input class="check__input" id="booking-wheelchair" name="usesWheelchair"
+                           type="checkbox">
+                    <label class="check__label" for="booking-wheelchair">The passenger uses a
+                        wheelchair</label>
+                </div>
+                <fieldset class="accessible-needs" aria-describedby="booking-needs-error"
+                          data-booking-needs>
+                    <legend class="field__label">Support needs (choose at least one)</legend>
+                    <div class="accessible-needs__list" data-needs-list></div>
+                    <p class="field__error" id="booking-needs-error" hidden></p>
+                </fieldset>
+                <div class="field">
+                    <label class="field__label" for="booking-notes">Notes for the technician
+                        (optional)</label>
+                    <textarea class="field__input" id="booking-notes" name="notes" rows="3"
+                              maxlength="500" aria-describedby="booking-notes-hint"></textarea>
+                    <p class="field__hint" id="booking-notes-hint">Up to 500 characters.</p>
+                </div>
+            </fieldset>
             <p class="alert alert--error" role="alert" data-booking-error hidden></p>
             <p class="alert alert--success" role="status" data-booking-success hidden></p>
             <div class="dialog__actions">
