@@ -53,6 +53,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
@@ -106,6 +107,9 @@ class TripServiceTest {
 
     @Mock
     private RulesOfUseService rulesOfUse;
+
+    @Mock
+    private ParkingFineService parkingFines;
 
     private TripService service;
     private Station central;
@@ -481,6 +485,18 @@ class TripServiceTest {
     }
 
     @Test
+    @Requirement("FM-39")
+    void refusesUnlockOfABannedAccount() {
+        doThrow(new AccountBannedException()).when(accountService).requireNotBanned(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(AccountBannedException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
     @Requirement("FM-33")
     void refusesUnlockWhileAPaymentIsPending() {
         vehicleFound("EB-01", VehicleType.E_BIKE, 80);
@@ -568,6 +584,61 @@ class TripServiceTest {
         assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
     }
 
+    @Test
+    @Requirement("FM-30")
+    void lockClosingInTheOverflowZoneOfAFullStationEndsTheTripThere() {
+        Station full = Station.conventional("Full", CENTRAL_DOCK, 20, 10.0);
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, full);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(full);
+        when(vehicleRepository.countByStationAndStatusNotIn(full,
+                StationAvailabilityService.NOT_DOCKED)).thenReturn(20L);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(trip.isEndedInOverflow()).isTrue();
+        assertThat(trip.getEndStation()).isSameAs(full);
+        assertThat(trip.getCost().total()).isEqualByComparingTo("1.30");
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(ebike.getStation()).isSameAs(full);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void lockClosingAtAFreeDockIsNotAnOverflowEnd() {
+        Trip trip = activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.isEndedInOverflow()).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void lockClosingOutsideEveryDockAndOverflowZoneFinesTheImproperParking() {
+        Trip trip = activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, OUTSIDE_CENTRAL));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ACTIVE);
+        verify(parkingFines).fineImproperParking(trip, CLOSED_AT);
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void tripEndedAtADockIsNotFined() {
+        activeTripOn(new Vehicle("EB-01", VehicleType.E_BIKE, 80, central));
+        conventionalStations(central);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        verify(parkingFines, never()).fineImproperParking(any(), any());
+    }
+
     private Vehicle vehicleFound(String code, VehicleType type, int batteryLevel) {
         Vehicle vehicle = new Vehicle(code, type, batteryLevel, central);
         when(vehicleRepository.findLockedByCode(code)).thenReturn(Optional.of(vehicle));
@@ -589,10 +660,13 @@ class TripServiceTest {
     private TripService serviceWithDockRadius(double dockRadiusMeters) {
         return new TripService(vehicleRepository,
                 new ConventionalVehicleEligibility(maintenanceTicketRepository, tripRepository),
-                reservationService, tripRepository, stationRepository, telemetryPort,
-                new TripCostCalculator(PRICING), new TripProperties(dockRadiusMeters),
+                reservationService, tripRepository,
+                new TripEndLocator(stationRepository, vehicleRepository,
+                        new TripProperties(dockRadiusMeters)),
+                telemetryPort, new TripCostCalculator(PRICING),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
-                tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository);
+                tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository,
+                parkingFines);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

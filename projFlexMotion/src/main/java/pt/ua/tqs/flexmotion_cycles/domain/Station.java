@@ -33,6 +33,9 @@ import jakarta.persistence.Version;
 @Table(name = "stations")
 public class Station {
 
+    /** Rounding error of GeoPoint distances (below 1e-9 m) must not move a boundary (BR11). */
+    private static final double DISTANCE_TOLERANCE_METERS = 0.001;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -150,6 +153,15 @@ public class Station {
 
     public Double getOverflowRadiusMeters() {
         return overflowRadiusMeters;
+    }
+
+    /**
+     * BR11: the position is inside this station's overflow zone (radius 10 m: 10.0 m in,
+     * 10.1 m out). A station without an overflow zone contains no position.
+     */
+    public boolean isInOverflowZone(GeoPoint position) {
+        return overflowRadiusMeters != null && location.distanceMetersTo(position)
+                <= overflowRadiusMeters + DISTANCE_TOLERANCE_METERS;
     }
 
     public Boolean getStepFreeAccess() {

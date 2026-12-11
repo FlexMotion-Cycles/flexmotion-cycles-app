@@ -49,6 +49,7 @@ class UserDashboardControllerTest {
             {"/api/trips/active", "/api/trips", "/api/reservations"};
     private static final Instant OPENED_AT = Instant.parse("2026-11-22T10:00:00Z");
     private static final int MAX_TRIP_MINUTES = 90;
+    private static final BigDecimal NO_FINES = new BigDecimal("0.00");
     private static final TripCost ENDED_COST = new TripCost(new BigDecimal("1.00"), 61, 0,
             new BigDecimal("9.15"), new BigDecimal("0.00"), new BigDecimal("0.00"),
             new BigDecimal("10.15"));
@@ -73,7 +74,7 @@ class UserDashboardControllerTest {
                 new BigDecimal("1.50"), new BigDecimal("0.00"), new BigDecimal("0.00"),
                 new BigDecimal("2.50"));
         when(dashboardService.activeTrip("ines"))
-                .thenReturn(Optional.of(new ActiveTripSummary(trip, runningCost)));
+                .thenReturn(Optional.of(new ActiveTripSummary(trip, runningCost, NO_FINES)));
 
         mockMvc.perform(get("/api/trips/active"))
                 .andExpect(status().isOk())
@@ -90,7 +91,7 @@ class UserDashboardControllerTest {
     void tripWaitingForTheLockHasNoRunningCost() throws Exception {
         Trip trip = new Trip("ines", centralEbike(), OPENED_AT);
         when(dashboardService.activeTrip("ines"))
-                .thenReturn(Optional.of(new ActiveTripSummary(trip, null)));
+                .thenReturn(Optional.of(new ActiveTripSummary(trip, null, NO_FINES)));
 
         mockMvc.perform(get("/api/trips/active"))
                 .andExpect(status().isOk())
@@ -173,6 +174,38 @@ class UserDashboardControllerTest {
                 .andExpect(jsonPath("$[0].pending").value(true))
                 .andExpect(content().string(containsString("\"fee\":0.50")))
                 .andExpect(content().string(containsString("\"pendingAmount\":0.50")));
+    }
+
+    @Test
+    @WithMockUser(username = "ines", roles = "END_USER")
+    @Requirement("FM-30")
+    void activeTripShowsTheImproperParkingFine() throws Exception {
+        Trip trip = new Trip("ines", centralEbike(), OPENED_AT);
+        trip.start(OPENED_AT, MAX_TRIP_MINUTES);
+        when(dashboardService.activeTrip("ines")).thenReturn(Optional.of(
+                new ActiveTripSummary(trip, null, new BigDecimal("30.00"))));
+
+        mockMvc.perform(get("/api/trips/active"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"fines\":30.00")));
+    }
+
+    @Test
+    @WithMockUser(username = "ines", roles = "END_USER")
+    @Requirement("FM-30")
+    void pastTripSaysWhetherItEndedInTheOverflowZone() throws Exception {
+        Trip trip = new Trip("ines", centralEbike(), OPENED_AT);
+        trip.start(OPENED_AT, MAX_TRIP_MINUTES);
+        trip.endInOverflow(OPENED_AT.plus(Duration.ofMinutes(61)), trip.getStartStation(),
+                ENDED_COST);
+        ReflectionTestUtils.setField(trip, "id", 8L);
+        when(dashboardService.pastTrips("ines")).thenReturn(List.of(new PastTripSummary(
+                trip, null, new BigDecimal("0.00"), new BigDecimal("0.00"))));
+
+        mockMvc.perform(get("/api/trips"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].endStationName").value("Central"))
+                .andExpect(jsonPath("$[0].endedInOverflow").value(true));
     }
 
     @Test

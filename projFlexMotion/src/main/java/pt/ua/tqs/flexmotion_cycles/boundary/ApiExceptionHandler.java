@@ -11,9 +11,12 @@ import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
 
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationNotAllowedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateSupportNeedException;
@@ -62,7 +65,8 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class})
+    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class,
+            DamageConfirmationRefusedException.class})
     public ProblemDetail handleUnlockRefused(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
@@ -121,7 +125,8 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class,
-            PassengerDataForbiddenException.class})
+            PassengerDataForbiddenException.class, DamageConfirmationNotAllowedException.class,
+            AccountBannedException.class})
     ProblemDetail handleRoleChangeNotAllowed(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }

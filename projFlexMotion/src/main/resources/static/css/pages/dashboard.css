@@ -89,6 +89,11 @@
     color: var(--color-primary);
 }
 
+/* BR10: an improper parking fine on the trip in progress. */
+.dashboard-active__fine {
+    margin-top: var(--space-4);
+}
+
 /* ---------- Past trips and reservations: tables scroll sideways on small screens ---------- */
 .dashboard-table {
     overflow-x: auto;

@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -32,4 +33,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     /** The user's trips in this state, newest end first (e.g. past trips, US-13). */
     @EntityGraph(attributePaths = {"vehicle", "endStation"})
     List<Trip> findByUsernameAndStatusOrderByEndedAtDesc(String username, TripStatus status);
+
+    Optional<Trip> findFirstByVehicleAndStatusAndEndedAtBeforeOrderByEndedAtDesc(Vehicle vehicle,
+            TripStatus status, Instant endedBefore);
 }

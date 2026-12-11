@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -37,6 +39,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 
 @ExtendWith(MockitoExtension.class)
@@ -287,6 +290,51 @@ class TelemetryServiceTest {
         telemetryService.onTelemetry(new TelemetryReading(CODE, FIRST, 19, POSITION, true, null));
 
         verify(batterySwapTaskService, never()).onBatteryReported(any(Vehicle.class));
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void publishesLockClosedWithItsPositionWhenLockCloses() {
+        Vehicle vehicle = knownVehicle();
+        vehicle.applyTelemetry(reading(FIRST, false));
+
+        telemetryService.onTelemetry(reading(LATER, true));
+
+        verify(eventPublisher).publishEvent(new LockClosedEvent(CODE, LATER, POSITION));
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void doesNotPublishLockClosedWhileLockStaysClosed() {
+        knownVehicle();
+
+        telemetryService.onTelemetry(reading(FIRST, true));
+
+        verify(eventPublisher, never()).publishEvent(any(LockClosedEvent.class));
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void doesNotPublishLockClosedForStaleReading() {
+        Vehicle vehicle = knownVehicle();
+        vehicle.applyTelemetry(reading(LATER, false));
+
+        telemetryService.onTelemetry(reading(FIRST, true));
+
+        verify(eventPublisher, never()).publishEvent(any(LockClosedEvent.class));
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void publishesLockClosedBeforeCheckingTheBattery() {
+        Vehicle vehicle = knownVehicle();
+        vehicle.applyTelemetry(reading(FIRST, false));
+
+        telemetryService.onTelemetry(reading(LATER, true));
+
+        InOrder order = inOrder(eventPublisher, batterySwapTaskService);
+        order.verify(eventPublisher).publishEvent(any(LockClosedEvent.class));
+        order.verify(batterySwapTaskService).onBatteryReported(vehicle);
     }
 
     private Vehicle knownVehicle() {

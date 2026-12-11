@@ -150,6 +150,14 @@ public class User {
         this.emailConfirmationToken = null;
     }
 
+    public void ban() {
+        this.status = AccountStatus.BANNED;
+    }
+
+    public boolean isBanned() {
+        return status == AccountStatus.BANNED;
+    }
+
     /** BR3: locked before lockedUntil; from that instant on, the account is unlocked. */
     public boolean isLockedAt(Instant now) {
         return lockedUntil != null && now.isBefore(lockedUntil);
