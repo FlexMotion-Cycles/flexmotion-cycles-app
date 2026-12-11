@@ -44,6 +44,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentPort;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentResult;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationRefusedException;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +53,7 @@ class DamageLiabilityServiceTest {
     private static final Long TICKET_ID = 3L;
     private static final String REPORTER = "ines@valeclaro.test";
     private static final String PREVIOUS_RIDER = "rui@valeclaro.test";
+    private static final String TECHNICIAN = "bruno@valeclaro.test";
     private static final String RUI_CARD_TOKEN = "tok_rui";
     private static final Instant PREVIOUS_START = Instant.parse("2026-11-30T09:00:00Z");
     private static final Instant PREVIOUS_END = Instant.parse("2026-11-30T09:20:00Z");
@@ -96,6 +98,7 @@ class DamageLiabilityServiceTest {
     private final Vehicle vehicle = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
     private final PaymentMethod ruiCard = new PaymentMethod(PREVIOUS_RIDER, RUI_CARD_TOKEN, "4242");
     private final User rui = new User("Rui", PREVIOUS_RIDER, "hash", LocalDate.of(1990, 1, 1));
+    private final User bruno = new User("Bruno", TECHNICIAN, "hash", LocalDate.of(1988, 6, 1));
     private final Trip previousTrip = endedTrip();
 
     private DamageLiabilityService service;
@@ -116,7 +119,7 @@ class DamageLiabilityServiceTest {
         when(paymentPort.charge(RUI_CARD_TOKEN, DAMAGE_TOTAL))
                 .thenReturn(PaymentResult.approved("ch_damage"));
 
-        service.confirmDamage(TICKET_ID, REPAIR_COST);
+        service.confirmDamage(TECHNICIAN, TICKET_ID, REPAIR_COST);
 
         assertThat(ticket.getLiableUser()).isSameAs(rui);
         assertThat(ticket.getRepairCost()).isEqualByComparingTo(REPAIR_COST);
@@ -137,7 +140,7 @@ class DamageLiabilityServiceTest {
         when(paymentPort.charge(RUI_CARD_TOKEN, DAMAGE_TOTAL))
                 .thenReturn(PaymentResult.declined());
 
-        service.confirmDamage(TICKET_ID, REPAIR_COST);
+        service.confirmDamage(TECHNICIAN, TICKET_ID, REPAIR_COST);
 
         assertThat(savedPayment().getStatus()).isEqualTo(PaymentStatus.DECLINED);
         assertThat(rui.isBanned()).isTrue();
@@ -154,9 +157,11 @@ class DamageLiabilityServiceTest {
     @Test
     @Requirement("FM-39")
     void staffTicketIsRefused() {
+        MaintenanceTicket staffTicket = MaintenanceTicket.forStaff(vehicle, "Loose saddle",
+                REPORTING_START, SLA);
+        staffTicket.assignTo(bruno);
         when(maintenanceTicketRepository.findWithVehicleAndTechnicianById(TICKET_ID))
-                .thenReturn(Optional.of(MaintenanceTicket.forStaff(vehicle, "Loose saddle",
-                        REPORTING_START, SLA)));
+                .thenReturn(Optional.of(staffTicket));
 
         assertRefused();
     }
@@ -187,13 +192,24 @@ class DamageLiabilityServiceTest {
     void damageCannotBeConfirmedTwice() {
         reportedAt(REPORTING_START).confirmDamage(rui, REPAIR_COST);
 
-        assertThatThrownBy(() -> service.confirmDamage(TICKET_ID, REPAIR_COST))
+        assertThatThrownBy(() -> service.confirmDamage(TECHNICIAN, TICKET_ID, REPAIR_COST))
                 .isInstanceOf(DamageConfirmationRefusedException.class);
         verify(paymentPort, never()).charge(any(), any());
     }
 
+    @Test
+    @Requirement("FM-39")
+    void onlyTheAssignedTechnicianConfirmsTheDamage() {
+        reportedAt(REPORTING_START);
+
+        assertThatThrownBy(() -> service.confirmDamage("carla@valeclaro.test", TICKET_ID,
+                REPAIR_COST)).isInstanceOf(DamageConfirmationNotAllowedException.class);
+        assertThat(rui.isBanned()).isFalse();
+        verify(paymentPort, never()).charge(any(), any());
+    }
+
     private void assertRefused() {
-        assertThatThrownBy(() -> service.confirmDamage(TICKET_ID, REPAIR_COST))
+        assertThatThrownBy(() -> service.confirmDamage(TECHNICIAN, TICKET_ID, REPAIR_COST))
                 .isInstanceOf(DamageConfirmationRefusedException.class);
         assertThat(rui.isBanned()).isFalse();
         verify(paymentPort, never()).charge(any(), any());
@@ -204,6 +220,7 @@ class DamageLiabilityServiceTest {
         reportingTrip.start(REPORTING_START, MAX_TRIP_MINUTES);
         MaintenanceTicket ticket = MaintenanceTicket.forDamageReport(reportingTrip,
                 "Broken mudguard", openedAt, SLA);
+        ticket.assignTo(bruno);
         when(maintenanceTicketRepository.findWithVehicleAndTechnicianById(TICKET_ID))
                 .thenReturn(Optional.of(ticket));
         return ticket;

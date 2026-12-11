@@ -23,6 +23,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentPort;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentResult;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
@@ -60,10 +61,15 @@ public class DamageLiabilityService {
     }
 
     @Transactional
-    public MaintenanceTicket confirmDamage(Long ticketId, BigDecimal repairCost) {
+    public MaintenanceTicket confirmDamage(String technicianEmail, Long ticketId,
+            BigDecimal repairCost) {
         MaintenanceTicket ticket = maintenanceTicketRepository
                 .findWithVehicleAndTechnicianById(ticketId)
                 .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
+        User technician = ticket.getTechnician();
+        if (technician == null || !technician.getEmail().equals(technicianEmail)) {
+            throw new DamageConfirmationNotAllowedException(ticketId);
+        }
         if (ticket.isDamageConfirmed() || !reportedAtTripStart(ticket)) {
             throw new DamageConfirmationRefusedException(ticketId);
         }
