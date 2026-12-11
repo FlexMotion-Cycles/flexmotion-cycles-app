@@ -47,14 +47,14 @@ public class UserDashboardService {
 
     /**
      * The user's trip in progress with its cost at this moment (BR7: time counts from the lock
-     * opening); no cost while the lock has not opened yet.
+     * opening), no cost while the lock has not opened yet, and its parking fine (BR10).
      */
     @Transactional(readOnly = true)
     public Optional<ActiveTripSummary> activeTrip(String username) {
         return tripRepository
                 .findFirstByUsernameAndStatusInOrderByRequestedAtDesc(username,
                         ConventionalUseRules.TRIP_IN_PROGRESS)
-                .map(trip -> new ActiveTripSummary(trip, runningCostOf(trip)));
+                .map(trip -> new ActiveTripSummary(trip, runningCostOf(trip), finesOf(trip)));
     }
 
     /** The user's ended trips, newest first, with deposit, fines and the amount still owed. */
@@ -89,6 +89,13 @@ public class UserDashboardService {
         Duration elapsed = Duration.between(trip.getStartedAt(), clock.instant());
         return costCalculator.calculate(elapsed.isNegative() ? Duration.ZERO : elapsed,
                 trip.reservationFeeDue(), trip.getMaxTripMinutes());
+    }
+
+    /** BR10: the improper parking fine of a trip in progress, charged or still pending. */
+    private BigDecimal finesOf(Trip trip) {
+        return paymentRepository.findByTripAndType(trip, PaymentType.FINE)
+                .map(Payment::getAmount)
+                .orElse(NO_AMOUNT);
     }
 
     private static PastTripSummary pastTripOf(Trip trip, List<Payment> payments) {

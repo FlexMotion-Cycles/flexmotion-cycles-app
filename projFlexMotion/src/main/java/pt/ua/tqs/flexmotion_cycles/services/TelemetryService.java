@@ -25,6 +25,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 
 @Service
@@ -74,14 +75,26 @@ public class TelemetryService {
             return;
         }
         updateStation(vehicle, reading);
-        if (wasLocked && !reading.locked()) {
-            eventPublisher.publishEvent(new LockOpenedEvent(vehicle.getCode(),
-                    reading.timestamp()));
-        }
+        publishLockChange(vehicle, wasLocked, reading);
         if (reading.faultEvent() != null) {
             handleFault(vehicle, reading.faultEvent());
         }
         batterySwapTaskService.onBatteryReported(vehicle);
+    }
+
+    /**
+     * The trip rules listen to lock changes (BR7, BR9). They run before the fault and battery
+     * checks, so a vehicle whose trip ends here can still move from AVAILABLE to MAINTENANCE.
+     */
+    private void publishLockChange(Vehicle vehicle, boolean wasLocked,
+            TelemetryReading reading) {
+        if (wasLocked && !reading.locked()) {
+            eventPublisher.publishEvent(new LockOpenedEvent(vehicle.getCode(),
+                    reading.timestamp()));
+        } else if (!wasLocked && reading.locked()) {
+            eventPublisher.publishEvent(new LockClosedEvent(vehicle.getCode(),
+                    reading.timestamp(), reading.position()));
+        }
     }
 
     private void handleFault(Vehicle vehicle, String faultCode) {

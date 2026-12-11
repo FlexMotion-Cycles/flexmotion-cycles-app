@@ -92,4 +92,27 @@ class TripTest {
 
         assertThat(reserved.reservationFeeDue()).isEqualByComparingTo("0.50");
     }
+
+    @Test
+    @Requirement("FM-30")
+    void tripEndedInTheOverflowZoneKeepsItsStationAndCost() {
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
+
+        trip.endInOverflow(ENDED_AT, north, COST);
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(trip.isEndedInOverflow()).isTrue();
+        assertThat(trip.getEndStation()).isSameAs(north);
+        assertThat(trip.getCost()).isEqualTo(COST);
+    }
+
+    @Test
+    @Requirement("FM-30")
+    void tripEndedAtADockIsNotInTheOverflowZone() {
+        trip.start(STARTED_AT, MAX_TRIP_MINUTES);
+
+        trip.end(ENDED_AT, north, COST);
+
+        assertThat(trip.isEndedInOverflow()).isFalse();
+    }
 }

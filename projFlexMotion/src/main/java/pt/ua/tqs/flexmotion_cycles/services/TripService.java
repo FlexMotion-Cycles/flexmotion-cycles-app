@@ -3,23 +3,18 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.Optional;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import pt.ua.tqs.flexmotion_cycles.config.TripProperties;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
-import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
-import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
-import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripCost;
@@ -39,10 +34,9 @@ public class TripService {
     private final ConventionalVehicleEligibility eligibility;
     private final ReservationService reservationService;
     private final TripRepository tripRepository;
-    private final StationRepository stationRepository;
+    private final TripEndLocator tripEndLocator;
     private final TelemetryPort telemetryPort;
     private final TripCostCalculator costCalculator;
-    private final TripProperties tripProperties;
     private final Clock clock;
     private final DepositService depositService;
     private final AccountService accountService;
@@ -50,24 +44,24 @@ public class TripService {
     private final PendingPaymentService pendingPayments;
     private final RulesOfUseService rulesOfUse;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final ParkingFineService parkingFines;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public TripService(VehicleRepository vehicleRepository,
             ConventionalVehicleEligibility eligibility, ReservationService reservationService,
-            TripRepository tripRepository, StationRepository stationRepository,
-            TelemetryPort telemetryPort, TripCostCalculator costCalculator,
-            TripProperties tripProperties, Clock clock, DepositService depositService,
-            AccountService accountService, TripPaymentService tripPayments,
-            PendingPaymentService pendingPayments, RulesOfUseService rulesOfUse,
-            BatterySwapTaskRepository batterySwapTaskRepository) {
+            TripRepository tripRepository, TripEndLocator tripEndLocator,
+            TelemetryPort telemetryPort, TripCostCalculator costCalculator, Clock clock,
+            DepositService depositService, AccountService accountService,
+            TripPaymentService tripPayments, PendingPaymentService pendingPayments,
+            RulesOfUseService rulesOfUse, BatterySwapTaskRepository batterySwapTaskRepository,
+            ParkingFineService parkingFines) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
         this.reservationService = reservationService;
         this.tripRepository = tripRepository;
-        this.stationRepository = stationRepository;
+        this.tripEndLocator = tripEndLocator;
         this.telemetryPort = telemetryPort;
         this.costCalculator = costCalculator;
-        this.tripProperties = tripProperties;
         this.clock = clock;
         this.depositService = depositService;
         this.accountService = accountService;
@@ -75,6 +69,7 @@ public class TripService {
         this.pendingPayments = pendingPayments;
         this.rulesOfUse = rulesOfUse;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.parkingFines = parkingFines;
     }
 
     /**
@@ -129,8 +124,9 @@ public class TripService {
     }
 
     /**
-     * Telemetry: the lock closed. At an official dock the trip ends with its cost, which is
-     * charged at once (BR8), and the vehicle is AVAILABLE there; anywhere else the trip keeps
+     * Telemetry: the lock closed. At a free dock (BR9) or in the overflow zone of a full station
+     * (BR11) the trip ends with its cost, which is charged at once (BR8), and the vehicle is
+     * AVAILABLE there. Anywhere else the improper parking is fined (BR10) and the trip keeps
      * running and being charged (BR9).
      */
     @EventListener
@@ -138,33 +134,28 @@ public class TripService {
     public void onLockClosed(LockClosedEvent event) {
         // No active trip (repeated reading, technician, trip already ended): nothing to end.
         tripRepository.findByVehicleCodeAndStatus(event.vehicleCode(), TripStatus.ACTIVE)
-                .ifPresent(trip -> dockAt(event.position())
-                        .ifPresent(dock -> endTrip(trip, dock, event.closedAt())));
+                .ifPresent(trip -> tripEndLocator.locate(event.position()).ifPresentOrElse(
+                        place -> endTrip(trip, place, event.closedAt()),
+                        () -> parkingFines.fineImproperParking(trip, event.closedAt())));
     }
 
     /** BR7: time runs from the lock opening until the lock closes, as reported by telemetry. */
-    private void endTrip(Trip trip, Station dock, Instant closedAt) {
+    private void endTrip(Trip trip, TripEndPlace place, Instant closedAt) {
         TripCost cost = costCalculator.calculate(
                 Duration.between(trip.getStartedAt(), closedAt), trip.reservationFeeDue(),
                 trip.getMaxTripMinutes());
-        trip.end(closedAt, dock, cost);
+        Station station = place.station();
+        if (place.overflow()) {
+            trip.endInOverflow(closedAt, station, cost);
+        } else {
+            trip.end(closedAt, station, cost);
+        }
         Vehicle vehicle = trip.getVehicle();
-        vehicle.endUse(dock);
+        vehicle.endUse(station);
         // BR15: a vehicle whose battery dropped below the critical level during the trip.
         if (batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
             lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
         }
         tripPayments.chargeTrip(trip);
-    }
-
-    /** BR9: an official dock is a conventional station within the dock radius; closest wins. */
-    private Optional<Station> dockAt(GeoPoint position) {
-        return stationRepository.findByType(StationType.CONVENTIONAL).stream()
-                .filter(station -> distance(station, position) <= tripProperties.dockRadiusMeters())
-                .min(Comparator.comparingDouble(station -> distance(station, position)));
-    }
-
-    private static double distance(Station station, GeoPoint position) {
-        return station.getLocation().distanceMetersTo(position);
     }
 }

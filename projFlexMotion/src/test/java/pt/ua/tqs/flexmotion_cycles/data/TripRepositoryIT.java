@@ -105,6 +105,19 @@ class TripRepositoryIT {
         });
     }
 
+    @Test
+    @Requirement("FM-30")
+    void keepsWhetherTheTripEndedInTheOverflowZone() {
+        Trip trip = new Trip(OWNER, persistVehicle("EB-05"), REQUESTED_AT);
+        trip.start(REQUESTED_AT, MAX_TRIP_MINUTES);
+        trip.endInOverflow(REQUESTED_AT.plus(TRIP_DURATION), central, COST);
+        Long id = entityManager.persistFlushFind(trip).getId();
+        entityManager.clear();
+
+        assertThat(tripRepository.findById(id)).get()
+                .extracting(Trip::isEndedInOverflow).isEqualTo(true);
+    }
+
     private Trip persistActiveTrip(String username, String vehicleCode, Instant requestedAt) {
         Trip trip = new Trip(username, persistVehicle(vehicleCode), requestedAt);
         trip.start(requestedAt, MAX_TRIP_MINUTES);

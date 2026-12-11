@@ -27,8 +27,8 @@ const DEPOSIT_STATUS = {
     DECLINED: 'Declined',
     REFUNDED: 'Refunded',
 };
-const TRIP_COLUMNS = ['Ended', 'E-bike', 'Minutes', 'Unlock fee', 'Reservation fee', 'Overtime',
-    'Deposit', 'Fines', 'Total'];
+const TRIP_COLUMNS = ['Ended', 'E-bike', 'Station', 'Minutes', 'Unlock fee', 'Reservation fee',
+    'Overtime', 'Deposit', 'Fines', 'Total'];
 const RESERVATION_COLUMNS = ['Reserved', 'E-bike', 'Status', 'Fee'];
 
 const MESSAGES = {
@@ -40,6 +40,10 @@ const MESSAGES = {
     tripsCaption: 'Your past trips, newest first',
     reservationsCaption: 'Your reservations, newest first',
     pending: (amount) => `${amount} pending`,
+    fined: (amount) => `You were fined ${amount} (fine and recovery cost) for locking outside `
+            + 'a dock and its overflow zone. Your trip is still running: lock the e-bike at a '
+            + 'dock to end it.',
+    overflowZone: (station) => `${station} · overflow zone`,
     owed: (amount) => `You have ${amount} in pending payments. New trips and reservations `
             + 'are refused until you settle them.',
 };
@@ -105,6 +109,10 @@ function renderActive(trip) {
     setField(card, 'minutes', cost ? String(cost.billedMinutes) : EMPTY_VALUE);
     setField(card, 'overtime', cost ? `${cost.overtimeMinutes} min` : EMPTY_VALUE);
     setField(card, 'cost', cost ? formatMoney(cost.total) : EMPTY_VALUE);
+    // BR10: the fine is shown in words while the trip keeps running.
+    const fined = Number(trip.fines) > 0;
+    setField(card, 'fine', fined ? MESSAGES.fined(formatMoney(trip.fines)) : '');
+    card.querySelector('[data-field="fine"]').hidden = !fined;
     activeBox.replaceChildren(card);
 }
 
@@ -143,6 +151,7 @@ function tripRow(trip) {
     return row([
         formatDate(trip.endedAt),
         trip.vehicleCode,
+        trip.endedInOverflow ? MESSAGES.overflowZone(trip.endStationName) : trip.endStationName,
         String(cost.billedMinutes),
         formatMoney(cost.unlockFee),
         formatMoney(cost.reservationFee),
