@@ -111,8 +111,27 @@ class TripRepositoryIT {
         return entityManager.persistFlushFind(trip);
     }
 
+    @Test
+    @Requirement("FM-39")
+    void findsTheLastTripOnTheVehicleThatEndedBeforeTheGivenInstant() {
+        Vehicle vehicle = persistVehicle("EB-01");
+        persistEndedTrip("ana", vehicle, REQUESTED_AT);
+        Trip previous = persistEndedTrip(OTHER_USER, vehicle, REQUESTED_AT.plus(LATER));
+        Instant reportingTripStart = REQUESTED_AT.plus(LATER).plus(LATER);
+        persistEndedTrip("carla", vehicle, reportingTripStart.plus(LATER));
+        persistEndedTrip("duarte", "EB-02", reportingTripStart.minus(TRIP_DURATION.multipliedBy(2)));
+
+        assertThat(tripRepository.findFirstByVehicleAndStatusAndEndedAtBeforeOrderByEndedAtDesc(
+                vehicle, TripStatus.ENDED, reportingTripStart))
+                .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(previous.getId()));
+    }
+
     private Trip persistEndedTrip(String username, String vehicleCode, Instant requestedAt) {
-        Trip trip = new Trip(username, persistVehicle(vehicleCode), requestedAt);
+        return persistEndedTrip(username, persistVehicle(vehicleCode), requestedAt);
+    }
+
+    private Trip persistEndedTrip(String username, Vehicle vehicle, Instant requestedAt) {
+        Trip trip = new Trip(username, vehicle, requestedAt);
         trip.start(requestedAt, MAX_TRIP_MINUTES);
         trip.end(requestedAt.plus(TRIP_DURATION), central, COST);
         return entityManager.persistFlushFind(trip);

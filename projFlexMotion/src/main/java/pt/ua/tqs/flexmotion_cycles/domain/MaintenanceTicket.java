@@ -11,12 +11,17 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 
 @Entity
 @Table(name = "maintenance_tickets")
 public class MaintenanceTicket {
+
+    private static final int MONEY_PRECISION = 10;
+    private static final int MONEY_SCALE = 2;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,6 +58,13 @@ public class MaintenanceTicket {
     private User technician;
 
     private Instant closedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "liable_user_id")
+    private User liableUser;
+
+    @Column(precision = MONEY_PRECISION, scale = MONEY_SCALE)
+    private BigDecimal repairCost;
 
     protected MaintenanceTicket() {
         // Required by JPA.
@@ -108,6 +120,18 @@ public class MaintenanceTicket {
         this.closedAt = closedAt;
     }
 
+    public void confirmDamage(User liableUser, BigDecimal repairCost) {
+        if (isDamageConfirmed()) {
+            throw new IllegalStateException("Ticket " + id + " damage is already confirmed");
+        }
+        this.liableUser = Objects.requireNonNull(liableUser, "liableUser");
+        this.repairCost = Objects.requireNonNull(repairCost, "repairCost");
+    }
+
+    public boolean isDamageConfirmed() {
+        return liableUser != null;
+    }
+
     public Long getId() {
         return id;
     }
@@ -150,5 +174,13 @@ public class MaintenanceTicket {
 
     public Instant getClosedAt() {
         return closedAt;
+    }
+
+    public User getLiableUser() {
+        return liableUser;
+    }
+
+    public BigDecimal getRepairCost() {
+        return repairCost;
     }
 }
