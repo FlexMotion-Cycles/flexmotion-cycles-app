@@ -50,6 +50,8 @@ class AccessibleBookingRepositoryIT {
     private static final String OTHER_USER = "helena";
     private static final Set<BookingStatus> HOLDING =
             EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
+    private static final Set<BookingStatus> NOT_USES =
+            EnumSet.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW);
 
     private final AccessibleBookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
@@ -224,5 +226,35 @@ class AccessibleBookingRepositoryIT {
         assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
                 .containsExactly(transfer.getName());
         assertThat(found.getReturnStation().getName()).isEqualTo("City Park");
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void countsTheBookingsStartingInThePeriodOutsideTheExcludedStatuses() {
+        entityManager.persist(bookingOf(OWNER, handbike, TEN, LocalTime.NOON));
+        entityManager.persist(bookingOf(OTHER_USER, otherHandbike, LocalTime.NOON,
+                LocalTime.of(14, 0)));
+        entityManager.flush();
+
+        assertThat(bookingRepository.countByStartsAtGreaterThanEqualAndStartsAtLessThanAndStatusNotIn(
+                at(TEN), at(LocalTime.NOON), NOT_USES)).isEqualTo(1);
+        assertThat(bookingRepository.countByStartsAtGreaterThanEqualAndStartsAtLessThanAndStatusNotIn(
+                at(TEN), at(LocalTime.NOON), EnumSet.of(BookingStatus.CONFIRMED))).isZero();
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void findsTheBookingsThatShareTimeWithThePeriod() {
+        AccessibleBooking morning =
+                entityManager.persist(bookingOf(OWNER, handbike, TEN, LocalTime.NOON));
+        entityManager.persist(bookingOf(OTHER_USER, otherHandbike, LocalTime.NOON,
+                LocalTime.of(14, 0)));
+        entityManager.flush();
+
+        assertThat(bookingRepository.findOverlapping(NOT_USES, at(HALF_PAST_ELEVEN),
+                at(LocalTime.NOON))).extracting(AccessibleBooking::getId)
+                .containsExactly(morning.getId());
+        assertThat(bookingRepository.findOverlapping(EnumSet.of(BookingStatus.CONFIRMED),
+                at(HALF_PAST_ELEVEN), at(LocalTime.NOON))).isEmpty();
     }
 }

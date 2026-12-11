@@ -2,8 +2,10 @@ package pt.ua.tqs.flexmotion_cycles.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,5 +119,22 @@ class BatterySwapTaskRepositoryIT {
         assertThat(stored.getStatus()).isEqualTo(TaskStatus.DONE);
         assertThat(stored.getCompletedAt()).isEqualTo(SWAPPED_AT);
         assertThat(stored.getDoneBy().getEmail()).isEqualTo("bruno.swap@valeclaro.test");
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void findsTheTasksOpenDuringThePeriod() {
+        Instant start = SWAPPED_AT;
+        Instant end = SWAPPED_AT.plus(Duration.ofHours(4));
+        BatterySwapTask open = entityManager.persist(new BatterySwapTask(vehicle, CREATED_AT));
+        BatterySwapTask doneAtStart = new BatterySwapTask(otherVehicle, CREATED_AT);
+        doneAtStart.complete(bruno, start);
+        entityManager.persist(doneAtStart);
+        entityManager.persist(new BatterySwapTask(otherVehicle, end));
+        entityManager.flush();
+
+        List<BatterySwapTask> found = batterySwapTaskRepository.findOverlapping(start, end);
+
+        assertThat(found).extracting(BatterySwapTask::getId).containsExactly(open.getId());
     }
 }

@@ -7,6 +7,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -36,4 +38,13 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     Optional<Trip> findFirstByVehicleAndStatusAndEndedAtBeforeOrderByEndedAtDesc(Vehicle vehicle,
             TripStatus status, Instant endedBefore);
+
+    long countByStartedAtGreaterThanEqualAndStartedAtLessThan(Instant start, Instant end);
+
+    @Query("""
+            SELECT t FROM Trip t
+            WHERE t.startedAt < :end
+              AND (t.endedAt IS NULL OR t.endedAt > :start)
+            """)
+    List<Trip> findStartedOverlapping(@Param("start") Instant start, @Param("end") Instant end);
 }

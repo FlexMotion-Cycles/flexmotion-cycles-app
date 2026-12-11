@@ -224,6 +224,16 @@ class VehicleRepositoryIT {
         assertThat(docked).isEqualTo(2);
     }
 
+    @Test
+    @Requirement("FM-42")
+    void countsTheFleetWithoutRemovedVehicles() {
+        persistVehicle("EB-01", VehicleType.E_BIKE, 80);
+        forceStatus(persistVehicle("EB-02", VehicleType.E_BIKE, 80), VehicleStatus.MAINTENANCE);
+        forceStatus(persistVehicle("EB-03", VehicleType.E_BIKE, 80), VehicleStatus.REMOVED);
+
+        assertThat(vehicleRepository.countByStatusNot(VehicleStatus.REMOVED)).isEqualTo(2);
+    }
+
     private Vehicle persistVehicle(String code, VehicleType type, int batteryLevel) {
         return entityManager.persist(new Vehicle(code, type, batteryLevel, central));
     }

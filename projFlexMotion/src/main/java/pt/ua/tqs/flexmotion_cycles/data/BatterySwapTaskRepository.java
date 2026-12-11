@@ -1,8 +1,12 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import pt.ua.tqs.flexmotion_cycles.domain.BatterySwapTask;
 import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
@@ -15,4 +19,13 @@ public interface BatterySwapTaskRepository extends JpaRepository<BatterySwapTask
     Optional<BatterySwapTask> findByVehicleAndStatus(Vehicle vehicle, TaskStatus status);
 
     long countByVehicleCodeAndStatus(String vehicleCode, TaskStatus status);
+
+    @Query("""
+            SELECT t FROM BatterySwapTask t
+            WHERE t.vehicle.status <> pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus.REMOVED
+              AND t.createdAt < :end
+              AND (t.completedAt IS NULL OR t.completedAt > :start)
+            """)
+    List<BatterySwapTask> findOverlapping(@Param("start") Instant start,
+            @Param("end") Instant end);
 }

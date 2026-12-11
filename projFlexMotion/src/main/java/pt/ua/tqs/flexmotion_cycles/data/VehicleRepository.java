@@ -43,6 +43,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     long countByStationAndStatusNotIn(Station station, Collection<VehicleStatus> statuses);
 
+    long countByStatusNot(VehicleStatus status);
+
     /**
      * Loads the vehicle and bumps its version on commit, so two concurrent unlocks of the
      * same vehicle cannot both succeed (optimistic locking).

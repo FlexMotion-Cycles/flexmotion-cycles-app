@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -38,4 +39,16 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     /** A booking with everything its technicians see loaded (US-17). */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
     Optional<AccessibleBooking> findWithPassengerById(Long id);
+
+    long countByStartsAtGreaterThanEqualAndStartsAtLessThanAndStatusNotIn(Instant start,
+            Instant end, Collection<BookingStatus> excluded);
+
+    @Query("""
+            SELECT b FROM AccessibleBooking b
+            WHERE b.status NOT IN :excluded
+              AND b.startsAt < :end
+              AND :start < b.endsAt
+            """)
+    List<AccessibleBooking> findOverlapping(@Param("excluded") Collection<BookingStatus> excluded,
+            @Param("start") Instant start, @Param("end") Instant end);
 }
