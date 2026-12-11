@@ -53,6 +53,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
@@ -475,6 +476,18 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
                 .isInstanceOf(EmailNotVerifiedException.class);
+        verify(tripRepository, never()).save(any());
+        verify(depositService, never()).authorizeDeposit(any(), any());
+        verify(telemetryPort, never()).sendUnlockCommand(any());
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void refusesUnlockOfABannedAccount() {
+        doThrow(new AccountBannedException()).when(accountService).requireNotBanned(USERNAME);
+
+        assertThatThrownBy(() -> service.requestUnlock(USERNAME, "EB-01"))
+                .isInstanceOf(AccountBannedException.class);
         verify(tripRepository, never()).save(any());
         verify(depositService, never()).authorizeDeposit(any(), any());
         verify(telemetryPort, never()).sendUnlockCommand(any());

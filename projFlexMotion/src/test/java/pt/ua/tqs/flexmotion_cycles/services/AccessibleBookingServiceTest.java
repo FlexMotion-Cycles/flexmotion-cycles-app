@@ -50,6 +50,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
@@ -400,6 +401,16 @@ class AccessibleBookingServiceTest {
 
         assertThatThrownBy(() -> book(TEN, HALF_PAST_ELEVEN))
                 .isInstanceOf(EmailNotVerifiedException.class);
+        verifyNoInteractions(vehicleRepository, bookingRepository);
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void refusesABookingOfABannedAccount() {
+        doThrow(new AccountBannedException()).when(accountService).requireNotBanned(USERNAME);
+
+        assertThatThrownBy(() -> book(TEN, HALF_PAST_ELEVEN))
+                .isInstanceOf(AccountBannedException.class);
         verifyNoInteractions(vehicleRepository, bookingRepository);
     }
 
