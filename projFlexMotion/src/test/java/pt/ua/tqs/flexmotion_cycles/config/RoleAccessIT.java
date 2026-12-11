@@ -65,7 +65,11 @@ class RoleAccessIT {
         LIST_SUPPORT_NEEDS(HttpMethod.GET, "/api/client/support-needs", Role.CLIENT_MANAGER),
         CREATE_SUPPORT_NEED(HttpMethod.POST, "/api/client/support-needs", Role.CLIENT_MANAGER),
         CHANGE_SUPPORT_NEED(HttpMethod.PUT, "/api/client/support-needs/" + ANY_ID,
-                Role.CLIENT_MANAGER);
+                Role.CLIENT_MANAGER),
+        ASSIGN_HUB_TECHNICIAN(HttpMethod.PUT,
+                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
+                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN);
 
         private final HttpMethod method;
         private final String path;
