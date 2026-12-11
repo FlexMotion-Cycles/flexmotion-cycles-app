@@ -13,6 +13,7 @@ import pt.ua.tqs.flexmotion_cycles.config.SignUpProperties;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.ports.NotificationPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkException;
@@ -97,6 +98,13 @@ public class AccountService {
                 .orElse(false);
         if (!verified) {
             throw new EmailNotVerifiedException();
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void requireNotBanned(String email) {
+        if (userRepository.findByEmail(email).map(User::isBanned).orElse(false)) {
+            throw new AccountBannedException();
         }
     }
 

@@ -110,6 +110,17 @@ class UserTest {
     }
 
     @Test
+    @Requirement("FM-39")
+    void banningTheAccountMarksItAsBanned() {
+        User user = newUser();
+
+        user.ban();
+
+        assertThat(user.isBanned()).isTrue();
+        assertThat(user.getStatus()).isEqualTo(AccountStatus.BANNED);
+    }
+
+    @Test
     @Requirement("FM-19")
     void emailIsNormalizedTrimmedAndInLowerCase() {
         assertThat(User.normalizeEmail("  Ines@ValeClaro.TEST ")).isEqualTo("ines@valeclaro.test");

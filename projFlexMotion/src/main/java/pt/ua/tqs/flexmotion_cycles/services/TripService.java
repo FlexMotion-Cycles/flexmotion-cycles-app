@@ -82,6 +82,7 @@ public class TripService {
     @Transactional
     public Trip requestUnlock(String username, String vehicleCode) {
         accountService.requireVerifiedEmail(username);
+        accountService.requireNotBanned(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
         if (tripRepository.existsByUsernameAndStatusIn(username, ConventionalUseRules.TRIP_IN_PROGRESS)) {

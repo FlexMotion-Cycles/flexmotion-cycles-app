@@ -78,6 +78,7 @@ public class AccessibleBookingService {
     public AccessibleBooking book(String username, String vehicleCode, Long returnStationId,
             LocalDate day, LocalTime start, LocalTime end) {
         accountService.requireVerifiedEmail(username);
+        accountService.requireNotBanned(username);
         pendingPayments.requireNoPendingPayment(username);
         PaymentMethod card = bookingPayments.requireCard(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
