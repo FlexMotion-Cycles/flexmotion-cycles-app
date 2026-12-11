@@ -3,6 +3,8 @@ package pt.ua.tqs.flexmotion_cycles.config;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,15 +25,20 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
+import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
@@ -58,6 +65,9 @@ class DemoDataSeederTest {
 
     @Mock
     private PaymentMethodRepository paymentMethodRepository;
+
+    @Mock
+    private SupportNeedRepository supportNeedRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -164,9 +174,66 @@ class DemoDataSeederTest {
         verifyNoInteractions(passwordEncoder);
     }
 
+    @Test
+    @Requirement("FM-35")
+    void seedsTheSyntheticSupportNeedCatalogueWhenThereIsNone() {
+        seeder(FAKE).run(NO_ARGS);
+
+        assertThat(savedBy(supportNeedRepository))
+                .extracting(SupportNeed::getName, SupportNeed::getEligibleTypes)
+                .containsExactly(
+                        tuple("Help with the transfer from a wheelchair",
+                                Set.of(VehicleType.HANDBIKE, VehicleType.ADAPTED_TRICYCLE)),
+                        tuple("Rides in their own wheelchair",
+                                Set.of(VehicleType.WHEELCHAIR_BIKE)),
+                        tuple("Pedals with the arms only", Set.of(VehicleType.HANDBIKE)),
+                        tuple("Needs extra balance to pedal",
+                                Set.of(VehicleType.ADAPTED_TRICYCLE)));
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void keepsTheSupportNeedsAlreadyDefined() {
+        when(supportNeedRepository.count()).thenReturn(2L);
+
+        seeder(FAKE).run(NO_ARGS);
+
+        verify(supportNeedRepository, never()).saveAll(anyIterable());
+    }
+
+    /** The VM was seeded before US-17: its hub gets the demo operator as technician. */
+    @Test
+    @Requirement("FM-35")
+    void staffsTheHubsWithoutTechniciansWithTheDemoOperatorOnASeededDatabase() {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        User operator = new User("Demo Operator", "operator@demo.flexmotion.test", "hash",
+                LocalDate.of(1990, 1, 1));
+        operator.changeRole(Role.OPERATOR);
+        when(userRepository.findByEmail("operator@demo.flexmotion.test"))
+                .thenReturn(Optional.of(operator));
+        Station unstaffed = hub("Vale Claro Accessible Hub");
+        Station staffed = hub("Another hub");
+        User marta = new User("Marta", "marta@valeclaro.test", "hash", LocalDate.of(1990, 1, 1));
+        staffed.addTechnician(marta);
+        when(stationRepository.findByType(StationType.ACCESSIBLE))
+                .thenReturn(List.of(unstaffed, staffed));
+
+        seeder(FAKE).run(NO_ARGS);
+
+        assertThat(unstaffed.isStaffedBy("operator@demo.flexmotion.test")).isTrue();
+        assertThat(staffed.getTechnicians()).containsExactly(marta);
+        verify(stationRepository, never()).saveAll(anyIterable());
+    }
+
+    private static Station hub(String name) {
+        return Station.accessible(name, new GeoPoint(40.639, -8.652), 6, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+    }
+
     private DemoDataSeeder seeder(String paymentAdapter) {
         return new DemoDataSeeder(PROPERTIES, stationRepository, vehicleRepository,
-                userRepository, paymentMethodRepository, passwordEncoder, paymentAdapter);
+                userRepository, paymentMethodRepository, supportNeedRepository, passwordEncoder,
+                paymentAdapter);
     }
 
     private static <T> List<T> savedBy(JpaRepository<T, Long> repository) {
