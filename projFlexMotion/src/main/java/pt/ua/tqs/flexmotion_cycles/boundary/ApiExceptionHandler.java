@@ -29,6 +29,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFound
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaxTripDurationOutOfRangeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NoOpenBatterySwapTaskException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PassengerDataForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
@@ -119,7 +120,8 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class})
+    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class,
+            PassengerDataForbiddenException.class})
     ProblemDetail handleRoleChangeNotAllowed(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }

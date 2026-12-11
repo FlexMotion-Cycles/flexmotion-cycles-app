@@ -69,7 +69,9 @@ class RoleAccessIT {
         ASSIGN_HUB_TECHNICIAN(HttpMethod.PUT,
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
         REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
-                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN);
+                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        VIEW_BOOKING_PASSENGER(HttpMethod.GET, "/api/operator/accessible-bookings/" + ANY_ID,
+                Role.OPERATOR);
 
         private final HttpMethod method;
         private final String path;
