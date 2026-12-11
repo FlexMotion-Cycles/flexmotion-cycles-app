@@ -22,14 +22,17 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.Passenger;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
@@ -56,6 +59,7 @@ class AccessibleBookingRepositoryIT {
     private Station cityPark;
     private Vehicle handbike;
     private Vehicle otherHandbike;
+    private SupportNeed transfer;
 
     @Autowired
     AccessibleBookingRepositoryIT(AccessibleBookingRepository bookingRepository,
@@ -72,6 +76,7 @@ class AccessibleBookingRepositoryIT {
         handbike = entityManager.persist(new Vehicle("HB-01", VehicleType.HANDBIKE, 95, marginal));
         otherHandbike =
                 entityManager.persist(new Vehicle("HB-02", VehicleType.HANDBIKE, 95, marginal));
+        transfer = entityManager.persist(TestPassengers.needFor(VehicleType.HANDBIKE));
     }
 
     private static Station hub(String name) {
@@ -87,7 +92,28 @@ class AccessibleBookingRepositoryIT {
     private AccessibleBooking bookingOf(String username, Vehicle vehicle, LocalTime start,
             LocalTime end) {
         return new AccessibleBooking(username, vehicle, marginal, cityPark, at(start), at(end),
-                PRICE, CREATED_AT);
+                PRICE, CREATED_AT, TestPassengers.passengerWith(transfer));
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void savesThePassengerAndTheSupportNeedsOfABooking() {
+        SupportNeed ownWheelchair = entityManager.persist(
+                new SupportNeed("Rides in their own wheelchair", Set.of(VehicleType.HANDBIKE)));
+        Long id = entityManager.persistAndGetId(new AccessibleBooking(OWNER, handbike, marginal,
+                cityPark, at(TEN), at(HALF_PAST_ELEVEN), PRICE, CREATED_AT,
+                new Passenger(TestPassengers.PASSENGER_NAME, true, Set.of(transfer, ownWheelchair),
+                        "Little strength in his left arm")), Long.class);
+        entityManager.flush();
+        entityManager.clear();
+
+        AccessibleBooking found = bookingRepository.findById(id).orElseThrow();
+
+        assertThat(found.getPassengerName()).isEqualTo(TestPassengers.PASSENGER_NAME);
+        assertThat(found.usesWheelchair()).isTrue();
+        assertThat(found.getNotes()).isEqualTo("Little strength in his left arm");
+        assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
+                .containsExactlyInAnyOrder(transfer.getName(), "Rides in their own wheelchair");
     }
 
     @Test
@@ -182,5 +208,21 @@ class AccessibleBookingRepositoryIT {
         assertThat(found.getAccessibleBooking().getId()).isEqualTo(booking.getId());
         assertThat(found.getTrip()).isNull();
         assertThat(found.getReservation()).isNull();
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void findsABookingWithItsPassengerAndSupportNeedsLoaded() {
+        Long id = entityManager.persistAndGetId(
+                bookingOf(OWNER, handbike, TEN, HALF_PAST_ELEVEN), Long.class);
+        entityManager.flush();
+        entityManager.clear();
+
+        AccessibleBooking found = bookingRepository.findWithPassengerById(id).orElseThrow();
+        entityManager.clear();
+
+        assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
+                .containsExactly(transfer.getName());
+        assertThat(found.getReturnStation().getName()).isEqualTo("City Park");
     }
 }

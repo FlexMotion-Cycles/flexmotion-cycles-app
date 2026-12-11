@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 
 class AccessibleBookingTest {
 
@@ -41,7 +43,7 @@ class AccessibleBookingTest {
 
     private AccessibleBooking booking(Instant start, Instant end) {
         return new AccessibleBooking("rui", handbike, marginal, marginal, start, end, PRICE,
-                CREATED_AT);
+                CREATED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
     }
 
     @Test
@@ -71,10 +73,27 @@ class AccessibleBookingTest {
     @Test
     @Requirement("FM-34")
     void aBookingNeedsItsVehicleAndStations() {
+        Passenger passenger = TestPassengers.passengerFor(VehicleType.HANDBIKE);
         assertThatThrownBy(() -> new AccessibleBooking("rui", null, marginal, marginal, TEN,
-                NOON, PRICE, CREATED_AT)).isInstanceOf(NullPointerException.class);
+                NOON, PRICE, CREATED_AT, passenger)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new AccessibleBooking("rui", handbike, marginal, null, TEN,
-                NOON, PRICE, CREATED_AT)).isInstanceOf(NullPointerException.class);
+                NOON, PRICE, CREATED_AT, passenger)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void aNewBookingKeepsItsPassenger() {
+        SupportNeed transfer = TestPassengers.needFor(VehicleType.HANDBIKE);
+        Passenger rui = new Passenger("Rui Tavares", true, Set.of(transfer),
+                "Keep the wheelchair at the hub");
+
+        AccessibleBooking booking = new AccessibleBooking("rui", handbike, marginal, marginal,
+                TEN, NOON, PRICE, CREATED_AT, rui);
+
+        assertThat(booking.getPassengerName()).isEqualTo("Rui Tavares");
+        assertThat(booking.usesWheelchair()).isTrue();
+        assertThat(booking.getSupportNeeds()).containsExactly(transfer);
+        assertThat(booking.getNotes()).isEqualTo("Keep the wheelchair at the hub");
     }
 
     /** BR21 table: after 10:00-12:00, 12:00-14:00 is accepted and 11:59-13:00 is refused. */
@@ -91,5 +110,26 @@ class AccessibleBookingTest {
     void overlapsAnotherWindowOnlyWhenTheyShareTime(LocalTime start, LocalTime end,
             boolean overlaps) {
         assertThat(booking(TEN, NOON).overlaps(at(start), at(end))).isEqualTo(overlaps);
+    }
+
+    private static User operator(String email) {
+        User operator = new User("Technician", email, "hash", LocalDate.of(1994, 3, 2));
+        operator.changeRole(Role.OPERATOR);
+        return operator;
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void isStaffedByTheTechniciansOfItsPickUpOrReturnHub() {
+        Station cityPark = Station.accessible("City Park", new GeoPoint(40.64, -8.66), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        marginal.addTechnician(operator("bruno@valeclaro.test"));
+        cityPark.addTechnician(operator("marta@valeclaro.test"));
+        AccessibleBooking booking = new AccessibleBooking("helena", handbike, cityPark, marginal,
+                TEN, NOON, PRICE, CREATED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
+
+        assertThat(booking.isStaffedBy("marta@valeclaro.test")).isTrue();
+        assertThat(booking.isStaffedBy("bruno@valeclaro.test")).isTrue();
+        assertThat(booking.isStaffedBy("sofia@valeclaro.test")).isFalse();
     }
 }

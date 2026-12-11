@@ -20,6 +20,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -70,6 +72,13 @@ public class Station {
     @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false)
     private Set<VehicleType> allowedTypes = new HashSet<>();
+
+    /** Operators who staff this accessible hub as its technicians (US-17, US-18). */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "station_technicians",
+            joinColumns = @JoinColumn(name = "station_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    private Set<User> technicians = new HashSet<>();
 
     @Version
     private Long version;
@@ -179,6 +188,26 @@ public class Station {
                     .collect(Collectors.toCollection(() -> EnumSet.noneOf(VehicleType.class))));
         }
         return Collections.unmodifiableSet(EnumSet.copyOf(allowedTypes));
+    }
+
+    public Set<User> getTechnicians() {
+        return Collections.unmodifiableSet(technicians);
+    }
+
+    /** Whether the account with this email is one of this hub's technicians. */
+    public boolean isStaffedBy(String email) {
+        return technicians.stream().anyMatch(technician -> technician.getEmail().equals(email));
+    }
+
+    /** Adds a technician; the caller checks the rules first. Adding twice changes nothing. */
+    public void addTechnician(User technician) {
+        if (!isStaffedBy(technician.getEmail())) {
+            technicians.add(technician);
+        }
+    }
+
+    public void removeTechnician(User technician) {
+        technicians.removeIf(staff -> staff.getEmail().equals(technician.getEmail()));
     }
 
     /** Applies the client manager's rules of use (BR18); the caller checks them first. */

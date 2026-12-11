@@ -211,6 +211,24 @@ class WebUiControllerTest {
                 .contains("aria-live=\"polite\" data-summary", "<dialog class=\"dialog\"");
     }
 
+    /** US-17: the passenger fields are labelled and the privacy of health data is stated. */
+    @Test
+    @Requirement("FM-35")
+    void accessiblePageHasLabelledPassengerFields() throws Exception {
+        String html = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("for=\"booking-passenger\"", "for=\"booking-wheelchair\"",
+                        "for=\"booking-notes\"")
+                .contains("aria-describedby=\"booking-passenger-error\"",
+                        "aria-describedby=\"booking-needs-error\"",
+                        "aria-describedby=\"booking-privacy\"")
+                .contains("Support needs (choose at least one)", "data-need-template")
+                .contains("Only the technicians of the pick-up");
+    }
+
     @Test
     @Requirement("FM-34")
     void navigationLinksToTheAccessiblePageAndMarksItOnlyThere() throws Exception {

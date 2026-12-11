@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
@@ -67,7 +68,7 @@ class AccessibleBookingPaymentServiceTest {
         Vehicle handbike = new Vehicle("HB-01", VehicleType.HANDBIKE, 95, marginal);
         booking = new AccessibleBooking(USERNAME, handbike, marginal, marginal,
                 Instant.parse("2026-12-12T10:00:00Z"), Instant.parse("2026-12-12T11:30:00Z"),
-                PRICE, BOOKED_AT);
+                PRICE, BOOKED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
         card = new PaymentMethod(USERNAME, CARD_TOKEN, "4242");
     }
 

@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,14 +11,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.hibernate.Hibernate;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
 @DataJpaTest
@@ -99,5 +103,25 @@ class StationRepositoryIT {
 
         assertThatThrownBy(() -> stationRepository.saveAndFlush(stale))
                 .isInstanceOf(OptimisticLockingFailureException.class);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void keepsTheTechniciansOfAHub() {
+        User bruno = new User("Bruno Lopes", "bruno@valeclaro.test", "hash",
+                LocalDate.of(1994, 3, 2));
+        bruno.changeRole(Role.OPERATOR);
+        entityManager.persist(bruno);
+        Station hub = Station.accessible("Marginal Accessible Hub", VALE_CLARO_CENTRE, 6, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        hub.addTechnician(bruno);
+        Long id = stationRepository.save(hub).getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        Station found = stationRepository.findWithTechniciansById(id).orElseThrow();
+
+        assertThat(Hibernate.isInitialized(found.getTechnicians())).isTrue();
+        assertThat(found.isStaffedBy("bruno@valeclaro.test")).isTrue();
     }
 }

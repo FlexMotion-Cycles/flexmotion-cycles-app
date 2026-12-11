@@ -34,4 +34,8 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     /** A booking of its owner only, with what the response DTO shows loaded. */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
     Optional<AccessibleBooking> findByIdAndUsername(Long id, String username);
+
+    /** A booking with everything its technicians see loaded (US-17). */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
+    Optional<AccessibleBooking> findWithPassengerById(Long id);
 }

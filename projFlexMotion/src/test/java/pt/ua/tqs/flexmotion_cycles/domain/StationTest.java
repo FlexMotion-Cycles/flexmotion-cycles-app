@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 
@@ -41,5 +42,42 @@ class StationTest {
 
         assertThat(station.getDockCapacity()).isEqualTo(20);
         assertThat(station.getAllowedTypes()).containsExactly(VehicleType.CARGO_E_BIKE);
+    }
+
+    private static Station marginal() {
+        return Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+    }
+
+    private static User operator(String email) {
+        User operator = new User("Bruno Lopes", email, "hash", LocalDate.of(1994, 3, 2));
+        operator.changeRole(Role.OPERATOR);
+        return operator;
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void anOperatorStaffsAHubOnlyOnce() {
+        Station hub = marginal();
+
+        hub.addTechnician(operator("bruno@valeclaro.test"));
+        hub.addTechnician(operator("bruno@valeclaro.test"));
+
+        assertThat(hub.getTechnicians()).hasSize(1);
+        assertThat(hub.isStaffedBy("bruno@valeclaro.test")).isTrue();
+        assertThat(hub.isStaffedBy("marta@valeclaro.test")).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void aRemovedTechnicianNoLongerStaffsTheHub() {
+        Station hub = marginal();
+        hub.addTechnician(operator("bruno@valeclaro.test"));
+        hub.addTechnician(operator("marta@valeclaro.test"));
+
+        hub.removeTechnician(operator("bruno@valeclaro.test"));
+
+        assertThat(hub.isStaffedBy("bruno@valeclaro.test")).isFalse();
+        assertThat(hub.isStaffedBy("marta@valeclaro.test")).isTrue();
     }
 }
