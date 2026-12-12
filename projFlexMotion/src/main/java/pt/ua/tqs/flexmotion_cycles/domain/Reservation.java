@@ -52,6 +52,12 @@ public class Reservation {
     @Column(nullable = false, precision = MONEY_PRECISION, scale = MONEY_SCALE)
     private BigDecimal fee;
 
+    /** Code of the e-bike held before the last move (BR23); null if never moved. */
+    private String reallocatedFrom;
+
+    /** When the reservation was last moved or cancelled because its e-bike became unavailable. */
+    private Instant reallocatedAt;
+
     /** Optimistic locking: the expiry job and an unlock cannot both change the reservation. */
     @Version
     private Long version;
@@ -93,6 +99,38 @@ public class Reservation {
         status = ReservationStatus.EXPIRED;
     }
 
+    /**
+     * BR23: the e-bike became unavailable, so the reservation holds another one of the same type
+     * until the same time (BR5). Once the hold has ended it can only expire.
+     */
+    public void moveTo(Vehicle replacement, Instant at) {
+        requireHeldAt(at);
+        if (replacement.getType() != vehicle.getType()) {
+            throw new IllegalArgumentException("Reservation " + id + " holds a "
+                    + vehicle.getType() + ", not a " + replacement.getType());
+        }
+        reallocatedFrom = vehicle.getCode();
+        reallocatedAt = at;
+        vehicle = replacement;
+    }
+
+    /**
+     * BR23: ACTIVE → CANCELLED, when no e-bike can replace the unavailable one. The fee is never
+     * charged (BR6 applies to expired reservations only).
+     */
+    public void cancel(Instant at) {
+        requireHeldAt(at);
+        reallocatedAt = at;
+        status = ReservationStatus.CANCELLED;
+    }
+
+    private void requireHeldAt(Instant at) {
+        requireActive();
+        if (isDueAt(at)) {
+            throw new IllegalStateException("Reservation " + id + " expired at " + expiresAt);
+        }
+    }
+
     private void requireActive() {
         if (status != ReservationStatus.ACTIVE) {
             throw new IllegalStateException("Reservation " + id + " is " + status + ", not ACTIVE");
@@ -125,5 +163,13 @@ public class Reservation {
 
     public BigDecimal getFee() {
         return fee;
+    }
+
+    public String getReallocatedFrom() {
+        return reallocatedFrom;
+    }
+
+    public Instant getReallocatedAt() {
+        return reallocatedAt;
     }
 }

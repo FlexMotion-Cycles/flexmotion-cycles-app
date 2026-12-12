@@ -87,6 +87,12 @@ public class AccessibleBooking {
             inverseJoinColumns = @JoinColumn(name = "support_need_id"))
     private Set<SupportNeed> supportNeeds = new HashSet<>();
 
+    /** Code of the vehicle the booking had before its last move (BR23); null if never moved. */
+    private String reallocatedFrom;
+
+    /** When the booking was last moved or cancelled because its vehicle became unavailable. */
+    private Instant reallocatedAt;
+
     /** Optimistic locking: the booking and later hub operations cannot both change it. */
     @Version
     private Long version;
@@ -129,6 +135,34 @@ public class AccessibleBooking {
     /** Whether the account is a technician of the pick-up or the return hub (US-17). */
     public boolean isStaffedBy(String email) {
         return pickupStation.isStaffedBy(email) || returnStation.isStaffedBy(email);
+    }
+
+    /**
+     * BR23: its vehicle became unavailable, so the booking keeps its window, hubs and price on
+     * another vehicle. A vehicle of another type is never chosen.
+     */
+    public void moveTo(Vehicle replacement, Instant at) {
+        requireConfirmed();
+        if (replacement.getType() != vehicle.getType()) {
+            throw new IllegalArgumentException("Booking " + id + " needs a " + vehicle.getType()
+                    + ", not a " + replacement.getType());
+        }
+        reallocatedFrom = vehicle.getCode();
+        reallocatedAt = Objects.requireNonNull(at, "at");
+        vehicle = replacement;
+    }
+
+    /** BR23: CONFIRMED → CANCELLED, when no vehicle can replace its unavailable one. */
+    public void cancel(Instant at) {
+        requireConfirmed();
+        reallocatedAt = Objects.requireNonNull(at, "at");
+        status = BookingStatus.CANCELLED;
+    }
+
+    private void requireConfirmed() {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not CONFIRMED");
+        }
     }
 
     public Long getId() {
@@ -185,5 +219,13 @@ public class AccessibleBooking {
 
     public Set<SupportNeed> getSupportNeeds() {
         return Collections.unmodifiableSet(supportNeeds);
+    }
+
+    public String getReallocatedFrom() {
+        return reallocatedFrom;
+    }
+
+    public Instant getReallocatedAt() {
+        return reallocatedAt;
     }
 }

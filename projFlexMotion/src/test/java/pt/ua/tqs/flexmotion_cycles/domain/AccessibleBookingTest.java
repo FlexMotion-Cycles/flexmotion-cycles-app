@@ -132,4 +132,46 @@ class AccessibleBookingTest {
         assertThat(booking.isStaffedBy("bruno@valeclaro.test")).isTrue();
         assertThat(booking.isStaffedBy("sofia@valeclaro.test")).isFalse();
     }
+
+    @Test
+    @Requirement("FM-24")
+    void aBookingMovesToAVehicleOfTheSameTypeAndRemembersTheOldOne() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        Vehicle replacement = new Vehicle("HB-02", VehicleType.HANDBIKE, 90, marginal);
+
+        booking.moveTo(replacement, CREATED_AT);
+
+        assertThat(booking.getVehicle()).isSameAs(replacement);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.getReallocatedFrom()).isEqualTo("HB-01");
+        assertThat(booking.getReallocatedAt()).isEqualTo(CREATED_AT);
+    }
+
+    @Test
+    @Requirement("FM-24")
+    void aBookingNeverMovesToAVehicleOfAnotherType() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        Vehicle tricycle = new Vehicle("AT-01", VehicleType.ADAPTED_TRICYCLE, 90, marginal);
+
+        assertThatThrownBy(() -> booking.moveTo(tricycle, CREATED_AT))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(booking.getVehicle()).isSameAs(handbike);
+    }
+
+    /** A cancelled booking is final, so its price can only be refunded once (BR23). */
+    @Test
+    @Requirement("FM-24")
+    void aCancelledBookingCannotBeMovedOrCancelledAgain() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        Vehicle replacement = new Vehicle("HB-02", VehicleType.HANDBIKE, 90, marginal);
+
+        booking.cancel(CREATED_AT);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getReallocatedAt()).isEqualTo(CREATED_AT);
+        assertThatThrownBy(() -> booking.moveTo(replacement, CREATED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> booking.cancel(CREATED_AT))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
