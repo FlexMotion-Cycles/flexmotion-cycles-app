@@ -12,8 +12,8 @@ Feature: Reallocate bookings
       And an available "HANDBIKE" "HB-04" at "Marginal"
       And the support need "Pedals with the arms only" gives access to "HANDBIKE"
       And Helena is logged in with a linked card that the payment sandbox accepts
-      And Sofia is logged in as an operator
       And the time is "2026-12-14T08:30:00Z"
+      And Sofia is logged in as an operator
       And Helena chooses "HB-04" on "2026-12-16" from "15:00" to "16:30" returning at "Marginal"
       And Helena booked it for "António Sousa" with the support needs "Pedals with the arms only"
 
