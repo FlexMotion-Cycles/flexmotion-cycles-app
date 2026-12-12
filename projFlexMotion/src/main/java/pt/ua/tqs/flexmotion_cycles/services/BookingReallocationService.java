@@ -16,19 +16,23 @@ import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 
 /**
  * BR23: when a vehicle becomes unavailable, each of its bookings moves to another vehicle of the
- * same type at the same station; if there is none, the booking is cancelled.
+ * same type at the same station; if there is none, the booking is cancelled and its price
+ * refunded.
  */
 @Service
 public class BookingReallocationService {
 
     private final AccessibleBookingRepository bookingRepository;
     private final VehicleRepository vehicleRepository;
+    private final AccessibleBookingPaymentService bookingPayments;
     private final Clock clock;
 
     public BookingReallocationService(AccessibleBookingRepository bookingRepository,
-            VehicleRepository vehicleRepository, Clock clock) {
+            VehicleRepository vehicleRepository, AccessibleBookingPaymentService bookingPayments,
+            Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
+        this.bookingPayments = bookingPayments;
         this.clock = clock;
     }
 
@@ -47,7 +51,10 @@ public class BookingReallocationService {
     private void reallocate(AccessibleBooking booking, Vehicle unavailable, Instant now) {
         replacementFor(booking, unavailable).ifPresentOrElse(
                 replacement -> booking.moveTo(replacement, now),
-                () -> booking.cancel(now));
+                () -> {
+                    booking.cancel(now);
+                    bookingPayments.refundAfterCommit(booking);
+                });
     }
 
     /**

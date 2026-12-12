@@ -3,6 +3,8 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -41,6 +43,8 @@ class BookingReallocationServiceTest {
     private AccessibleBookingRepository bookingRepository;
     @Mock
     private VehicleRepository vehicleRepository;
+    @Mock
+    private AccessibleBookingPaymentService bookingPayments;
 
     private BookingReallocationService service;
     private Station marginal;
@@ -50,7 +54,7 @@ class BookingReallocationServiceTest {
     @BeforeEach
     void setUp() {
         service = new BookingReallocationService(bookingRepository, vehicleRepository,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                bookingPayments, Clock.fixed(NOW, ZoneOffset.UTC));
         marginal = hub("Marginal");
         Station cityPark = hub("City Park");
         removed = handbikeAt("HB-04", marginal);
@@ -74,6 +78,7 @@ class BookingReallocationServiceTest {
 
         assertThat(booking.getVehicle()).isSameAs(locked);
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        verifyNoInteractions(bookingPayments);
     }
 
     /** BR21: 11:59-13:00 after 10:00-12:00 is refused, so a busy replacement is skipped. */
@@ -104,6 +109,7 @@ class BookingReallocationServiceTest {
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
         assertThat(booking.getVehicle()).isSameAs(removed);
         assertThat(booking.getReallocatedAt()).isEqualTo(NOW);
+        verify(bookingPayments).refundAfterCommit(booking);
     }
 
     private void replacementsAre(Vehicle... candidates) {

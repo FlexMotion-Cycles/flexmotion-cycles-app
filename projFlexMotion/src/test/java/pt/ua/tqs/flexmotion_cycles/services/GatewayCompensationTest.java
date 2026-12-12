@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -82,6 +83,32 @@ class GatewayCompensationTest {
 
         assertThat(TransactionSynchronizationManager.isSynchronizationActive()).isFalse();
         verifyNoInteractions(paymentPort);
+    }
+
+    @Test
+    @Requirement("FM-24")
+    void aCommitRunsTheOperationRegisteredForIt() {
+        Runnable operation = mock(Runnable.class);
+        TransactionSynchronizationManager.initSynchronization();
+        compensation.afterCommit(operation);
+        verifyNoInteractions(operation);
+
+        completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
+
+        verify(operation).run();
+    }
+
+    /** BR23: a cancellation that rolled back is never refunded. */
+    @Test
+    @Requirement("FM-24")
+    void aRollbackSkipsTheOperationRegisteredForTheCommit() {
+        Runnable operation = mock(Runnable.class);
+        TransactionSynchronizationManager.initSynchronization();
+        compensation.afterCommit(operation);
+
+        completeTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        verifyNoInteractions(operation);
     }
 
     /** Simulates the end of the surrounding transaction, as Spring does after commit/rollback. */
