@@ -74,6 +74,15 @@ public class VehicleService {
     }
 
     /**
+     * Withdraws a vehicle from the fleet for good (US-04, C6): only from AVAILABLE or
+     * MAINTENANCE, and its bookings are reallocated (BR23).
+     */
+    @Transactional
+    public Vehicle remove(Long id) {
+        return changeState(id, VehicleState.REMOVED);
+    }
+
+    /**
      * Takes an AVAILABLE vehicle out of service: it moves to MAINTENANCE (US-04) and its
      * bookings are reallocated (BR23).
      */

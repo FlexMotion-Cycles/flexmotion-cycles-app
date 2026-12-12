@@ -45,6 +45,8 @@ class RoleAccessIT {
                 Role.OPERATOR),
         ACTIVATE_VEHICLE(HttpMethod.PATCH, "/api/vehicles/" + ANY_ID + "/activate",
                 Role.OPERATOR),
+        REMOVE_VEHICLE(HttpMethod.PATCH, "/api/vehicles/" + ANY_ID + "/remove",
+                Role.OPERATOR),
         UNLOCK_VEHICLE(HttpMethod.POST, "/api/trips", Role.END_USER),
         VIEW_TRIP(HttpMethod.GET, "/api/trips/" + ANY_ID, Role.END_USER),
         RESERVE_VEHICLE(HttpMethod.POST, "/api/reservations", Role.END_USER),
