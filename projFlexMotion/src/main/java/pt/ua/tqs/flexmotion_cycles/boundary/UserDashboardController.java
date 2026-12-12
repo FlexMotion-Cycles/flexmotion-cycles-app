@@ -44,4 +44,11 @@ public class UserDashboardController {
                 .map(ReservationSummaryDto::from)
                 .toList();
     }
+
+    @GetMapping("/accessible-bookings")
+    public List<AccessibleBookingSummaryDto> getAccessibleBookings(Principal principal) {
+        return dashboardService.accessibleBookings(principal.getName()).stream()
+                .map(AccessibleBookingSummaryDto::from)
+                .toList();
+    }
 }

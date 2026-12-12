@@ -12,8 +12,8 @@
     <section class="page-hero container dashboard-hero">
         <p class="eyebrow" data-animate="enter">My account</p>
         <h1 class="page-hero__title" data-animate="enter">My dashboard</h1>
-        <p class="lead" data-animate="enter">Your trip in progress, your past trips and
-            reservations, and what you still owe.</p>
+        <p class="lead" data-animate="enter">Your trip in progress, your past trips,
+            reservations and accessible bookings, and what you still owe.</p>
     </section>
 
     <!--/* Filled in by js/pages/dashboard.js from the REST API (US-13). */-->
@@ -45,6 +45,13 @@
         <section class="dashboard__section" aria-labelledby="reservations-title">
             <h2 id="reservations-title">Reservations</h2>
             <div class="dashboard-table" aria-busy="true" data-reservations>
+                <div class="skeleton dashboard-skeleton"></div>
+            </div>
+        </section>
+
+        <section class="dashboard__section" aria-labelledby="bookings-title">
+            <h2 id="bookings-title">Accessible bookings</h2>
+            <div class="dashboard-table" aria-busy="true" data-bookings>
                 <div class="skeleton dashboard-skeleton"></div>
             </div>
         </section>

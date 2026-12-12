@@ -1,4 +1,5 @@
-/* My dashboard (US-13): trip in progress, past trips and reservations, pending payments. */
+/* My dashboard (US-13): trip in progress, past trips, reservations and accessible bookings,
+   pending payments. */
 
 .dashboard-hero {
     padding-bottom: var(--space-6);
@@ -129,4 +130,18 @@
 
 .dashboard-table__table tr.is-pending td:first-child {
     box-shadow: inset 4px 0 0 var(--color-danger);
+}
+
+/* BR23: a booking or reservation that was moved or cancelled stands out; its note says why. */
+.dashboard-table__table tr.is-changed td:first-child {
+    box-shadow: inset 4px 0 0 var(--color-warning);
+}
+
+.dashboard-note {
+    display: block;
+    max-width: 22rem;
+    margin-top: var(--space-1);
+    white-space: normal;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
 }

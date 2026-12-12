@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
@@ -47,6 +48,9 @@ class BatterySwapTaskServiceTest {
     private static final String BRUNO = "bruno@valeclaro.test";
 
     @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
     private BatterySwapTaskRepository batterySwapTaskRepository;
 
     @Mock
@@ -64,7 +68,7 @@ class BatterySwapTaskServiceTest {
     void setUp() {
         service = new BatterySwapTaskService(batterySwapTaskRepository,
                 maintenanceTicketRepository, vehicleRepository, userRepository,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), new VehicleUnavailability(eventPublisher));
     }
 
     // ---------- Telemetry: opening the task (BR15) ----------
