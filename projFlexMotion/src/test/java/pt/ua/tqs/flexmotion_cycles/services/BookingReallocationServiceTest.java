@@ -87,14 +87,14 @@ class BookingReallocationServiceTest {
     void movesTheBookingToAReplacementAtItsPickUpHubReadWithALock() {
         helenaBookedTheRemovedHandbike();
         Vehicle candidate = handbikeAt("HB-02", marginal);
-        Vehicle locked = handbikeAt("HB-02", marginal);
         replacementsAre(candidate);
         overlaps(candidate, false);
-        when(vehicleRepository.findLockedByCode("HB-02")).thenReturn(Optional.of(locked));
+        when(vehicleRepository.lockForChange(candidate)).thenReturn(candidate);
 
         service.onVehicleUnavailable(new VehicleUnavailableEvent(removed));
 
-        assertThat(booking.getVehicle()).isSameAs(locked);
+        verify(vehicleRepository).lockForChange(candidate);
+        assertThat(booking.getVehicle()).isSameAs(candidate);
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         verifyNoInteractions(bookingPayments);
     }
@@ -109,7 +109,7 @@ class BookingReallocationServiceTest {
         replacementsAre(busy, free);
         overlaps(busy, true);
         overlaps(free, false);
-        when(vehicleRepository.findLockedByCode("HB-03")).thenReturn(Optional.of(free));
+        when(vehicleRepository.lockForChange(free)).thenReturn(free);
 
         service.onVehicleUnavailable(new VehicleUnavailableEvent(removed));
 
@@ -139,15 +139,15 @@ class BookingReallocationServiceTest {
         Vehicle reserved = reservedEBikeAt("EB-01", central);
         Reservation reservation = inesReserved(reserved, NOW.minus(Duration.ofMinutes(5)));
         Vehicle candidate = eBikeAt("EB-02", central);
-        Vehicle locked = eBikeAt("EB-02", central);
         eBikeReplacementsAre(reserved, candidate);
         when(eligibility.isEligible(candidate)).thenReturn(true);
-        when(vehicleRepository.findLockedByCode("EB-02")).thenReturn(Optional.of(locked));
+        when(vehicleRepository.lockForChange(candidate)).thenReturn(candidate);
 
         service.onVehicleUnavailable(new VehicleUnavailableEvent(reserved));
 
-        assertThat(reservation.getVehicle()).isSameAs(locked);
-        assertThat(locked.getState()).isEqualTo(VehicleState.RESERVED);
+        verify(vehicleRepository).lockForChange(candidate);
+        assertThat(reservation.getVehicle()).isSameAs(candidate);
+        assertThat(candidate.getState()).isEqualTo(VehicleState.RESERVED);
         assertThat(reserved.getState()).isEqualTo(VehicleState.AVAILABLE);
     }
 

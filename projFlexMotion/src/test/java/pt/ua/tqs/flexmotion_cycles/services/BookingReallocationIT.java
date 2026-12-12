@@ -1,10 +1,12 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -13,8 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,6 +38,7 @@ import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
@@ -52,7 +57,9 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 class BookingReallocationIT {
 
     private static final String INES = TestAccounts.INES;
+    private static final String RUI = "rui@valeclaro.test";
     private static final String CODE = "HB-04";
+    private static final String REPLACEMENT = "HB-02";
     /** Bookings start in the future and the test runs with the real clock. */
     private static final int DAYS_AHEAD = 7;
 
@@ -71,9 +78,10 @@ class BookingReallocationIT {
     private final FakePaymentAdapter payments;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final TransactionTemplate concurrentTransaction;
     private final TestAccounts accounts;
 
-    private Long hubId;
+    private Station marginal;
     private Long handbikeId;
     private PassengerDetails passenger;
 
@@ -103,6 +111,9 @@ class BookingReallocationIT {
         this.payments = payments;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.concurrentTransaction = new TransactionTemplate(transactionManager);
+        concurrentTransaction.setPropagationBehavior(
+                TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.accounts = new TestAccounts(userRepository, tokenService);
     }
 
@@ -115,17 +126,19 @@ class BookingReallocationIT {
         maintenanceTicketRepository.deleteAll();
         vehicleRepository.deleteAll();
         stationRepository.deleteAll();
-        Station marginal = stationRepository.save(Station.accessible("Marginal",
+        marginal = stationRepository.save(Station.accessible("Marginal",
                 new GeoPoint(40.64, -8.65), 4, true, LocalTime.of(9, 0), LocalTime.of(18, 0)));
-        hubId = marginal.getId();
         handbikeId = vehicleRepository.save(
                 new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal)).getId();
         Long needId =
                 TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE).getId();
         passenger = new PassengerDetails(TestPassengers.PASSENGER_NAME, true, Set.of(needId),
                 null);
+        // Booking needs a verified email and a linked card (BR2).
         accounts.endUser(INES);
+        accounts.endUser(RUI);
         paymentMethodService.link(INES, FakePaymentAdapter.APPROVED_CARD);
+        paymentMethodService.link(RUI, FakePaymentAdapter.APPROVED_CARD);
     }
 
     /** Other ITs delete vehicles and stations but not accessible bookings. */
@@ -145,9 +158,7 @@ class BookingReallocationIT {
     @Test
     @Requirement("FM-24")
     void aRolledBackDeactivationKeepsTheBookingAndRefundsNothing() {
-        LocalDate day = LocalDate.now(clock).plusDays(DAYS_AHEAD);
-        bookingService.book(INES, CODE, hubId, day, LocalTime.of(10, 0), LocalTime.of(11, 30),
-                passenger);
+        book(INES, CODE, LocalTime.of(10, 0), LocalTime.of(11, 30));
 
         transaction.executeWithoutResult(status -> {
             vehicleService.deactivate(handbikeId);
@@ -161,5 +172,57 @@ class BookingReallocationIT {
         assertThat(vehicleRepository.findById(handbikeId).orElseThrow().getState())
                 .isEqualTo(VehicleState.AVAILABLE);
         assertThat(payments.refundedCharges()).isEmpty();
+    }
+
+    /**
+     * The removal moves Ines's booking to HB-02 and locks it, and commits first, so Rui's
+     * concurrent booking of HB-02 for an overlapping window fails and is refunded: HB-02 never
+     * holds two overlapping bookings (BR21).
+     */
+    @Test
+    @Requirement("FM-24")
+    void aConcurrentBookingOfTheReplacementLosesToTheReallocation() {
+        vehicleRepository.save(new Vehicle(REPLACEMENT, VehicleType.HANDBIKE, 95, marginal));
+        book(INES, CODE, LocalTime.of(10, 0), LocalTime.of(11, 30));
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(first -> {
+            book(RUI, REPLACEMENT, LocalTime.of(11, 0), LocalTime.of(12, 30));
+            concurrentTransaction.executeWithoutResult(
+                    second -> vehicleService.remove(handbikeId));
+        })).isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(confirmedBookingsOf(REPLACEMENT)).extracting(AccessibleBooking::getUsername)
+                .containsExactly(INES);
+        assertThat(payments.refundedCharges()).hasSize(1);
+    }
+
+    /**
+     * The removal commits first, so a concurrent booking of the removed vehicle fails and is
+     * refunded: no booking is left on a vehicle that was removed without reallocating it.
+     */
+    @Test
+    @Requirement("FM-24")
+    void aConcurrentBookingOfTheRemovedVehicleLosesToTheRemoval() {
+        assertThatThrownBy(() -> transaction.executeWithoutResult(first -> {
+            book(RUI, CODE, LocalTime.of(10, 0), LocalTime.of(11, 30));
+            concurrentTransaction.executeWithoutResult(
+                    second -> vehicleService.remove(handbikeId));
+        })).isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(bookingRepository.findAll()).isEmpty();
+        assertThat(vehicleRepository.findById(handbikeId).orElseThrow().getState())
+                .isEqualTo(VehicleState.REMOVED);
+        assertThat(payments.refundedCharges()).hasSize(1);
+    }
+
+    private void book(String username, String code, LocalTime start, LocalTime end) {
+        bookingService.book(username, code, marginal.getId(),
+                LocalDate.now(clock).plusDays(DAYS_AHEAD), start, end, passenger);
+    }
+
+    private List<AccessibleBooking> confirmedBookingsOf(String code) {
+        return bookingRepository.findByVehicleAndStatusAndEndsAtAfterOrderByStartsAtAsc(
+                vehicleRepository.findByCode(code).orElseThrow(), BookingStatus.CONFIRMED,
+                clock.instant());
     }
 }

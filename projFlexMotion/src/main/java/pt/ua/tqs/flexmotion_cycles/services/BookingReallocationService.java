@@ -123,8 +123,11 @@ public class BookingReallocationService {
                 .map(this::locked);
     }
 
-    /** Read with an optimistic lock, so a concurrent reservation or booking cannot also take it. */
+    /**
+     * Locked so a concurrent reservation or booking of it fails (optimistic locking). The
+     * candidate is already loaded by the search, so a query with a lock mode would not lock it.
+     */
     private Vehicle locked(Vehicle candidate) {
-        return vehicleRepository.findLockedByCode(candidate.getCode()).orElseThrow();
+        return vehicleRepository.lockForChange(candidate);
     }
 }
