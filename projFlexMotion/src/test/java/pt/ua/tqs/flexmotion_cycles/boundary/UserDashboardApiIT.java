@@ -3,6 +3,7 @@ package pt.ua.tqs.flexmotion_cycles.boundary;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 
 import static org.hamcrest.Matchers.comparesEqualTo;
 import static org.hamcrest.Matchers.equalTo;
@@ -22,18 +23,25 @@ import io.restassured.http.ContentType;
 import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.ValidatableResponse;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
+import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -57,6 +65,8 @@ class UserDashboardApiIT {
     private final ReservationRepository reservationRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final AccessibleBookingRepository accessibleBookingRepository;
+    private final SupportNeedRepository supportNeedRepository;
     private final FakeTelemetryAdapter telemetry;
     private final FakePaymentAdapter payments;
     private final TestAccounts accounts;
@@ -69,7 +79,8 @@ class UserDashboardApiIT {
             MaintenanceTicketRepository maintenanceTicketRepository,
             TripRepository tripRepository, ReservationRepository reservationRepository,
             PaymentRepository paymentRepository, PaymentMethodRepository paymentMethodRepository,
-            FakeTelemetryAdapter telemetry, FakePaymentAdapter payments,
+            AccessibleBookingRepository accessibleBookingRepository,
+            SupportNeedRepository supportNeedRepository, FakeTelemetryAdapter telemetry, FakePaymentAdapter payments,
             UserRepository userRepository, TokenService tokenService,
             @Value("${local.server.port}") int port) {
         this.stationRepository = stationRepository;
@@ -79,6 +90,8 @@ class UserDashboardApiIT {
         this.reservationRepository = reservationRepository;
         this.paymentRepository = paymentRepository;
         this.paymentMethodRepository = paymentMethodRepository;
+        this.accessibleBookingRepository = accessibleBookingRepository;
+        this.supportNeedRepository = supportNeedRepository;
         this.telemetry = telemetry;
         this.payments = payments;
         this.accounts = new TestAccounts(userRepository, tokenService);
@@ -88,6 +101,8 @@ class UserDashboardApiIT {
     @BeforeEach
     void setUp() {
         paymentRepository.deleteAll();
+        accessibleBookingRepository.deleteAll();
+        TestPassengers.deleteSavedNeeds(supportNeedRepository);
         paymentMethodRepository.deleteAll();
         tripRepository.deleteAll();
         reservationRepository.deleteAll();
@@ -163,6 +178,43 @@ class UserDashboardApiIT {
         dashboard(INES, "/api/trips").statusCode(200).body("size()", equalTo(1));
     }
 
+
+    /** Until notifications exist, the dashboard shows a moved or cancelled booking (BR23). */
+    @Test
+    @Requirement("FM-24")
+    void theOwnerSeesHerBookingMovedAndCancelledWithItsRefundPending() {
+        bookingMovedFromHb04ToHb02AndCancelled(INES);
+
+        dashboard(INES, "/api/accessible-bookings").statusCode(200)
+                .body("size()", equalTo(1))
+                .body("[0].booking.vehicleCode", equalTo("HB-02"))
+                .body("[0].booking.reallocatedFrom", equalTo("HB-04"))
+                .body("[0].booking.status", equalTo("CANCELLED"))
+                .body("[0].paymentStatus", equalTo("CAPTURED"))
+                .body("[0].refundPending", equalTo(true));
+        dashboard(RUI, "/api/accessible-bookings").statusCode(200)
+                .body("size()", equalTo(0));
+    }
+
+    private void bookingMovedFromHb04ToHb02AndCancelled(String email) {
+        Station hub = stationRepository.save(Station.accessible("Marginal",
+                new GeoPoint(40.64, -8.65), 4, true, LocalTime.of(9, 0), LocalTime.of(18, 0)));
+        Vehicle removed = vehicleRepository.save(new Vehicle("HB-04", VehicleType.HANDBIKE, 90,
+                hub));
+        Vehicle replacement = vehicleRepository.save(
+                new Vehicle("HB-02", VehicleType.HANDBIKE, 90, hub));
+        AccessibleBooking booking = new AccessibleBooking(email, removed, hub, hub,
+                OPENED_AT.plus(Duration.ofDays(2)), OPENED_AT.plus(Duration.ofDays(2).plusHours(1)),
+                new BigDecimal("5.00"), OPENED_AT, TestPassengers.passengerWith(
+                        TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE)));
+        booking.moveTo(replacement, OPENED_AT.plus(Duration.ofDays(1)));
+        booking.cancel(OPENED_AT.plus(Duration.ofDays(1).plusHours(1)));
+        booking = accessibleBookingRepository.save(booking);
+        Payment payment = new Payment(PaymentType.ACCESSIBLE_BOOKING, booking.getPrice(),
+                paymentMethodRepository.findAll().getFirst(), booking, OPENED_AT);
+        payment.markCaptured("pi_booking");
+        paymentRepository.save(payment);
+    }
 
     private void rideAndDock(String vehicleCode) {
         unlock(vehicleCode).statusCode(202);

@@ -42,4 +42,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /** All the payments of the user's reservations (fees of expired ones, BR6), for US-13. */
     List<Payment> findByReservationUsername(String username);
+
+    /** The payments of the user's accessible bookings (BR20), refunded or not (BR23). */
+    List<Payment> findByAccessibleBookingUsername(String username);
 }

@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
@@ -22,7 +23,11 @@ import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripCost;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 
-/** US-13: the end user's trip in progress, past trips and reservations, and what is owed. */
+/**
+ * US-13: the end user's trip in progress, past trips, reservations and accessible bookings, and
+ * what is owed. Until notifications exist, this is where a booking moved or cancelled because
+ * its vehicle became unavailable is shown (BR23).
+ */
 @Service
 public class UserDashboardService {
 
@@ -31,15 +36,18 @@ public class UserDashboardService {
 
     private final TripRepository tripRepository;
     private final ReservationRepository reservationRepository;
+    private final AccessibleBookingRepository accessibleBookingRepository;
     private final PaymentRepository paymentRepository;
     private final TripCostCalculator costCalculator;
     private final Clock clock;
 
     public UserDashboardService(TripRepository tripRepository,
-            ReservationRepository reservationRepository, PaymentRepository paymentRepository,
-            TripCostCalculator costCalculator, Clock clock) {
+            ReservationRepository reservationRepository,
+            AccessibleBookingRepository accessibleBookingRepository,
+            PaymentRepository paymentRepository, TripCostCalculator costCalculator, Clock clock) {
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
+        this.accessibleBookingRepository = accessibleBookingRepository;
         this.paymentRepository = paymentRepository;
         this.costCalculator = costCalculator;
         this.clock = clock;
@@ -78,6 +86,19 @@ public class UserDashboardService {
         return reservationRepository.findByUsernameOrderByCreatedAtDesc(username).stream()
                 .map(reservation -> new ReservationSummary(reservation, pendingOf(
                         paymentsByReservation.getOrDefault(reservation.getId(), List.of()))))
+                .toList();
+    }
+
+    /** The user's accessible bookings, latest first, each with the status of its payment. */
+    @Transactional(readOnly = true)
+    public List<AccessibleBookingSummary> accessibleBookings(String username) {
+        Map<Long, PaymentStatus> paymentByBooking = paymentRepository
+                .findByAccessibleBookingUsername(username).stream()
+                .collect(Collectors.toMap(payment -> payment.getAccessibleBooking().getId(),
+                        Payment::getStatus));
+        return accessibleBookingRepository.findByUsernameOrderByStartsAtDesc(username).stream()
+                .map(booking -> new AccessibleBookingSummary(booking,
+                        paymentByBooking.get(booking.getId())))
                 .toList();
     }
 

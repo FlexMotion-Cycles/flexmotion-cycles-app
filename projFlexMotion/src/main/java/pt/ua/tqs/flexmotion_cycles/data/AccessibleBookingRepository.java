@@ -43,6 +43,10 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
     Optional<AccessibleBooking> findByIdAndUsername(Long id, String username);
 
+    /** The user's bookings, latest first, with what the dashboard shows loaded (US-13). */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
+    List<AccessibleBooking> findByUsernameOrderByStartsAtDesc(String username);
+
     /** A booking with everything its technicians see loaded (US-17). */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
     Optional<AccessibleBooking> findWithPassengerById(Long id);

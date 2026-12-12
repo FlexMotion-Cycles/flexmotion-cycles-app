@@ -12,13 +12,15 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
  */
 public record AccessibleBookingDto(Long id, String vehicleCode, VehicleType vehicleType,
         String pickupHub, String returnHub, Instant startsAt, Instant endsAt,
-        BookingStatus status, BigDecimal price, String passengerName) {
+        BookingStatus status, BigDecimal price, String passengerName, String reallocatedFrom,
+        Instant reallocatedAt) {
 
     static AccessibleBookingDto from(AccessibleBooking booking) {
         return new AccessibleBookingDto(booking.getId(), booking.getVehicle().getCode(),
                 booking.getVehicle().getType(), booking.getPickupStation().getName(),
                 booking.getReturnStation().getName(), booking.getStartsAt(),
                 booking.getEndsAt(), booking.getStatus(), booking.getPrice(),
-                booking.getPassengerName());
+                booking.getPassengerName(), booking.getReallocatedFrom(),
+                booking.getReallocatedAt());
     }
 }
