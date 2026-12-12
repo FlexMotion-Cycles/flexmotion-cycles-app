@@ -44,6 +44,28 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     long countByStationAndStatusNotIn(Station station, Collection<VehicleStatus> statuses);
 
     /**
+     * BR23: vehicles that can take over the bookings of an unavailable one. They are of the same
+     * type, AVAILABLE at the same station, with at least the minimum battery and no OPEN ticket
+     * (BR4). The most charged come first, then by code, so the choice is always the same.
+     */
+    @Query("""
+            SELECT v FROM Vehicle v
+            WHERE v.status = pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus.AVAILABLE
+              AND v.station = :station
+              AND v.type = :type
+              AND v.batteryLevel >= :minBatteryLevel
+              AND v <> :unavailable
+              AND NOT EXISTS (
+                  SELECT t FROM MaintenanceTicket t
+                  WHERE t.vehicle = v
+                    AND t.status = pt.ua.tqs.flexmotion_cycles.domain.TicketStatus.OPEN)
+            ORDER BY v.batteryLevel DESC, v.code ASC
+            """)
+    List<Vehicle> findReplacements(@Param("station") Station station,
+            @Param("type") VehicleType type, @Param("minBatteryLevel") int minBatteryLevel,
+            @Param("unavailable") Vehicle unavailable);
+
+    /**
      * Loads the vehicle and bumps its version on commit, so two concurrent unlocks of the
      * same vehicle cannot both succeed (optimistic locking).
      */

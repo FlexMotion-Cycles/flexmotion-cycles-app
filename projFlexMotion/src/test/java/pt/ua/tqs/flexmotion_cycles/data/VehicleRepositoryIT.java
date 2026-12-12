@@ -224,6 +224,34 @@ class VehicleRepositoryIT {
         assertThat(docked).isEqualTo(2);
     }
 
+    /** BR23 + BR4: same type, same station, AVAILABLE, battery at least 20 %, no open ticket. */
+    @Test
+    @Requirement("FM-24")
+    void findsReplacementsOnlyAmongBookableVehiclesOfTheSameTypeAtTheStation() {
+        Vehicle unavailable = persistVehicle("EB-01", VehicleType.E_BIKE, 80);
+        persistVehicle("EB-02", VehicleType.E_BIKE, 20);
+        persistVehicle("EB-03", VehicleType.E_BIKE, 19);
+        persistVehicle("CB-01", VehicleType.CARGO_E_BIKE, 80);
+        entityManager.persist(new Vehicle("EB-04", VehicleType.E_BIKE, 80, riverside));
+        Vehicle ticketed = persistVehicle("EB-05", VehicleType.E_BIKE, 80);
+        entityManager.persist(new MaintenanceTicket(ticketed, TicketOrigin.STAFF,
+                Instant.parse("2026-12-14T08:00:00Z"), Duration.ofHours(48)));
+        forceStatus(persistVehicle("EB-06", VehicleType.E_BIKE, 80), VehicleStatus.MAINTENANCE);
+
+        assertThat(replacementCodesFor(unavailable)).containsExactly("EB-02");
+    }
+
+    @Test
+    @Requirement("FM-24")
+    void listsTheMostChargedReplacementFirstThenByCode() {
+        Vehicle unavailable = persistVehicle("EB-01", VehicleType.E_BIKE, 80);
+        persistVehicle("EB-04", VehicleType.E_BIKE, 60);
+        persistVehicle("EB-02", VehicleType.E_BIKE, 60);
+        persistVehicle("EB-03", VehicleType.E_BIKE, 90);
+
+        assertThat(replacementCodesFor(unavailable)).containsExactly("EB-03", "EB-02", "EB-04");
+    }
+
     private Vehicle persistVehicle(String code, VehicleType type, int batteryLevel) {
         return entityManager.persist(new Vehicle(code, type, batteryLevel, central));
     }
@@ -242,6 +270,17 @@ class VehicleRepositoryIT {
     private List<String> findEligibleCodes() {
         return vehicleRepository
                 .findAvailableWithoutOpenTicket(MIN_BATTERY_LEVEL, CONVENTIONAL_TYPES)
+                .stream()
+                .map(Vehicle::getCode)
+                .toList();
+    }
+
+    private List<String> replacementCodesFor(Vehicle unavailable) {
+        entityManager.flush();
+        Vehicle vehicle = vehicleRepository.findByCode(unavailable.getCode()).orElseThrow();
+        return vehicleRepository
+                .findReplacements(vehicle.getStation(), vehicle.getType(), MIN_BATTERY_LEVEL,
+                        vehicle)
                 .stream()
                 .map(Vehicle::getCode)
                 .toList();

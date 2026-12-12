@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -30,6 +31,13 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     boolean existsOverlapping(@Param("vehicle") Vehicle vehicle,
             @Param("statuses") Collection<BookingStatus> statuses,
             @Param("start") Instant start, @Param("end") Instant end);
+
+    /**
+     * BR23: the bookings of a vehicle in this status that end after the given time, earliest
+     * first. Bookings that are over or already cancelled are left as they are.
+     */
+    List<AccessibleBooking> findByVehicleAndStatusAndEndsAtAfterOrderByStartsAtAsc(
+            Vehicle vehicle, BookingStatus status, Instant now);
 
     /** A booking of its owner only, with what the response DTO shows loaded. */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
