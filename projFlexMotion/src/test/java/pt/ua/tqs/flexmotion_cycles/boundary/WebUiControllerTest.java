@@ -183,6 +183,16 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-24")
+    void dashboardPageHasASectionForAccessibleBookings() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<h2 id=\"bookings-title\">Accessible bookings</h2>")))
+                .andExpect(content().string(containsString("data-bookings")));
+    }
+
+    @Test
     @Requirement("FM-34")
     void accessiblePageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
         mockMvc.perform(get("/accessible"))
