@@ -9,43 +9,82 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
+import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
+import pt.ua.tqs.flexmotion_cycles.domain.ReservationStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 
 /**
- * BR23: when a vehicle becomes unavailable, each of its bookings moves to another vehicle of the
- * same type at the same station; if there is none, the booking is cancelled and its price
- * refunded.
+ * BR23: when a vehicle becomes unavailable, its reservation and each of its bookings move to
+ * another vehicle of the same type at the same station. If there is none, a reservation is
+ * cancelled without its fee and a booking is cancelled and its price refunded.
  */
 @Service
 public class BookingReallocationService {
 
     private final AccessibleBookingRepository bookingRepository;
+    private final ReservationRepository reservationRepository;
     private final VehicleRepository vehicleRepository;
     private final AccessibleBookingPaymentService bookingPayments;
+    private final ReservationService reservationService;
+    private final ConventionalVehicleEligibility eligibility;
     private final Clock clock;
+    private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public BookingReallocationService(AccessibleBookingRepository bookingRepository,
-            VehicleRepository vehicleRepository, AccessibleBookingPaymentService bookingPayments,
+            ReservationRepository reservationRepository, VehicleRepository vehicleRepository,
+            AccessibleBookingPaymentService bookingPayments,
+            ReservationService reservationService, ConventionalVehicleEligibility eligibility,
             Clock clock) {
         this.bookingRepository = bookingRepository;
+        this.reservationRepository = reservationRepository;
         this.vehicleRepository = vehicleRepository;
         this.bookingPayments = bookingPayments;
+        this.reservationService = reservationService;
+        this.eligibility = eligibility;
         this.clock = clock;
     }
 
-    /** Runs in the transaction that makes the vehicle unavailable: both commit or neither. */
+    /**
+     * Runs in the transaction that makes the vehicle unavailable: both commit or neither. A
+     * reserved vehicle is released here (RESERVED → AVAILABLE), so the caller can then move it
+     * to MAINTENANCE.
+     */
     @EventListener
     @Transactional
     public void onVehicleUnavailable(VehicleUnavailableEvent event) {
         Vehicle vehicle = event.vehicle();
         Instant now = clock.instant();
+        reservationRepository.findByVehicleAndStatus(vehicle, ReservationStatus.ACTIVE)
+                .ifPresent(reservation -> reallocate(reservation, vehicle, now));
         bookingRepository
                 .findByVehicleAndStatusAndEndsAtAfterOrderByStartsAtAsc(vehicle,
                         BookingStatus.CONFIRMED, now)
                 .forEach(booking -> reallocate(booking, vehicle, now));
+    }
+
+    /**
+     * BR23 with BR5: the reservation keeps its time limit on another e-bike, or is cancelled.
+     * Once the time limit has passed it expires as usual and its fee is due (BR6).
+     */
+    private void reallocate(Reservation reservation, Vehicle unavailable, Instant now) {
+        if (reservation.isDueAt(now)) {
+            reservationService.expireIfDue(reservation.getId());
+            return;
+        }
+        Optional<Vehicle> replacement = conventionalReplacementFor(unavailable);
+        lifecycle.apply(unavailable, VehicleState.AVAILABLE);
+        replacement.ifPresentOrElse(
+                vehicle -> {
+                    reservation.moveTo(vehicle, now);
+                    lifecycle.apply(vehicle, VehicleState.RESERVED);
+                },
+                () -> reservation.cancel(now));
     }
 
     private void reallocate(AccessibleBooking booking, Vehicle unavailable, Instant now) {
@@ -57,10 +96,20 @@ public class BookingReallocationService {
                 });
     }
 
+    /** The first e-bike of the same type at the same station that can be reserved (BR4). */
+    private Optional<Vehicle> conventionalReplacementFor(Vehicle unavailable) {
+        return vehicleRepository
+                .findReplacements(unavailable.getStation(), unavailable.getType(),
+                        BatteryRules.MIN_BATTERY_LEVEL, unavailable)
+                .stream()
+                .filter(eligibility::isEligible)
+                .findFirst()
+                .map(this::locked);
+    }
+
     /**
      * The first vehicle of the same type at the booking's pick-up hub that is bookable (BR4) and
-     * free for the booking's window (BR21). It is read with an optimistic lock, so a concurrent
-     * booking of the same vehicle cannot also succeed.
+     * free for the booking's window (BR21).
      */
     private Optional<Vehicle> replacementFor(AccessibleBooking booking, Vehicle unavailable) {
         return vehicleRepository
@@ -71,7 +120,11 @@ public class BookingReallocationService {
                         AccessibleBookingService.HOLDING, booking.getStartsAt(),
                         booking.getEndsAt()))
                 .findFirst()
-                .map(candidate -> vehicleRepository.findLockedByCode(candidate.getCode())
-                        .orElseThrow());
+                .map(this::locked);
+    }
+
+    /** Read with an optimistic lock, so a concurrent reservation or booking cannot also take it. */
+    private Vehicle locked(Vehicle candidate) {
+        return vehicleRepository.findLockedByCode(candidate.getCode()).orElseThrow();
     }
 }
