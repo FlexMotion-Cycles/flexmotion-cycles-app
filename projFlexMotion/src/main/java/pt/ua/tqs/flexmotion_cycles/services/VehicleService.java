@@ -24,14 +24,17 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final VehicleUnavailability unavailability;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public VehicleService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
-            BatterySwapTaskRepository batterySwapTaskRepository) {
+            BatterySwapTaskRepository batterySwapTaskRepository,
+            VehicleUnavailability unavailability) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.unavailability = unavailability;
     }
 
     /**
@@ -55,20 +58,30 @@ public class VehicleService {
         return vehicleRepository.save(new Vehicle(request.code(), request.type(), station));
     }
 
-    /** Moves the vehicle to the given state if the lifecycle allows it (US-04). */
+    /**
+     * Moves the vehicle to the given state if the lifecycle allows it (US-04). Out of service
+     * (MAINTENANCE or REMOVED), its bookings are reallocated (BR23).
+     */
     @Transactional
     public Vehicle changeState(Long id, VehicleState toState) {
         Vehicle vehicle = findVehicle(id);
         requireNoPendingBatterySwap(vehicle, toState);
         lifecycle.apply(vehicle, toState);
+        if (toState == VehicleState.MAINTENANCE || toState == VehicleState.REMOVED) {
+            unavailability.announce(vehicle);
+        }
         return vehicleRepository.save(vehicle);
     }
 
-    /** Takes an AVAILABLE vehicle out of service: it moves to MAINTENANCE (US-04). */
+    /**
+     * Takes an AVAILABLE vehicle out of service: it moves to MAINTENANCE (US-04) and its
+     * bookings are reallocated (BR23).
+     */
     @Transactional
     public Vehicle deactivate(Long id) {
         Vehicle vehicle = findVehicle(id);
         lifecycle.deactivate(vehicle);
+        unavailability.announce(vehicle);
         return vehicleRepository.save(vehicle);
     }
 

@@ -9,12 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -53,6 +56,9 @@ class VehicleServiceTest {
 
     @Mock
     private BatterySwapTaskRepository batterySwapTaskRepository;
+
+    @Mock
+    private VehicleUnavailability unavailability;
 
     @InjectMocks
     private VehicleService vehicleService;
@@ -136,6 +142,29 @@ class VehicleServiceTest {
     }
 
     // ---------- US-04: vehicle lifecycle ----------
+
+    @Test
+    @Requirement("FM-24")
+    void deactivatingAVehicleReallocatesItsBookings() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.AVAILABLE);
+
+        vehicleService.deactivate(VEHICLE_ID);
+
+        verify(unavailability).announce(vehicle);
+    }
+
+    @ParameterizedTest(name = "{0} -> {1} reallocates bookings: {2}")
+    @CsvSource({"AVAILABLE, MAINTENANCE, true", "MAINTENANCE, REMOVED, true",
+            "MAINTENANCE, AVAILABLE, false"})
+    @Requirement("FM-24")
+    void onlyAChangeOutOfServiceReallocatesBookings(VehicleState from, VehicleState to,
+            boolean reallocated) {
+        Vehicle vehicle = givenVehicleIn(from);
+
+        vehicleService.changeState(VEHICLE_ID, to);
+
+        verify(unavailability, times(reallocated ? 1 : 0)).announce(vehicle);
+    }
 
     private Vehicle givenVehicleIn(VehicleState state) {
         Vehicle vehicle = new Vehicle("EB-001", VehicleType.E_BIKE, null);

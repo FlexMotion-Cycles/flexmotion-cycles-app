@@ -28,24 +28,26 @@ public class BatterySwapTaskService {
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final VehicleUnavailability unavailability;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public BatterySwapTaskService(BatterySwapTaskRepository batterySwapTaskRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, UserRepository userRepository,
-            Clock clock) {
+            Clock clock, VehicleUnavailability unavailability) {
         this.batterySwapTaskRepository = batterySwapTaskRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
         this.clock = clock;
+        this.unavailability = unavailability;
     }
 
     /**
      * BR15, for the battery level telemetry just reported: below the minimum level the vehicle
-     * has one open task and, if AVAILABLE, moves to MAINTENANCE. A vehicle in use moves at the end
-     * of its trip (TripService). A RESERVED vehicle keeps its state (no such transition) and BR4
-     * already refuses its unlock. Runs in the caller's telemetry transaction.
+     * has one open task and moves to MAINTENANCE, after its reservation and bookings are
+     * reallocated (BR23). A vehicle in use moves at the end of its trip (TripService). Runs in
+     * the caller's telemetry transaction.
      */
     public void onBatteryReported(Vehicle vehicle) {
         if (vehicle.getState() == VehicleState.REMOVED
@@ -55,9 +57,7 @@ public class BatterySwapTaskService {
         if (!batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
             batterySwapTaskRepository.save(new BatterySwapTask(vehicle, clock.instant()));
         }
-        if (vehicle.getState() == VehicleState.AVAILABLE) {
-            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
-        }
+        unavailability.moveToMaintenance(vehicle);
     }
 
     /**
