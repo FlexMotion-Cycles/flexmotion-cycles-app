@@ -11,6 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyIterable;
@@ -24,6 +26,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
@@ -53,6 +56,7 @@ class DemoDataSeederTest {
     private static final String STRIPE = "stripe";
     private static final ApplicationArguments NO_ARGS = new DefaultApplicationArguments();
     private static final DemoProperties PROPERTIES = new DemoProperties(DEMO_CREDENTIAL);
+    private static final long HUB_ID = 3L;
 
     @Mock
     private StationRepository stationRepository;
@@ -223,6 +227,50 @@ class DemoDataSeederTest {
         assertThat(unstaffed.isStaffedBy("operator@demo.flexmotion.test")).isTrue();
         assertThat(staffed.getTechnicians()).containsExactly(marta);
         verify(stationRepository, never()).saveAll(anyIterable());
+    }
+
+    /** C6: the VM, seeded earlier, gets the second handbike at the demo hub (US-06). */
+    @Test
+    @Requirement("FM-24")
+    void addsASecondHandbikeToTheDemoHubOnASeededDatabase() {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        Station demoHub = demoHubWithId();
+        when(stationRepository.findByType(StationType.ACCESSIBLE)).thenReturn(List.of(demoHub));
+        when(vehicleRepository.countByStationId(HUB_ID)).thenReturn(3L);
+
+        seeder(FAKE).run(NO_ARGS);
+
+        ArgumentCaptor<Vehicle> saved = ArgumentCaptor.forClass(Vehicle.class);
+        verify(vehicleRepository).save(saved.capture());
+        assertThat(saved.getValue())
+                .extracting(Vehicle::getCode, Vehicle::getType, Vehicle::getBatteryLevel,
+                        Vehicle::getStation)
+                .containsExactly("HB-0002", VehicleType.HANDBIKE, 100, demoHub);
+    }
+
+    /** Every restart of the VM runs the seeder: no second copy, and never past capacity. */
+    @ParameterizedTest(name = "HB-0002 exists: {0}, vehicles docked: {1}")
+    @CsvSource({"true, 3", "false, 6"})
+    @Requirement("FM-24")
+    void leavesTheHubAsItIsWhenTheSecondHandbikeExistsOrTheHubIsFull(boolean exists,
+            long docked) {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        when(vehicleRepository.existsByCode("HB-0002")).thenReturn(exists);
+        if (!exists) {
+            when(stationRepository.findByType(StationType.ACCESSIBLE))
+                    .thenReturn(List.of(demoHubWithId()));
+            when(vehicleRepository.countByStationId(HUB_ID)).thenReturn(docked);
+        }
+
+        seeder(FAKE).run(NO_ARGS);
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    private static Station demoHubWithId() {
+        Station demoHub = hub("Vale Claro Accessible Hub");
+        ReflectionTestUtils.setField(demoHub, "id", HUB_ID);
+        return demoHub;
     }
 
     private static Station hub(String name) {
