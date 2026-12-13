@@ -1,8 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -10,6 +7,8 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -173,5 +172,105 @@ class AccessibleBookingTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> booking.cancel(CREATED_AT))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void startingABookingPutsItInProgressAndKeepsTheTime() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        Instant handedOver = at(LocalTime.of(10, 5));
+
+        booking.start(handedOver);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.IN_PROGRESS);
+        assertThat(booking.getStartedAt()).isEqualTo(handedOver);
+        assertThat(booking.getReturnedAt()).isNull();
+        assertThat(booking.isLate()).isFalse();
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void onlyAConfirmedBookingCanStart() {
+        AccessibleBooking started = booking(TEN, NOON);
+        started.start(TEN);
+        AccessibleBooking cancelled = booking(TEN, NOON);
+        cancelled.cancel(CREATED_AT);
+
+        assertThatThrownBy(() -> started.start(TEN)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> cancelled.start(TEN))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(cancelled.getStartedAt()).isNull();
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void returningABookingCompletesItWithTheActualTimeAndCondition() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        booking.start(TEN);
+        Instant returned = at(LocalTime.of(11, 40));
+
+        booking.complete(returned, ReturnCondition.FAULTY);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        assertThat(booking.getReturnedAt()).isEqualTo(returned);
+        assertThat(booking.getReturnCondition()).isEqualTo(ReturnCondition.FAULTY);
+    }
+
+    /** A late return is still recorded, with its actual time; on the end itself it is on time. */
+    @ParameterizedTest(name = "returned at {0} after 10:00-12:00: late {1}")
+    @CsvSource({"11:30, false", "12:00, false", "12:01, true", "13:15, true"})
+    @Requirement("FM-36")
+    void aReturnAfterTheEndOfTheWindowIsLate(LocalTime returnedAt, boolean late) {
+        AccessibleBooking booking = booking(TEN, NOON);
+        booking.start(TEN);
+
+        booking.complete(at(returnedAt), ReturnCondition.OK);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        assertThat(booking.getReturnedAt()).isEqualTo(at(returnedAt));
+        assertThat(booking.isLate()).isEqualTo(late);
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void onlyABookingInProgressCanBeReturned() {
+        AccessibleBooking confirmed = booking(TEN, NOON);
+        AccessibleBooking completed = booking(TEN, NOON);
+        completed.start(TEN);
+        completed.complete(NOON, ReturnCondition.OK);
+
+        assertThatThrownBy(() -> confirmed.complete(NOON, ReturnCondition.OK))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> completed.complete(NOON, ReturnCondition.FAULTY))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(completed.getReturnCondition()).isEqualTo(ReturnCondition.OK);
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aReturnNeedsAConditionAndCannotComeBeforeTheStart() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        booking.start(at(LocalTime.of(10, 30)));
+
+        assertThatThrownBy(() -> booking.complete(at(LocalTime.of(10, 29)), ReturnCondition.OK))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> booking.complete(NOON, null))
+                .isInstanceOf(NullPointerException.class);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.IN_PROGRESS);
+    }
+
+    /** BR23 moves only bookings that have not started: one in progress keeps its vehicle. */
+    @Test
+    @Requirement("FM-36")
+    void aBookingInProgressCannotBeMovedOrCancelled() {
+        AccessibleBooking booking = booking(TEN, NOON);
+        booking.start(TEN);
+        Vehicle replacement = new Vehicle("HB-02", VehicleType.HANDBIKE, 90, marginal);
+
+        assertThatThrownBy(() -> booking.moveTo(replacement, NOON))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> booking.cancel(NOON))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(booking.getVehicle()).isSameAs(handbike);
     }
 }
