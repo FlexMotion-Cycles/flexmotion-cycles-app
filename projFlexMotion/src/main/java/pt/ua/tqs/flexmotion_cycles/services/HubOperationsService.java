@@ -16,6 +16,7 @@ import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
@@ -32,14 +33,16 @@ public class HubOperationsService {
 
     private final AccessibleBookingRepository bookingRepository;
     private final VehicleRepository vehicleRepository;
+    private final MaintenanceTicketService maintenanceTickets;
     private final AccessibleBookingProperties properties;
     private final Clock clock;
 
     public HubOperationsService(AccessibleBookingRepository bookingRepository,
-            VehicleRepository vehicleRepository, AccessibleBookingProperties properties,
-            Clock clock) {
+            VehicleRepository vehicleRepository, MaintenanceTicketService maintenanceTickets,
+            AccessibleBookingProperties properties, Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
+        this.maintenanceTickets = maintenanceTickets;
         this.properties = properties;
         this.clock = clock;
     }
@@ -97,6 +100,39 @@ public class HubOperationsService {
         vehicleRepository.lockForChange(vehicle).startUse();
         booking.start(now);
         return booking;
+    }
+
+    /**
+     * Records the return of a booking in progress: only by a technician of its return hub. The
+     * actual time is kept even when it is late. The vehicle docks at the return hub (IN_USE →
+     * AVAILABLE) in the same transaction, with optimistic locking. A FAULTY vehicle then gets a
+     * staff ticket, which moves it to MAINTENANCE and reallocates its next bookings (BR23).
+     *
+     * @param note what the technician found, for the ticket of a faulty vehicle; optional
+     */
+    @Transactional
+    public AccessibleBooking recordReturn(String technicianEmail, Long bookingId,
+            ReturnCondition condition, String note) {
+        AccessibleBooking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        Station returnHub = booking.getReturnStation();
+        requireStaffed(returnHub, technicianEmail, bookingId);
+        if (booking.getStatus() != BookingStatus.IN_PROGRESS) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", not IN_PROGRESS");
+        }
+        Vehicle vehicle = booking.getVehicle();
+        vehicleRepository.lockForChange(vehicle).endUse(returnHub);
+        booking.complete(clock.instant(), condition);
+        if (condition == ReturnCondition.FAULTY) {
+            maintenanceTickets.openByStaff(vehicle.getCode(), faultDescription(bookingId, note));
+        }
+        return booking;
+    }
+
+    private static String faultDescription(Long bookingId, String note) {
+        String description = "Faulty at the return of booking " + bookingId;
+        return note == null || note.isBlank() ? description : description + ": " + note.strip();
     }
 
     private static void requireStaffed(Station hub, String technicianEmail, Long bookingId) {

@@ -20,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Mock;
 import static org.mockito.Mockito.never;
@@ -35,6 +36,7 @@ import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
@@ -65,6 +67,9 @@ class HubOperationsServiceTest {
     @Mock
     private VehicleRepository vehicleRepository;
 
+    @Mock
+    private MaintenanceTicketService maintenanceTickets;
+
     private Station riverside;
     private Vehicle handbike;
     private Vehicle wheelchairBike;
@@ -78,7 +83,7 @@ class HubOperationsServiceTest {
     }
 
     private HubOperationsService serviceAt(Instant now, ZoneId zone) {
-        return new HubOperationsService(bookingRepository, vehicleRepository,
+        return new HubOperationsService(bookingRepository, vehicleRepository, maintenanceTickets,
                 new AccessibleBookingProperties(PRICE, zone), Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -293,5 +298,117 @@ class HubOperationsServiceTest {
                 .hasMessageContaining("HB-01");
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         verify(vehicleRepository, never()).lockForChange(any());
+    }
+
+    /** Picked up at Riverside at 08:00, due back at Harbour at 09:00, where Bruno works. */
+    private AccessibleBooking bookingOutToHarbour() {
+        Station harbour = Station.accessible("Harbour Hub", new GeoPoint(40.65, -8.66), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        harbour.addTechnician(technician(BRUNO));
+        AccessibleBooking booking =
+                bookingFound(riverside, harbour, today("08:00"), today("09:00"));
+        handbike.startUse();
+        booking.start(today("08:00"));
+        return booking;
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void recordsAReturnOnTimeAndDocksTheVehicleAtTheReturnHub() {
+        AccessibleBooking booking = bookingOutToHarbour();
+        lockReturnsTheVehicle();
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        assertThat(booking.getReturnedAt()).isEqualTo(NINE);
+        assertThat(booking.getReturnCondition()).isEqualTo(ReturnCondition.OK);
+        assertThat(booking.isLate()).isFalse();
+        assertThat(handbike.getState()).isEqualTo(VehicleState.AVAILABLE);
+        assertThat(handbike.getStation()).isSameAs(booking.getReturnStation());
+        verify(vehicleRepository).lockForChange(handbike);
+        verify(maintenanceTickets, never()).openByStaff(anyString(), anyString());
+    }
+
+    /** Due at 09:00: a return at 09:20 is recorded with its actual time and marked late. */
+    @Test
+    @Requirement("FM-36")
+    void aLateReturnIsRecordedWithItsActualTime() {
+        AccessibleBooking booking = bookingOutToHarbour();
+        lockReturnsTheVehicle();
+        Instant twentyPastNine = today("09:20");
+
+        serviceAt(twentyPastNine, VALE_CLARO)
+                .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        assertThat(booking.getReturnedAt()).isEqualTo(twentyPastNine);
+        assertThat(booking.isLate()).isTrue();
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aFaultyVehicleGetsAStaffTicketWithWhatTheTechnicianFound() {
+        AccessibleBooking booking = bookingOutToHarbour();
+        lockReturnsTheVehicle();
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.FAULTY,
+                "  Brake cable loose ");
+
+        assertThat(booking.getReturnCondition()).isEqualTo(ReturnCondition.FAULTY);
+        verify(maintenanceTickets).openByStaff("HB-01",
+                "Faulty at the return of booking 7: Brake cable loose");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"NULL", "'   '"}, nullValues = "NULL")
+    @Requirement("FM-36")
+    void aFaultyVehicleWithoutANoteStillGetsATicket(String note) {
+        bookingOutToHarbour();
+        lockReturnsTheVehicle();
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.FAULTY,
+                note);
+
+        verify(maintenanceTickets).openByStaff("HB-01", "Faulty at the return of booking 7");
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void onlyATechnicianOfTheReturnHubCanRecordTheReturn() {
+        riverside.addTechnician(technician("marta@valeclaro.test"));
+        AccessibleBooking booking = bookingOutToHarbour();
+
+        assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO).recordReturn(
+                "marta@valeclaro.test", BOOKING_ID, ReturnCondition.OK, null))
+                .isInstanceOf(HubOperationForbiddenException.class)
+                .hasMessageContaining("Harbour Hub");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.IN_PROGRESS);
+        assertThat(handbike.getState()).isEqualTo(VehicleState.IN_USE);
+        verify(vehicleRepository, never()).lockForChange(any());
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void onlyABookingInProgressCanBeReturned() {
+        AccessibleBooking booking = todaysBookingAtRiverside();
+
+        assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO)
+                .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
+                .isInstanceOf(HubOperationRefusedException.class)
+                .hasMessageContaining("CONFIRMED");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        verify(vehicleRepository, never()).lockForChange(any());
+        verify(maintenanceTickets, never()).openByStaff(anyString(), anyString());
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void anUnknownBookingCannotBeReturned() {
+        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO)
+                .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
+                .isInstanceOf(AccessibleBookingNotFoundException.class);
     }
 }
