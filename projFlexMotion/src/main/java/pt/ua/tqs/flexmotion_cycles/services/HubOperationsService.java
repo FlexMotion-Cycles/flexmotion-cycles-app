@@ -13,7 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
+import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationForbiddenException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationRefusedException;
 
 /** What hub technicians do with the accessible bookings of their hubs (US-18). */
 @Service
@@ -23,12 +31,15 @@ public class HubOperationsService {
             Comparator.comparing(HubAgendaEntry::time).thenComparing(HubAgendaEntry::kind);
 
     private final AccessibleBookingRepository bookingRepository;
+    private final VehicleRepository vehicleRepository;
     private final AccessibleBookingProperties properties;
     private final Clock clock;
 
     public HubOperationsService(AccessibleBookingRepository bookingRepository,
-            AccessibleBookingProperties properties, Clock clock) {
+            VehicleRepository vehicleRepository, AccessibleBookingProperties properties,
+            Clock clock) {
         this.bookingRepository = bookingRepository;
+        this.vehicleRepository = vehicleRepository;
         this.properties = properties;
         this.clock = clock;
     }
@@ -54,5 +65,43 @@ public class HubOperationsService {
                 .stream()
                 .map(booking -> HubAgendaEntry.returnOf(booking, now));
         return Stream.concat(pickUps, returns).sorted(AGENDA_ORDER).toList();
+    }
+
+    /**
+     * Records the hand-over of a confirmed booking: only by a technician of its pick-up hub and
+     * only on the booking's day. The vehicle leaves its dock (AVAILABLE → IN_USE) in the same
+     * transaction, with optimistic locking on the vehicle and on the booking. A vehicle that is
+     * not AVAILABLE, for example still out on a late booking, cannot be handed over.
+     */
+    @Transactional
+    public AccessibleBooking start(String technicianEmail, Long bookingId) {
+        AccessibleBooking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        requireStaffed(booking.getPickupStation(), technicianEmail, bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", not CONFIRMED");
+        }
+        Instant now = clock.instant();
+        ZoneId zone = properties.timeZone();
+        LocalDate bookingDay = LocalDate.ofInstant(booking.getStartsAt(), zone);
+        if (!bookingDay.equals(LocalDate.ofInstant(now, zone))) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is for " + bookingDay + ", not today");
+        }
+        Vehicle vehicle = booking.getVehicle();
+        if (vehicle.getState() != VehicleState.AVAILABLE) {
+            throw new HubOperationRefusedException("Vehicle " + vehicle.getCode() + " is "
+                    + vehicle.getState() + ", so it cannot be handed over");
+        }
+        vehicleRepository.lockForChange(vehicle).startUse();
+        booking.start(now);
+        return booking;
+    }
+
+    private static void requireStaffed(Station hub, String technicianEmail, Long bookingId) {
+        if (!hub.isStaffedBy(technicianEmail)) {
+            throw new HubOperationForbiddenException(bookingId, hub.getName());
+        }
     }
 }
