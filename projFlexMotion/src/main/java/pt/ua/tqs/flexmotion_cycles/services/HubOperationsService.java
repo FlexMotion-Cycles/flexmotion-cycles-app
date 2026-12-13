@@ -81,7 +81,7 @@ public class HubOperationsService {
      */
     @Transactional
     public AccessibleBooking start(String technicianEmail, Long bookingId) {
-        AccessibleBooking booking = bookingRepository.findById(bookingId)
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
                 .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
         requireStaffed(booking.getPickupStation(), technicianEmail, bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
@@ -118,7 +118,7 @@ public class HubOperationsService {
     @Transactional
     public AccessibleBooking recordReturn(String technicianEmail, Long bookingId,
             ReturnCondition condition, String note) {
-        AccessibleBooking booking = bookingRepository.findById(bookingId)
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
                 .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
         Station returnHub = booking.getReturnStation();
         requireStaffed(returnHub, technicianEmail, bookingId);

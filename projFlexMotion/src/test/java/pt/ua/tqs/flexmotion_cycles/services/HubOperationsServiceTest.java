@@ -194,7 +194,7 @@ class HubOperationsServiceTest {
             Instant end) {
         AccessibleBooking booking = new AccessibleBooking("helena", handbike, pickUp, returnHub,
                 start, end, PRICE, CREATED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
-        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking));
+        when(bookingRepository.findWithPassengerById(BOOKING_ID)).thenReturn(Optional.of(booking));
         return booking;
     }
 
@@ -273,7 +273,7 @@ class HubOperationsServiceTest {
     @Test
     @Requirement("FM-36")
     void anUnknownBookingIsNotFound() {
-        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(bookingRepository.findWithPassengerById(BOOKING_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO).start(BRUNO, BOOKING_ID))
                 .isInstanceOf(AccessibleBookingNotFoundException.class);
@@ -411,7 +411,7 @@ class HubOperationsServiceTest {
     @Test
     @Requirement("FM-36")
     void anUnknownBookingCannotBeReturned() {
-        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
+        when(bookingRepository.findWithPassengerById(BOOKING_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO)
                 .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
