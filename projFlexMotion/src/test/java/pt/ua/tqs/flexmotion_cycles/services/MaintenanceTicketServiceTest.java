@@ -18,6 +18,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -55,6 +56,9 @@ class MaintenanceTicketServiceTest {
     private static final Duration FIVE_MINUTES = Duration.ofMinutes(5);
     private static final Duration ONE_SECOND = Duration.ofSeconds(1);
     private static final int MAX_TRIP_MINUTES = 90;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private TripRepository tripRepository;
@@ -243,6 +247,7 @@ class MaintenanceTicketServiceTest {
                 maintenanceTicketRepository,
                 new MaintenanceProperties(Duration.ofHours(48), FIVE_MINUTES,
                         Duration.ofHours(8)),
-                Clock.fixed(now, ZoneOffset.UTC), batterySwapTaskRepository);
+                Clock.fixed(now, ZoneOffset.UTC), batterySwapTaskRepository,
+                new VehicleUnavailability(eventPublisher));
     }
 }

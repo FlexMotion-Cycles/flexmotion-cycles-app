@@ -39,6 +39,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     static final String OPERATOR_EMAIL = "operator@demo.flexmotion.test";
     static final String CLIENT_MANAGER_EMAIL = "client@demo.flexmotion.test";
     static final String RIDER_EMAIL = "rider@demo.flexmotion.test";
+    static final String HUB_NAME = "Vale Claro Accessible Hub";
+    static final String SECOND_HANDBIKE_CODE = "HB-0002";
 
     static final LocalDate BIRTH_DATE = LocalDate.of(1990, 1, 1);
     static final int FULL_BATTERY = 100;
@@ -81,8 +83,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     /**
-     * Seeds each part only when it is missing, so a database seeded before US-17 (the VM)
-     * also gets the support needs and the hub's technician.
+     * Seeds each part only when it is missing, so a database seeded earlier (the VM) also gets
+     * the support needs, the hub's technician (US-17) and the second handbike (US-06).
      */
     @Override
     @Transactional
@@ -94,6 +96,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         }
         seedSupportNeeds();
         staffTheHubs();
+        seedSecondHandbike();
     }
 
     private void seedStationsVehiclesAndAccounts() {
@@ -101,7 +104,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 CONVENTIONAL_DOCKS, OVERFLOW_RADIUS_METERS);
         Station riverside = Station.conventional("Vale Claro Riverside", RIVERSIDE_LOCATION,
                 CONVENTIONAL_DOCKS, OVERFLOW_RADIUS_METERS);
-        Station hub = Station.accessible("Vale Claro Accessible Hub", HUB_LOCATION,
+        Station hub = Station.accessible(HUB_NAME, HUB_LOCATION,
                 ACCESSIBLE_DOCKS, true, TECHNICIAN_FROM, TECHNICIAN_TO);
         stationRepository.saveAll(List.of(central, riverside, hub));
         vehicleRepository.saveAll(List.of(
@@ -149,6 +152,26 @@ public class DemoDataSeeder implements ApplicationRunner {
                 stationRepository.findByType(StationType.ACCESSIBLE).stream()
                         .filter(hub -> hub.getTechnicians().isEmpty())
                         .forEach(hub -> hub.addTechnician(operator)));
+    }
+
+    /**
+     * C6 (US-06): a second handbike at the demo hub, so the bookings of a removed handbike can
+     * move to it (BR23). Only while the hub has a free dock (US-03).
+     */
+    private void seedSecondHandbike() {
+        if (vehicleRepository.existsByCode(SECOND_HANDBIKE_CODE)) {
+            return;
+        }
+        stationRepository.findByType(StationType.ACCESSIBLE).stream()
+                .filter(hub -> hub.getName().equals(HUB_NAME))
+                .filter(hub -> vehicleRepository.countByStationId(hub.getId())
+                        < hub.getDockCapacity())
+                .findFirst()
+                .ifPresent(hub -> {
+                    vehicleRepository.save(new Vehicle(SECOND_HANDBIKE_CODE, VehicleType.HANDBIKE,
+                            FULL_BATTERY, hub));
+                    log.info("Seeded the second demo handbike");
+                });
     }
 
     private static User account(String name, String email, Role role, String passwordHash) {

@@ -175,6 +175,26 @@ class AccessibleBookingRepositoryIT {
                 EnumSet.of(BookingStatus.IN_PROGRESS), at(TEN), at(LocalTime.NOON))).isFalse();
     }
 
+    /** BR23 applies to the vehicle's confirmed bookings that end after now (09:00), earliest first. */
+    @Test
+    @Requirement("FM-24")
+    void findsTheConfirmedBookingsOfAVehicleThatHaveNotEndedEarliestFirst() {
+        entityManager.persist(bookingOf(OWNER, handbike, LocalTime.of(14, 0), LocalTime.of(15, 0)));
+        entityManager.persist(bookingOf(OWNER, handbike, TEN, HALF_PAST_ELEVEN));
+        entityManager.persist(bookingOf(OWNER, handbike, LocalTime.of(8, 0), LocalTime.of(9, 0)));
+        AccessibleBooking cancelled = bookingOf(OTHER_USER, handbike, LocalTime.NOON,
+                LocalTime.of(13, 0));
+        cancelled.cancel(CREATED_AT);
+        entityManager.persist(cancelled);
+        entityManager.persist(bookingOf(OWNER, otherHandbike, TEN, HALF_PAST_ELEVEN));
+        entityManager.flush();
+
+        assertThat(bookingRepository.findByVehicleAndStatusAndEndsAtAfterOrderByStartsAtAsc(
+                handbike, BookingStatus.CONFIRMED, at(LocalTime.of(9, 0))))
+                .extracting(AccessibleBooking::getStartsAt)
+                .containsExactly(at(TEN), at(LocalTime.of(14, 0)));
+    }
+
     @Test
     @Requirement("FM-34")
     void findsABookingOnlyForItsOwnerWithItsVehicleAndStationsLoaded() {

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
@@ -23,6 +24,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     /** The payment of this type for one trip (e.g. the deposit to release or capture, BR16). */
     Optional<Payment> findByTripAndType(Trip trip, PaymentType type);
 
+    /** What was paid for an accessible booking (BR20), to give it back if it is cancelled. */
+    Optional<Payment> findByAccessibleBookingAndType(AccessibleBooking booking, PaymentType type);
+
     /** BR8: whether the user owes a payment in this state (DECLINED = pending), of any type. */
     boolean existsByStatusAndPaymentMethodUsername(PaymentStatus status, String username);
 
@@ -38,4 +42,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /** All the payments of the user's reservations (fees of expired ones, BR6), for US-13. */
     List<Payment> findByReservationUsername(String username);
+
+    /** The payments of the user's accessible bookings (BR20), refunded or not (BR23). */
+    List<Payment> findByAccessibleBookingUsername(String username);
 }

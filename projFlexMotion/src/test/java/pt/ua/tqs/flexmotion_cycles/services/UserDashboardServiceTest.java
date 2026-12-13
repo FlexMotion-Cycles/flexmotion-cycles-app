@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,10 +22,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.config.PricingProperties;
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentStatus;
@@ -58,6 +64,9 @@ class UserDashboardServiceTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private AccessibleBookingRepository accessibleBookingRepository;
 
     private Station central;
     private PaymentMethod card;
@@ -318,9 +327,55 @@ class UserDashboardServiceTest {
         assertThat(summary.pending()).isTrue();
     }
 
+    /** BR23: a cancelled booking whose price has not been given back yet is highlighted. */
+    @Test
+    @Requirement("FM-24")
+    void accessibleBookingsShowTheirPaymentAndWhetherARefundIsPending() {
+        AccessibleBooking confirmed = handbikeBooking(1L);
+        AccessibleBooking refunded = handbikeBooking(2L);
+        refunded.cancel(OPENED_AT);
+        AccessibleBooking pendingRefund = handbikeBooking(3L);
+        pendingRefund.cancel(OPENED_AT);
+        when(accessibleBookingRepository.findByUsernameOrderByStartsAtDesc(USERNAME))
+                .thenReturn(List.of(confirmed, refunded, pendingRefund));
+        when(paymentRepository.findByAccessibleBookingUsername(USERNAME)).thenReturn(List.of(
+                bookingPayment(confirmed, false), bookingPayment(refunded, true),
+                bookingPayment(pendingRefund, false)));
+
+        assertThat(serviceAt(OPENED_AT).accessibleBookings(USERNAME))
+                .extracting(AccessibleBookingSummary::paymentStatus,
+                        AccessibleBookingSummary::refundPending)
+                .containsExactly(tuple(PaymentStatus.CAPTURED, false),
+                        tuple(PaymentStatus.REFUNDED, false),
+                        tuple(PaymentStatus.CAPTURED, true));
+    }
+
+    private AccessibleBooking handbikeBooking(long id) {
+        Station hub = Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        AccessibleBooking booking = new AccessibleBooking(USERNAME,
+                new Vehicle("HB-04", VehicleType.HANDBIKE, 90, hub), hub, hub,
+                OPENED_AT.plus(Duration.ofDays(2)),
+                OPENED_AT.plus(Duration.ofDays(2)).plus(TRIP_DURATION), new BigDecimal("5.00"),
+                OPENED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
+        ReflectionTestUtils.setField(booking, "id", id);
+        return booking;
+    }
+
+    private Payment bookingPayment(AccessibleBooking booking, boolean refunded) {
+        Payment payment = new Payment(PaymentType.ACCESSIBLE_BOOKING, booking.getPrice(), card,
+                booking, OPENED_AT);
+        payment.markCaptured("pi_" + booking.getId());
+        if (refunded) {
+            payment.markRefunded();
+        }
+        return payment;
+    }
+
     private UserDashboardService serviceAt(Instant now) {
-        return new UserDashboardService(tripRepository, reservationRepository, paymentRepository,
-                new TripCostCalculator(PRICING), Clock.fixed(now, ZoneOffset.UTC));
+        return new UserDashboardService(tripRepository, reservationRepository,
+                accessibleBookingRepository, paymentRepository, new TripCostCalculator(PRICING),
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private void stubActiveTrip(Trip trip) {

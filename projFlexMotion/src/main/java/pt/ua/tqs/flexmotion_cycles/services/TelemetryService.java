@@ -24,7 +24,6 @@ import pt.ua.tqs.flexmotion_cycles.domain.TelemetryReading;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
-import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
@@ -42,8 +41,8 @@ public class TelemetryService {
     private final double dockingRadiusMeters;
     private final MaintenanceProperties maintenanceProperties;
     private final BatterySwapTaskService batterySwapTaskService;
+    private final VehicleUnavailability unavailability;
     private final TechnicalMetricsRecorder metricsRecorder;
-    private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public TelemetryService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
@@ -52,6 +51,7 @@ public class TelemetryService {
             @Value("${flexmotion.telemetry.docking-radius-meters}") double dockingRadiusMeters,
             MaintenanceProperties maintenanceProperties,
             BatterySwapTaskService batterySwapTaskService,
+            VehicleUnavailability unavailability,
             TechnicalMetricsRecorder metricsRecorder) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
@@ -61,6 +61,7 @@ public class TelemetryService {
         this.dockingRadiusMeters = dockingRadiusMeters;
         this.maintenanceProperties = maintenanceProperties;
         this.batterySwapTaskService = batterySwapTaskService;
+        this.unavailability = unavailability;
         this.metricsRecorder = metricsRecorder;
     }
 
@@ -115,9 +116,7 @@ public class TelemetryService {
                     MaintenanceTicket.forFaultEvent(vehicle, faultCode, clock.instant(),
                             maintenanceProperties.ticketSla()));
         }
-        if (vehicle.getState() == VehicleState.AVAILABLE) {
-            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
-        }
+        unavailability.moveToMaintenance(vehicle);
     }
 
     private void updateStation(Vehicle vehicle, TelemetryReading reading) {

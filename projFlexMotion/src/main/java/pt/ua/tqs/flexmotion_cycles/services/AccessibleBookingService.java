@@ -38,7 +38,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 public class AccessibleBookingService {
 
     /** BR21: bookings that still hold the vehicle; finished or cancelled ones do not. */
-    private static final Set<BookingStatus> HOLDING =
+    static final Set<BookingStatus> HOLDING =
             Set.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
 
     private final AccessibleBookingRepository bookingRepository;

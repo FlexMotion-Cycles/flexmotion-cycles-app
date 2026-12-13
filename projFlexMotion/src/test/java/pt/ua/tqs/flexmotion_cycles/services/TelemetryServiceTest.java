@@ -83,7 +83,8 @@ class TelemetryServiceTest {
                 Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
                 new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5),
                         Duration.ofHours(8)),
-                batterySwapTaskService, metricsRecorder);
+                batterySwapTaskService, new VehicleUnavailability(eventPublisher),
+                metricsRecorder);
     }
 
     @Test

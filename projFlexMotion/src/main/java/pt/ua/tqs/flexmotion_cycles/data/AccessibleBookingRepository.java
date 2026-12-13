@@ -32,9 +32,20 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
             @Param("statuses") Collection<BookingStatus> statuses,
             @Param("start") Instant start, @Param("end") Instant end);
 
+    /**
+     * BR23: the bookings of a vehicle in this status that end after the given time, earliest
+     * first. Bookings that are over or already cancelled are left as they are.
+     */
+    List<AccessibleBooking> findByVehicleAndStatusAndEndsAtAfterOrderByStartsAtAsc(
+            Vehicle vehicle, BookingStatus status, Instant now);
+
     /** A booking of its owner only, with what the response DTO shows loaded. */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
     Optional<AccessibleBooking> findByIdAndUsername(Long id, String username);
+
+    /** The user's bookings, latest first, with what the dashboard shows loaded (US-13). */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation"})
+    List<AccessibleBooking> findByUsernameOrderByStartsAtDesc(String username);
 
     /** A booking with everything its technicians see loaded (US-17). */
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
