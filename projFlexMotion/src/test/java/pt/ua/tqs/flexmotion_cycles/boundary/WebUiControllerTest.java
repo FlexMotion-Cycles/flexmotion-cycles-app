@@ -287,4 +287,37 @@ class WebUiControllerTest {
         assertThat(operator)
                 .containsPattern("href=\"/operator\"\\s+aria-current=\"page\"");
     }
+
+    @Test
+    @Requirement("FM-36")
+    void hubPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("hub"))
+                .andExpect(content().string(containsString("Hub agenda")))
+                .andExpect(content().string(containsString("data-return-dialog")))
+                .andExpect(content().string(containsString("href=\"/css/pages/hub.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/hub.js\">")));
+    }
+
+    /** The link is shown by js/core/ui.js to operators only; the API checks the hub. */
+    @Test
+    @Requirement("FM-36")
+    void hubLinkStartsHiddenAndIsMarkedOnlyOnTheHubPage() throws Exception {
+        String hub = mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/hub\"")
+                .doesNotContainPattern("href=\"/hub\"\\s+aria-current");
+        assertThat(hub)
+                .containsPattern("href=\"/hub\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
+    }
 }

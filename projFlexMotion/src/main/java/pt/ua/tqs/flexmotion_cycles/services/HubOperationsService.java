@@ -1,0 +1,149 @@
+package pt.ua.tqs.flexmotion_cycles.services;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
+import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
+import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationForbiddenException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationRefusedException;
+
+/** What hub technicians do with the accessible bookings of their hubs (US-18). */
+@Service
+public class HubOperationsService {
+
+    private static final Comparator<HubAgendaEntry> AGENDA_ORDER =
+            Comparator.comparing(HubAgendaEntry::time).thenComparing(HubAgendaEntry::kind);
+
+    private final AccessibleBookingRepository bookingRepository;
+    private final VehicleRepository vehicleRepository;
+    private final MaintenanceTicketService maintenanceTickets;
+    private final BookingReallocationService reallocation;
+    private final AccessibleBookingProperties properties;
+    private final Clock clock;
+
+    public HubOperationsService(AccessibleBookingRepository bookingRepository,
+            VehicleRepository vehicleRepository, MaintenanceTicketService maintenanceTickets,
+            BookingReallocationService reallocation, AccessibleBookingProperties properties,
+            Clock clock) {
+        this.bookingRepository = bookingRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.maintenanceTickets = maintenanceTickets;
+        this.reallocation = reallocation;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /**
+     * Today's agenda at every hub the technician staffs, earliest first: the confirmed bookings
+     * picked up there today and the bookings in progress due back there, overdue ones included
+     * until their return is recorded. "Today" is the day in the bookings' time zone.
+     */
+    @Transactional(readOnly = true)
+    public List<HubAgendaEntry> agendaFor(String technicianEmail) {
+        Instant now = clock.instant();
+        ZoneId zone = properties.timeZone();
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        Instant dayStart = today.atStartOfDay(zone).toInstant();
+        Instant dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
+        Stream<HubAgendaEntry> pickUps = bookingRepository
+                .findStartingAtHubsOf(technicianEmail, BookingStatus.CONFIRMED, dayStart, dayEnd)
+                .stream()
+                .map(HubAgendaEntry::pickUp);
+        Stream<HubAgendaEntry> returns = bookingRepository
+                .findDueBackAtHubsOf(technicianEmail, BookingStatus.IN_PROGRESS, dayEnd)
+                .stream()
+                .map(booking -> HubAgendaEntry.returnOf(booking, now));
+        return Stream.concat(pickUps, returns).sorted(AGENDA_ORDER).toList();
+    }
+
+    /**
+     * Records the hand-over of a confirmed booking: only by a technician of its pick-up hub and
+     * only on the booking's day. The vehicle leaves its dock (AVAILABLE → IN_USE) in the same
+     * transaction, with optimistic locking on the vehicle and on the booking. A vehicle that is
+     * not AVAILABLE, for example still out on a late booking, cannot be handed over.
+     */
+    @Transactional
+    public AccessibleBooking start(String technicianEmail, Long bookingId) {
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        requireStaffed(booking.getPickupStation(), technicianEmail, bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", not CONFIRMED");
+        }
+        Instant now = clock.instant();
+        ZoneId zone = properties.timeZone();
+        LocalDate bookingDay = LocalDate.ofInstant(booking.getStartsAt(), zone);
+        if (!bookingDay.equals(LocalDate.ofInstant(now, zone))) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is for " + bookingDay + ", not today");
+        }
+        Vehicle vehicle = booking.getVehicle();
+        if (vehicle.getState() != VehicleState.AVAILABLE) {
+            throw new HubOperationRefusedException("Vehicle " + vehicle.getCode() + " is "
+                    + vehicle.getState() + ", so it cannot be handed over");
+        }
+        vehicleRepository.lockForChange(vehicle).startUse();
+        booking.start(now);
+        return booking;
+    }
+
+    /**
+     * Records the return of a booking in progress: only by a technician of its return hub. The
+     * actual time is kept even when it is late. The vehicle docks at the return hub (IN_USE →
+     * AVAILABLE) in the same transaction, with optimistic locking. BR23: a late return moves or
+     * cancels the next bookings that should have started while the vehicle was out. A FAULTY
+     * vehicle then gets a staff ticket, which moves it to MAINTENANCE and reallocates its later
+     * bookings too.
+     *
+     * @param note what the technician found, for the ticket of a faulty vehicle; optional
+     */
+    @Transactional
+    public AccessibleBooking recordReturn(String technicianEmail, Long bookingId,
+            ReturnCondition condition, String note) {
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        Station returnHub = booking.getReturnStation();
+        requireStaffed(returnHub, technicianEmail, bookingId);
+        if (booking.getStatus() != BookingStatus.IN_PROGRESS) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", not IN_PROGRESS");
+        }
+        Vehicle vehicle = booking.getVehicle();
+        vehicleRepository.lockForChange(vehicle).endUse(returnHub);
+        booking.complete(clock.instant(), condition);
+        reallocation.reallocateAfterLateReturn(booking);
+        if (condition == ReturnCondition.FAULTY) {
+            maintenanceTickets.openByStaff(vehicle.getCode(), faultDescription(bookingId, note));
+        }
+        return booking;
+    }
+
+    private static String faultDescription(Long bookingId, String note) {
+        String description = "Faulty at the return of booking " + bookingId;
+        return note == null || note.isBlank() ? description : description + ": " + note.strip();
+    }
+
+    private static void requireStaffed(Station hub, String technicianEmail, Long bookingId) {
+        if (!hub.isStaffedBy(technicianEmail)) {
+            throw new HubOperationForbiddenException(bookingId, hub.getName());
+        }
+    }
+}

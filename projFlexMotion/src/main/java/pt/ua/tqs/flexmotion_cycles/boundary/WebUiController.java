@@ -55,4 +55,10 @@ public class WebUiController {
     public String operator() {
         return "operator";
     }
+
+    /** Hub agenda (US-18): today's pick-ups and returns at the technician's hubs. */
+    @GetMapping("/hub")
+    public String hub() {
+        return "hub";
+    }
 }

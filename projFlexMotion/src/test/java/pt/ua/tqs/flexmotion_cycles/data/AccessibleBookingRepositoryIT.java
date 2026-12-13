@@ -1,15 +1,16 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +32,10 @@ import pt.ua.tqs.flexmotion_cycles.domain.Passenger;
 import pt.ua.tqs.flexmotion_cycles.domain.Payment;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentType;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
@@ -48,6 +51,8 @@ class AccessibleBookingRepositoryIT {
     private static final BigDecimal PRICE = new BigDecimal("5.00");
     private static final String OWNER = "rui";
     private static final String OTHER_USER = "helena";
+    private static final String BRUNO = "bruno@valeclaro.test";
+    private static final LocalTime TWO = LocalTime.of(14, 0);
     private static final Set<BookingStatus> HOLDING =
             EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
     private static final Set<BookingStatus> NOT_USES =
@@ -276,5 +281,132 @@ class AccessibleBookingRepositoryIT {
                 .containsExactly(morning.getId());
         assertThat(bookingRepository.findOverlapping(EnumSet.of(BookingStatus.CONFIRMED),
                 at(HALF_PAST_ELEVEN), at(LocalTime.NOON))).isEmpty();
+    }
+
+    /** Bruno, a technician of the given hub (US-18). */
+    private void staffedByBruno(Station hub) {
+        User bruno = new User("Bruno", BRUNO, "hash", LocalDate.of(1990, 5, 4));
+        bruno.changeRole(Role.OPERATOR);
+        hub.addTechnician(entityManager.persist(bruno));
+    }
+
+    private AccessibleBooking bookingBetween(Station pickUp, Station returnHub, Vehicle vehicle,
+            Instant start, Instant end) {
+        return new AccessibleBooking(OWNER, vehicle, pickUp, returnHub, start, end, PRICE,
+                CREATED_AT, TestPassengers.passengerWith(transfer));
+    }
+
+    private AccessibleBooking started(AccessibleBooking booking) {
+        booking.start(booking.getStartsAt());
+        return booking;
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void findsTheConfirmedBookingsOfTheDayPickedUpAtTheTechniciansHubs() {
+        staffedByBruno(marginal);
+        Instant dayStart = at(LocalTime.MIDNIGHT);
+        Instant dayEnd = dayStart.plus(Duration.ofDays(1));
+        entityManager.persist(bookingBetween(marginal, cityPark, handbike, at(TEN),
+                at(HALF_PAST_ELEVEN)));
+        entityManager.persist(bookingBetween(marginal, marginal, otherHandbike, dayStart,
+                dayStart.plus(Duration.ofHours(1))));
+        entityManager.persist(bookingBetween(marginal, marginal, handbike,
+                dayStart.minus(Duration.ofHours(1)), dayStart));
+        entityManager.persist(bookingBetween(marginal, marginal, otherHandbike, dayEnd,
+                dayEnd.plus(Duration.ofHours(1))));
+        entityManager.persist(bookingBetween(cityPark, marginal, otherHandbike, at(TEN),
+                at(HALF_PAST_ELEVEN)));
+        entityManager.persist(started(bookingBetween(marginal, marginal, otherHandbike,
+                at(LocalTime.NOON), at(LocalTime.of(13, 0)))));
+        AccessibleBooking cancelled = bookingBetween(marginal, marginal, handbike,
+                at(LocalTime.of(14, 0)), at(LocalTime.of(15, 0)));
+        cancelled.cancel(CREATED_AT);
+        entityManager.persist(cancelled);
+        entityManager.flush();
+
+        assertThat(bookingRepository.findStartingAtHubsOf(BRUNO, BookingStatus.CONFIRMED,
+                dayStart, dayEnd)).extracting(AccessibleBooking::getStartsAt)
+                .containsExactlyInAnyOrder(dayStart, at(TEN));
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void findsTheBookingsInProgressDueBackAtTheTechniciansHubsOverdueOnesIncluded() {
+        staffedByBruno(cityPark);
+        Instant dayEnd = at(LocalTime.MIDNIGHT).plus(Duration.ofDays(1));
+        Instant yesterdayEvening = at(LocalTime.MIDNIGHT).minus(Duration.ofHours(6));
+        entityManager.persist(started(bookingBetween(marginal, cityPark, handbike, at(TEN),
+                at(HALF_PAST_ELEVEN))));
+        entityManager.persist(started(bookingBetween(marginal, cityPark, otherHandbike,
+                yesterdayEvening.minus(Duration.ofHours(1)), yesterdayEvening)));
+        entityManager.persist(started(bookingBetween(marginal, cityPark, handbike,
+                at(LocalTime.of(23, 0)), dayEnd)));
+        entityManager.persist(bookingBetween(marginal, cityPark, otherHandbike, at(TEN),
+                at(HALF_PAST_ELEVEN)));
+        entityManager.persist(started(bookingBetween(cityPark, marginal, otherHandbike,
+                at(LocalTime.NOON), at(LocalTime.of(13, 0)))));
+        entityManager.flush();
+
+        assertThat(bookingRepository.findDueBackAtHubsOf(BRUNO, BookingStatus.IN_PROGRESS,
+                dayEnd)).extracting(AccessibleBooking::getEndsAt)
+                .containsExactlyInAnyOrder(yesterdayEvening, at(HALF_PAST_ELEVEN));
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void theAgendaQueriesLoadTheVehicleStationsAndSupportNeeds() {
+        staffedByBruno(marginal);
+        entityManager.persist(bookingBetween(marginal, cityPark, handbike, at(TEN),
+                at(HALF_PAST_ELEVEN)));
+        entityManager.flush();
+        entityManager.clear();
+
+        AccessibleBooking found = bookingRepository.findStartingAtHubsOf(BRUNO,
+                BookingStatus.CONFIRMED, at(LocalTime.MIDNIGHT), at(LocalTime.NOON)).get(0);
+        entityManager.clear();
+
+        assertThat(found.getVehicle().getBatteryLevel()).isEqualTo(95);
+        assertThat(found.getReturnStation().getName()).isEqualTo("City Park");
+        assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
+                .containsExactly(transfer.getName());
+    }
+
+    /**
+     * BR23 after a late return: HB-01 was due back at 14:00, when the next booking starts. Also
+     * saves a later booking, one of another vehicle and a cancelled one, none of them reached.
+     */
+    private AccessibleBooking nextBookingOfTheLateHandbike() {
+        AccessibleBooking next = entityManager.persist(
+                bookingOf(OTHER_USER, handbike, TWO, LocalTime.of(15, 0)));
+        entityManager.persist(bookingOf(OWNER, handbike, LocalTime.of(16, 0),
+                LocalTime.of(17, 0)));
+        entityManager.persist(bookingOf(OWNER, otherHandbike, TWO, LocalTime.of(15, 0)));
+        AccessibleBooking cancelled = bookingOf(OWNER, handbike, LocalTime.of(14, 0, 30),
+                LocalTime.of(14, 45));
+        cancelled.cancel(CREATED_AT);
+        entityManager.persist(cancelled);
+        entityManager.flush();
+        return next;
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aReturnAtTheStartOfTheNextBookingReachesNoBooking() {
+        nextBookingOfTheLateHandbike();
+
+        assertThat(bookingRepository.findStartingBetween(handbike, BookingStatus.CONFIRMED,
+                at(TWO), at(TWO))).isEmpty();
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aReturnOneMinuteLaterReachesTheNextBookingOnly() {
+        AccessibleBooking next = nextBookingOfTheLateHandbike();
+
+        List<AccessibleBooking> reached = bookingRepository.findStartingBetween(handbike,
+                BookingStatus.CONFIRMED, at(TWO), at(LocalTime.of(14, 1)));
+
+        assertThat(reached).extracting(AccessibleBooking::getId).containsExactly(next.getId());
     }
 }

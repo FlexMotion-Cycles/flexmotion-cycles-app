@@ -93,6 +93,15 @@ public class AccessibleBooking {
     /** When the booking was last moved or cancelled because its vehicle became unavailable. */
     private Instant reallocatedAt;
 
+    /** When the hub technician recorded the start (US-18); null until then. */
+    private Instant startedAt;
+
+    /** Actual return time, as the hub technician recorded it (US-18); null until then. */
+    private Instant returnedAt;
+
+    @Enumerated(EnumType.STRING)
+    private ReturnCondition returnCondition;
+
     /** Optimistic locking: the booking and later hub operations cannot both change it. */
     @Version
     private Long version;
@@ -159,9 +168,41 @@ public class AccessibleBooking {
         status = BookingStatus.CANCELLED;
     }
 
+    /** US-18: CONFIRMED → IN_PROGRESS, when the hub technician hands the vehicle over. */
+    public void start(Instant at) {
+        requireStatus(BookingStatus.CONFIRMED);
+        startedAt = Objects.requireNonNull(at, "at");
+        status = BookingStatus.IN_PROGRESS;
+    }
+
+    /**
+     * US-18: IN_PROGRESS → COMPLETED, with the actual return time, even if it is late, and the
+     * condition the technician found the vehicle in.
+     */
+    public void complete(Instant at, ReturnCondition condition) {
+        requireStatus(BookingStatus.IN_PROGRESS);
+        Objects.requireNonNull(at, "at");
+        if (at.isBefore(startedAt)) {
+            throw new IllegalArgumentException("Booking " + id + " cannot end before its start");
+        }
+        returnCondition = Objects.requireNonNull(condition, "condition");
+        returnedAt = at;
+        status = BookingStatus.COMPLETED;
+    }
+
+    /** Returned after the end of its window; a return at the end itself is on time. */
+    public boolean isLate() {
+        return returnedAt != null && returnedAt.isAfter(endsAt);
+    }
+
     private void requireConfirmed() {
-        if (status != BookingStatus.CONFIRMED) {
-            throw new IllegalStateException("Booking " + id + " is " + status + ", not CONFIRMED");
+        requireStatus(BookingStatus.CONFIRMED);
+    }
+
+    private void requireStatus(BookingStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException(
+                    "Booking " + id + " is " + status + ", not " + expected);
         }
     }
 
@@ -227,5 +268,17 @@ public class AccessibleBooking {
 
     public Instant getReallocatedAt() {
         return reallocatedAt;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getReturnedAt() {
+        return returnedAt;
+    }
+
+    public ReturnCondition getReturnCondition() {
+        return returnCondition;
     }
 }

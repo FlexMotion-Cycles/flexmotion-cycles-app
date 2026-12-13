@@ -1,14 +1,5 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,10 +9,18 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -35,6 +34,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.ReservationStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -182,6 +182,64 @@ class BookingReallocationServiceTest {
         verify(reservationService).expireIfDue(RESERVATION_ID);
         verify(vehicleRepository, never()).findReplacements(any(), any(), anyInt(), any());
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+    }
+
+    /**
+     * HB-04 was out on a booking due back at 15:00, when Helena's booking starts. It is
+     * returned at the given time.
+     */
+    private AccessibleBooking lateBookingReturnedAt(Instant returnedAt) {
+        AccessibleBooking late = new AccessibleBooking("rui", removed, marginal, marginal,
+                STARTS_AT.minus(Duration.ofHours(2)), STARTS_AT, new BigDecimal("5.00"), NOW,
+                TestPassengers.passengerFor(VehicleType.HANDBIKE));
+        late.start(late.getStartsAt());
+        late.complete(returnedAt, ReturnCondition.OK);
+        return late;
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aLateReturnMovesTheNextBookingToAReplacementAtItsPickUpHub() {
+        Instant oneMinuteLate = STARTS_AT.plus(Duration.ofMinutes(1));
+        AccessibleBooking late = lateBookingReturnedAt(oneMinuteLate);
+        when(bookingRepository.findStartingBetween(removed, BookingStatus.CONFIRMED, STARTS_AT,
+                oneMinuteLate)).thenReturn(List.of(booking));
+        Vehicle candidate = handbikeAt("HB-02", marginal);
+        replacementsAre(candidate);
+        overlaps(candidate, false);
+        when(vehicleRepository.lockForChange(candidate)).thenReturn(candidate);
+
+        service.reallocateAfterLateReturn(late);
+
+        assertThat(booking.getVehicle()).isSameAs(candidate);
+        assertThat(booking.getReallocatedFrom()).isEqualTo("HB-04");
+        assertThat(booking.getReallocatedAt()).isEqualTo(oneMinuteLate);
+        verifyNoInteractions(bookingPayments);
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aLateReturnCancelsAndRefundsTheNextBookingWhenNoReplacementIsFree() {
+        Instant oneMinuteLate = STARTS_AT.plus(Duration.ofMinutes(1));
+        AccessibleBooking late = lateBookingReturnedAt(oneMinuteLate);
+        when(bookingRepository.findStartingBetween(removed, BookingStatus.CONFIRMED, STARTS_AT,
+                oneMinuteLate)).thenReturn(List.of(booking));
+        replacementsAre();
+
+        service.reallocateAfterLateReturn(late);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getVehicle()).isSameAs(removed);
+        verify(bookingPayments).refundAfterCommit(booking);
+    }
+
+    /** Due back at 15:00 and returned at 15:00: on time, so the next booking keeps HB-04. */
+    @Test
+    @Requirement("FM-36")
+    void aReturnOnTimeLeavesTheNextBookingsAlone() {
+        service.reallocateAfterLateReturn(lateBookingReturnedAt(STARTS_AT));
+
+        verifyNoInteractions(bookingRepository, vehicleRepository, bookingPayments);
     }
 
     private void helenaBookedTheRemovedHandbike() {

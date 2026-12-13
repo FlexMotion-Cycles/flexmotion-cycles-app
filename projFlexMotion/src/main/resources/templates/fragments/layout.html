@@ -77,6 +77,9 @@
                 <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
                        th:href="@{/operator}"
                        th:aria-current="${active == 'operator'} ? 'page'">Operations</a></li>
+                <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
+                       th:href="@{/hub}"
+                       th:aria-current="${active == 'hub'} ? 'page'">Hub agenda</a></li>
             </ul>
             <div class="account" data-account>
                 <a class="btn btn--ghost btn--sm" th:href="@{/login}" data-account-anonymous>Log in</a>
