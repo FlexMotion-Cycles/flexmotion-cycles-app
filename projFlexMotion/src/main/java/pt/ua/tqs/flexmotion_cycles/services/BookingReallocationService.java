@@ -51,6 +51,26 @@ public class BookingReallocationService {
     }
 
     /**
+     * BR23 after a late return (US-18): the vehicle's confirmed bookings that should have
+     * started while it was still out, from the end of the late booking until its actual return,
+     * move to another vehicle of the same type at their pick-up hub, or are cancelled and
+     * refunded. A booking that starts exactly when the vehicle is returned keeps it. Runs in the
+     * caller's transaction; a return on time changes nothing.
+     */
+    @Transactional
+    public void reallocateAfterLateReturn(AccessibleBooking returned) {
+        if (!returned.isLate()) {
+            return;
+        }
+        Vehicle vehicle = returned.getVehicle();
+        Instant returnedAt = returned.getReturnedAt();
+        bookingRepository
+                .findStartingBetween(vehicle, BookingStatus.CONFIRMED, returned.getEndsAt(),
+                        returnedAt)
+                .forEach(booking -> reallocate(booking, vehicle, returnedAt));
+    }
+
+    /**
      * Runs in the transaction that makes the vehicle unavailable: both commit or neither. A
      * reserved vehicle is released here (RESERVED → AVAILABLE), so the caller can then move it
      * to MAINTENANCE.

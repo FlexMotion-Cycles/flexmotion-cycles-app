@@ -34,15 +34,18 @@ public class HubOperationsService {
     private final AccessibleBookingRepository bookingRepository;
     private final VehicleRepository vehicleRepository;
     private final MaintenanceTicketService maintenanceTickets;
+    private final BookingReallocationService reallocation;
     private final AccessibleBookingProperties properties;
     private final Clock clock;
 
     public HubOperationsService(AccessibleBookingRepository bookingRepository,
             VehicleRepository vehicleRepository, MaintenanceTicketService maintenanceTickets,
-            AccessibleBookingProperties properties, Clock clock) {
+            BookingReallocationService reallocation, AccessibleBookingProperties properties,
+            Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceTickets = maintenanceTickets;
+        this.reallocation = reallocation;
         this.properties = properties;
         this.clock = clock;
     }
@@ -105,8 +108,10 @@ public class HubOperationsService {
     /**
      * Records the return of a booking in progress: only by a technician of its return hub. The
      * actual time is kept even when it is late. The vehicle docks at the return hub (IN_USE →
-     * AVAILABLE) in the same transaction, with optimistic locking. A FAULTY vehicle then gets a
-     * staff ticket, which moves it to MAINTENANCE and reallocates its next bookings (BR23).
+     * AVAILABLE) in the same transaction, with optimistic locking. BR23: a late return moves or
+     * cancels the next bookings that should have started while the vehicle was out. A FAULTY
+     * vehicle then gets a staff ticket, which moves it to MAINTENANCE and reallocates its later
+     * bookings too.
      *
      * @param note what the technician found, for the ticket of a faulty vehicle; optional
      */
@@ -124,6 +129,7 @@ public class HubOperationsService {
         Vehicle vehicle = booking.getVehicle();
         vehicleRepository.lockForChange(vehicle).endUse(returnHub);
         booking.complete(clock.instant(), condition);
+        reallocation.reallocateAfterLateReturn(booking);
         if (condition == ReturnCondition.FAULTY) {
             maintenanceTickets.openByStaff(vehicle.getCode(), faultDescription(bookingId, note));
         }

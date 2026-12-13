@@ -83,6 +83,22 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     List<AccessibleBooking> findDueBackAtHubsOf(@Param("email") String email,
             @Param("status") BookingStatus status, @Param("before") Instant before);
 
+    /**
+     * US-18 with BR23: the bookings of a vehicle in this status that start in [from, to),
+     * earliest first. A booking starting at {@code to} itself is not included.
+     */
+    @Query("""
+            SELECT b FROM AccessibleBooking b
+            WHERE b.vehicle = :vehicle
+              AND b.status = :status
+              AND b.startsAt >= :from
+              AND b.startsAt < :to
+            ORDER BY b.startsAt
+            """)
+    List<AccessibleBooking> findStartingBetween(@Param("vehicle") Vehicle vehicle,
+            @Param("status") BookingStatus status, @Param("from") Instant from,
+            @Param("to") Instant to);
+
     long countByStartsAtGreaterThanEqualAndStartsAtLessThanAndStatusNotIn(Instant start,
             Instant end, Collection<BookingStatus> excluded);
 

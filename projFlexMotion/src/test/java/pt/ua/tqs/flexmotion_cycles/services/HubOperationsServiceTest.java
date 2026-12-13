@@ -22,7 +22,9 @@ import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -70,6 +72,9 @@ class HubOperationsServiceTest {
     @Mock
     private MaintenanceTicketService maintenanceTickets;
 
+    @Mock
+    private BookingReallocationService reallocation;
+
     private Station riverside;
     private Vehicle handbike;
     private Vehicle wheelchairBike;
@@ -84,7 +89,8 @@ class HubOperationsServiceTest {
 
     private HubOperationsService serviceAt(Instant now, ZoneId zone) {
         return new HubOperationsService(bookingRepository, vehicleRepository, maintenanceTickets,
-                new AccessibleBookingProperties(PRICE, zone), Clock.fixed(now, ZoneOffset.UTC));
+                reallocation, new AccessibleBookingProperties(PRICE, zone),
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static Instant today(String time) {
@@ -410,5 +416,32 @@ class HubOperationsServiceTest {
         assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO)
                 .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
                 .isInstanceOf(AccessibleBookingNotFoundException.class);
+    }
+
+    /** BR23 sees the completed booking with its actual return time, before any fault ticket. */
+    @Test
+    @Requirement("FM-36")
+    void aReturnAppliesTheLateReturnRuleBeforeTheFaultTicket() {
+        AccessibleBooking booking = bookingOutToHarbour();
+        lockReturnsTheVehicle();
+
+        serviceAt(today("09:20"), VALE_CLARO)
+                .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.FAULTY, null);
+
+        InOrder order = inOrder(reallocation, maintenanceTickets);
+        order.verify(reallocation).reallocateAfterLateReturn(booking);
+        order.verify(maintenanceTickets).openByStaff(eq("HB-01"), anyString());
+        assertThat(booking.getReturnedAt()).isEqualTo(today("09:20"));
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aRefusedReturnReallocatesNothing() {
+        todaysBookingAtRiverside();
+
+        assertThatThrownBy(() -> serviceAt(NINE, VALE_CLARO)
+                .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
+                .isInstanceOf(HubOperationRefusedException.class);
+        verify(reallocation, never()).reallocateAfterLateReturn(any());
     }
 }

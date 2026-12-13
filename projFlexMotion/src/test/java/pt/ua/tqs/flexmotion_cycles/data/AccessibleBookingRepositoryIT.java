@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +52,7 @@ class AccessibleBookingRepositoryIT {
     private static final String OWNER = "rui";
     private static final String OTHER_USER = "helena";
     private static final String BRUNO = "bruno@valeclaro.test";
+    private static final LocalTime TWO = LocalTime.of(14, 0);
     private static final Set<BookingStatus> HOLDING =
             EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS);
     private static final Set<BookingStatus> NOT_USES =
@@ -368,5 +370,43 @@ class AccessibleBookingRepositoryIT {
         assertThat(found.getReturnStation().getName()).isEqualTo("City Park");
         assertThat(found.getSupportNeeds()).extracting(SupportNeed::getName)
                 .containsExactly(transfer.getName());
+    }
+
+    /**
+     * BR23 after a late return: HB-01 was due back at 14:00, when the next booking starts. Also
+     * saves a later booking, one of another vehicle and a cancelled one, none of them reached.
+     */
+    private AccessibleBooking nextBookingOfTheLateHandbike() {
+        AccessibleBooking next = entityManager.persist(
+                bookingOf(OTHER_USER, handbike, TWO, LocalTime.of(15, 0)));
+        entityManager.persist(bookingOf(OWNER, handbike, LocalTime.of(16, 0),
+                LocalTime.of(17, 0)));
+        entityManager.persist(bookingOf(OWNER, otherHandbike, TWO, LocalTime.of(15, 0)));
+        AccessibleBooking cancelled = bookingOf(OWNER, handbike, LocalTime.of(14, 0, 30),
+                LocalTime.of(14, 45));
+        cancelled.cancel(CREATED_AT);
+        entityManager.persist(cancelled);
+        entityManager.flush();
+        return next;
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aReturnAtTheStartOfTheNextBookingReachesNoBooking() {
+        nextBookingOfTheLateHandbike();
+
+        assertThat(bookingRepository.findStartingBetween(handbike, BookingStatus.CONFIRMED,
+                at(TWO), at(TWO))).isEmpty();
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aReturnOneMinuteLaterReachesTheNextBookingOnly() {
+        AccessibleBooking next = nextBookingOfTheLateHandbike();
+
+        List<AccessibleBooking> reached = bookingRepository.findStartingBetween(handbike,
+                BookingStatus.CONFIRMED, at(TWO), at(LocalTime.of(14, 1)));
+
+        assertThat(reached).extracting(AccessibleBooking::getId).containsExactly(next.getId());
     }
 }
