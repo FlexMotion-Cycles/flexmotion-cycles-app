@@ -51,6 +51,38 @@ public interface AccessibleBookingRepository extends JpaRepository<AccessibleBoo
     @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
     Optional<AccessibleBooking> findWithPassengerById(Long id);
 
+    /**
+     * US-18: the bookings in this status picked up at a hub the technician staffs that start in
+     * [from, to), with what the hub agenda shows loaded.
+     */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
+    @Query("""
+            SELECT b FROM AccessibleBooking b
+            JOIN b.pickupStation hub JOIN hub.technicians technician
+            WHERE technician.email = :email
+              AND b.status = :status
+              AND b.startsAt >= :from
+              AND b.startsAt < :to
+            """)
+    List<AccessibleBooking> findStartingAtHubsOf(@Param("email") String email,
+            @Param("status") BookingStatus status, @Param("from") Instant from,
+            @Param("to") Instant to);
+
+    /**
+     * US-18: the bookings in this status due back at a hub the technician staffs before the
+     * given time, including overdue ones, with what the hub agenda shows loaded.
+     */
+    @EntityGraph(attributePaths = {"vehicle", "pickupStation", "returnStation", "supportNeeds"})
+    @Query("""
+            SELECT b FROM AccessibleBooking b
+            JOIN b.returnStation hub JOIN hub.technicians technician
+            WHERE technician.email = :email
+              AND b.status = :status
+              AND b.endsAt < :before
+            """)
+    List<AccessibleBooking> findDueBackAtHubsOf(@Param("email") String email,
+            @Param("status") BookingStatus status, @Param("before") Instant before);
+
     long countByStartsAtGreaterThanEqualAndStartsAtLessThanAndStatusNotIn(Instant start,
             Instant end, Collection<BookingStatus> excluded);
 
