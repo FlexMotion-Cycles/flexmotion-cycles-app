@@ -1,0 +1,179 @@
+/* Hub agenda (US-18): today's pick-ups and returns, with the start and return actions. */
+
+.hub-hero {
+    padding-bottom: var(--space-6);
+}
+
+.hub-hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+}
+
+.hub-updated {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.hub {
+    display: grid;
+    gap: var(--space-6);
+    padding-bottom: var(--space-9);
+}
+
+.hub-error {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.hub-skeleton {
+    height: 9rem;
+    border-radius: var(--radius-lg);
+    list-style: none;
+}
+
+.hub-empty {
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    text-align: center;
+    list-style: none;
+}
+
+/* ---------- Agenda ---------- */
+.hub-agenda {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.hub-entry {
+    display: grid;
+    grid-template-columns: 7rem 1fr auto;
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.hub-entry.is-overdue {
+    border-left: 4px solid var(--color-danger);
+}
+
+.hub-entry__when {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+}
+
+.hub-entry__time {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.hub-entry__body {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.hub-entry__title {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.hub-entry__type {
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.hub-entry__route,
+.hub-entry__battery {
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.hub-entry__passenger {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+}
+
+.hub-entry__passenger div {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    gap: var(--space-3);
+}
+
+.hub-entry__passenger dt {
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.hub-entry__passenger dd {
+    margin: 0;
+}
+
+.hub-entry__passenger div[hidden] {
+    display: none;
+}
+
+/* ---------- Return dialog ---------- */
+.hub-dialog__text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.hub-condition {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.hub-condition__option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.hub-condition__option:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-surface-muted);
+}
+
+.hub-dialog__note {
+    resize: vertical;
+}
+
+@media (max-width: 40rem) {
+    .hub-entry {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+
+    .hub-entry__when {
+        grid-auto-flow: column;
+        align-items: center;
+        justify-content: start;
+    }
+
+    .hub-entry__passenger div {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}

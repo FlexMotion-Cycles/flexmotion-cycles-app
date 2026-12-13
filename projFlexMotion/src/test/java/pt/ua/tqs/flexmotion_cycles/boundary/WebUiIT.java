@@ -120,4 +120,22 @@ class WebUiIT {
                 .then().statusCode(200)
                 .contentType(containsString("text/css"));
     }
+
+    @Test
+    @Requirement("FM-36")
+    void hubPageAndItsFilesOpenWithoutLogin() {
+        given().port(port)
+                .when().get("/hub")
+                .then().statusCode(200)
+                .contentType(ContentType.HTML)
+                .body(containsString("Hub agenda"));
+        given().port(port)
+                .when().get("/js/pages/hub.js")
+                .then().statusCode(200)
+                .contentType(containsString("javascript"));
+        given().port(port)
+                .when().get("/css/pages/hub.css")
+                .then().statusCode(200)
+                .contentType(containsString("text/css"));
+    }
 }
