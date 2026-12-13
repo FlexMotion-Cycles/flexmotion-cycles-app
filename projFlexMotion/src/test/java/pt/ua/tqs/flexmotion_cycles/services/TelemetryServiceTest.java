@@ -71,6 +71,9 @@ class TelemetryServiceTest {
     @Mock
     private BatterySwapTaskService batterySwapTaskService;
 
+    @Mock
+    private TechnicalMetricsRecorder metricsRecorder;
+
     private TelemetryService telemetryService;
 
     @BeforeEach
@@ -80,7 +83,7 @@ class TelemetryServiceTest {
                 Clock.fixed(NOW, ZoneOffset.UTC), DOCKING_RADIUS_METERS,
                 new MaintenanceProperties(Duration.ofHours(48), Duration.ofMinutes(5),
                         Duration.ofHours(8)),
-                batterySwapTaskService);
+                batterySwapTaskService, metricsRecorder);
     }
 
     @Test
@@ -335,6 +338,16 @@ class TelemetryServiceTest {
         InOrder order = inOrder(eventPublisher, batterySwapTaskService);
         order.verify(eventPublisher).publishEvent(any(LockClosedEvent.class));
         order.verify(batterySwapTaskService).onBatteryReported(vehicle);
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void recordsTheLagBetweenTheReadingAndItsProcessing() {
+        knownVehicle();
+
+        telemetryService.onTelemetry(reading(FIRST, true));
+
+        verify(metricsRecorder).recordTelemetryLag(Duration.ofSeconds(2));
     }
 
     private Vehicle knownVehicle() {
