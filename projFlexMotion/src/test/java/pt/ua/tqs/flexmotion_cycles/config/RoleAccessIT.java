@@ -74,7 +74,8 @@ class RoleAccessIT {
         REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
         VIEW_BOOKING_PASSENGER(HttpMethod.GET, "/api/operator/accessible-bookings/" + ANY_ID,
-                Role.OPERATOR);
+                Role.OPERATOR),
+        VIEW_CONTRACT_INDICATORS(HttpMethod.GET, "/api/client/indicators", Role.CLIENT_MANAGER);
 
         private final HttpMethod method;
         private final String path;

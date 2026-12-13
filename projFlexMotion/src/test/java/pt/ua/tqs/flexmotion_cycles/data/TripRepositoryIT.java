@@ -139,6 +139,34 @@ class TripRepositoryIT {
                 .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(previous.getId()));
     }
 
+    @Test
+    @Requirement("FM-42")
+    void countsTheTripsStartedInThePeriod() {
+        Instant end = REQUESTED_AT.plus(LATER);
+        persistEndedTrip(OWNER, "EB-01", REQUESTED_AT);
+        persistActiveTrip(OTHER_USER, "EB-02", end.minusSeconds(1));
+        persistActiveTrip(OWNER, "EB-03", end);
+        entityManager.persist(new Trip(OTHER_USER, persistVehicle("EB-04"), REQUESTED_AT));
+        entityManager.flush();
+
+        assertThat(tripRepository.countByStartedAtGreaterThanEqualAndStartedAtLessThan(
+                REQUESTED_AT, end)).isEqualTo(2);
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void findsTheStartedTripsThatShareTimeWithThePeriod() {
+        Trip endedInside = persistEndedTrip(OWNER, "EB-01", REQUESTED_AT);
+        Trip stillActive = persistActiveTrip(OTHER_USER, "EB-02", REQUESTED_AT.minus(LATER));
+        persistEndedTrip(OWNER, "EB-03", REQUESTED_AT.minus(TRIP_DURATION));
+        entityManager.persist(new Trip(OTHER_USER, persistVehicle("EB-04"), REQUESTED_AT));
+        entityManager.flush();
+
+        assertThat(tripRepository.findStartedOverlapping(REQUESTED_AT, REQUESTED_AT.plus(LATER)))
+                .extracting(Trip::getId)
+                .containsExactlyInAnyOrder(endedInside.getId(), stillActive.getId());
+    }
+
     private Trip persistEndedTrip(String username, String vehicleCode, Instant requestedAt) {
         return persistEndedTrip(username, persistVehicle(vehicleCode), requestedAt);
     }

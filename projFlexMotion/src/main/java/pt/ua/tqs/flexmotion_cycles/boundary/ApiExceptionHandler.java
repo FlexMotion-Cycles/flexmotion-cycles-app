@@ -25,6 +25,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredExc
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidIndicatorsPeriodException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
@@ -105,6 +106,11 @@ public class ApiExceptionHandler {
     /** BR18: a maximum trip duration outside the contract limits. */
     @ExceptionHandler(MaxTripDurationOutOfRangeException.class)
     ProblemDetail handleMaxTripDurationOutOfRange(MaxTripDurationOutOfRangeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidIndicatorsPeriodException.class)
+    ProblemDetail handleInvalidIndicatorsPeriod(InvalidIndicatorsPeriodException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 

@@ -43,6 +43,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, Vehicle
 
     long countByStationAndStatusNotIn(Station station, Collection<VehicleStatus> statuses);
 
+    long countByStatusNot(VehicleStatus status);
+
     /**
      * BR23: vehicles that can take over the bookings of an unavailable one. They are of the same
      * type, AVAILABLE at the same station, with at least the minimum battery and no OPEN ticket

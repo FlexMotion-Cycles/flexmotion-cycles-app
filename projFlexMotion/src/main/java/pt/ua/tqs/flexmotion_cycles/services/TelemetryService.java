@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.Optional;
 
@@ -41,6 +42,7 @@ public class TelemetryService {
     private final MaintenanceProperties maintenanceProperties;
     private final BatterySwapTaskService batterySwapTaskService;
     private final VehicleUnavailability unavailability;
+    private final TechnicalMetricsRecorder metricsRecorder;
 
     public TelemetryService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
@@ -49,7 +51,8 @@ public class TelemetryService {
             @Value("${flexmotion.telemetry.docking-radius-meters}") double dockingRadiusMeters,
             MaintenanceProperties maintenanceProperties,
             BatterySwapTaskService batterySwapTaskService,
-            VehicleUnavailability unavailability) {
+            VehicleUnavailability unavailability,
+            TechnicalMetricsRecorder metricsRecorder) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
@@ -59,13 +62,18 @@ public class TelemetryService {
         this.maintenanceProperties = maintenanceProperties;
         this.batterySwapTaskService = batterySwapTaskService;
         this.unavailability = unavailability;
+        this.metricsRecorder = metricsRecorder;
     }
 
     @EventListener
     @Transactional
     public void onTelemetry(TelemetryReading reading) {
         vehicleRepository.findByCode(reading.vehicleCode()).ifPresentOrElse(
-                vehicle -> apply(vehicle, reading),
+                vehicle -> {
+                    apply(vehicle, reading);
+                    metricsRecorder.recordTelemetryLag(
+                            Duration.between(reading.timestamp(), clock.instant()));
+                },
                 () -> log.warn("Discarded telemetry for unknown vehicle {}",
                         reading.vehicleCode()));
     }

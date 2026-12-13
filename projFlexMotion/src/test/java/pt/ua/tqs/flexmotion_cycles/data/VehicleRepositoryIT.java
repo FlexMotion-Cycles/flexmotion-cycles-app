@@ -210,7 +210,7 @@ class VehicleRepositoryIT {
 
         assertThat(findEligibleCodes()).isEmpty();
     }
-
+    
     @Test
     @Requirement("FM-27")
     void countsOnlyVehiclesThatOccupyADock() {
@@ -222,6 +222,16 @@ class VehicleRepositoryIT {
                 EnumSet.of(VehicleStatus.IN_USE, VehicleStatus.REMOVED));
 
         assertThat(docked).isEqualTo(2);
+    }
+    
+    @Test
+    @Requirement("FM-42")
+    void countsTheFleetWithoutRemovedVehicles() {
+        persistVehicle("EB-01", VehicleType.E_BIKE, 80);
+        forceStatus(persistVehicle("EB-02", VehicleType.E_BIKE, 80), VehicleStatus.MAINTENANCE);
+        forceStatus(persistVehicle("EB-03", VehicleType.E_BIKE, 80), VehicleStatus.REMOVED);
+
+        assertThat(vehicleRepository.countByStatusNot(VehicleStatus.REMOVED)).isEqualTo(2);
     }
 
     /** BR23 + BR4: same type, same station, AVAILABLE, battery at least 20 %, no open ticket. */
