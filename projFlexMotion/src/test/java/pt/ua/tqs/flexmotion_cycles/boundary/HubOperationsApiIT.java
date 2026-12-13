@@ -114,8 +114,6 @@ class HubOperationsApiIT {
     @BeforeEach
     void setUp() {
         cleanUp();
-        tripRepository.deleteAll();
-        reservationRepository.deleteAll();
         Station riverside = hubStaffedBy("Riverside Hub", BRUNO);
         hubStaffedBy("Harbour Hub", MARTA);
         Vehicle handbike = vehicleRepository.save(
@@ -128,11 +126,16 @@ class HubOperationsApiIT {
         bookingId = bookingRepository.save(booking).getId();
     }
 
-    /** Other ITs share the database: remove what this one saved, children first. */
+    /**
+     * Other ITs share the database and may leave trips or reservations of their vehicles:
+     * remove them too, children first.
+     */
     @AfterEach
     void cleanUp() {
         paymentRepository.deleteAll();
         bookingRepository.deleteAll();
+        tripRepository.deleteAll();
+        reservationRepository.deleteAll();
         TestPassengers.deleteSavedNeeds(supportNeedRepository);
         maintenanceTicketRepository.deleteAll();
         vehicleRepository.deleteAll();
