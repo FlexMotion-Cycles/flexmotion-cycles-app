@@ -31,6 +31,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidIndicatorsPeriodException;
 
 @Service
 public class ContractIndicatorsService {
@@ -70,6 +71,9 @@ public class ContractIndicatorsService {
     public BusinessIndicators businessIndicators(LocalDate from, LocalDate to) {
         Instant now = clock.instant();
         ZoneId zone = indicatorsProperties.timeZone();
+        if (from.isAfter(to) || to.isAfter(LocalDate.ofInstant(now, zone))) {
+            throw new InvalidIndicatorsPeriodException(from, to);
+        }
         Instant start = from.atStartOfDay(zone).toInstant();
         Instant periodEnd = to.plusDays(1).atStartOfDay(zone).toInstant();
         Instant end = periodEnd.isBefore(now) ? periodEnd : now;

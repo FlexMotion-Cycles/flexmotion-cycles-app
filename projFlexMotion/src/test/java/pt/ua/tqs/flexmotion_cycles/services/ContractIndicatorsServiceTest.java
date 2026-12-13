@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidIndicatorsPeriodException;
 
 @ExtendWith(MockitoExtension.class)
 class ContractIndicatorsServiceTest {
@@ -208,6 +210,14 @@ class ContractIndicatorsServiceTest {
         assertThat(indicators.utilisation()).isNull();
         assertThat(indicators.meanTimeToRepair()).isNull();
         assertThat(indicators.repairSlaMet()).isNull();
+    }
+
+    @ParameterizedTest(name = "{0} to {1} is refused")
+    @CsvSource({"2026-12-02, 2026-12-01", "2026-12-01, 2026-12-11"})
+    @Requirement("FM-42")
+    void refusesAPeriodThatEndsBeforeItStartsOrAfterToday(LocalDate from, LocalDate to) {
+        assertThatThrownBy(() -> service.businessIndicators(from, to))
+                .isInstanceOf(InvalidIndicatorsPeriodException.class);
     }
 
     private void fleetOf(long vehicles) {
