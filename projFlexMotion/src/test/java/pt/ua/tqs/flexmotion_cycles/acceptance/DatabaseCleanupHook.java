@@ -7,6 +7,7 @@ import pt.ua.tqs.flexmotion_cycles.adapters.telemetry.FakeTelemetryAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
+import pt.ua.tqs.flexmotion_cycles.data.MetricsSampleRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
@@ -16,6 +17,7 @@ import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.services.TechnicalMetricsRecorder;
 
 /**
  * Clears the shared database before every scenario, children before parents (foreign keys),
@@ -39,6 +41,8 @@ public class DatabaseCleanupHook {
     private final FakeTelemetryAdapter telemetry;
     private final FakePaymentAdapter payments;
     private final FakeNotificationAdapter notifications;
+    private final MetricsSampleRepository metricsSampleRepository;
+    private final TechnicalMetricsRecorder metricsRecorder;
     private final MutableClock clock;
 
     public DatabaseCleanupHook(PaymentRepository paymentRepository,
@@ -51,7 +55,8 @@ public class DatabaseCleanupHook {
             UserRepository userRepository, ServicePolicyRepository servicePolicyRepository,
             SupportNeedRepository supportNeedRepository, FakeTelemetryAdapter telemetry,
             FakePaymentAdapter payments, FakeNotificationAdapter notifications,
-            MutableClock clock) {
+            MetricsSampleRepository metricsSampleRepository,
+            TechnicalMetricsRecorder metricsRecorder, MutableClock clock) {
         this.paymentRepository = paymentRepository;
         this.accessibleBookingRepository = accessibleBookingRepository;
         this.paymentMethodRepository = paymentMethodRepository;
@@ -67,6 +72,8 @@ public class DatabaseCleanupHook {
         this.telemetry = telemetry;
         this.payments = payments;
         this.notifications = notifications;
+        this.metricsSampleRepository = metricsSampleRepository;
+        this.metricsRecorder = metricsRecorder;
         this.clock = clock;
     }
 
@@ -89,6 +96,8 @@ public class DatabaseCleanupHook {
         telemetry.reset();
         payments.reset();
         notifications.reset();
+        metricsRecorder.saveSample();
+        metricsSampleRepository.deleteAll();
         clock.reset();
     }
 }
