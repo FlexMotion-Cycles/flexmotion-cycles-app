@@ -74,6 +74,13 @@ public class HubOperationsSteps {
         assertStatus(HttpStatus.OK);
     }
 
+    @Given("{word} marked the booking of {string} as no-show")
+    public void markedANoShow(String technician, String code) {
+        marksANoShow(technician, code);
+        assertStatus(HttpStatus.OK);
+    }
+
+
     /* ---------- When ---------- */
 
     @When("{word} opens the hub agenda")
@@ -103,6 +110,13 @@ public class HubOperationsSteps {
     public void recordsAFaultyReturn(String technician, String code, String note) {
         response = recordReturn(technician, bookingId(code, null), FAULTY, note);
     }
+
+    @When("{word} marks the booking of {string} as no-show")
+    public void marksANoShow(String technician, String code) {
+        response = as(technician).when()
+                .post(HUB_URL + "/bookings/{id}/no-show", bookingId(code, null));
+    }
+
 
     /* ---------- Then ---------- */
 
@@ -200,6 +214,23 @@ public class HubOperationsSteps {
         assertThat(payment.get("status")).isEqualTo("REFUNDED");
         assertThat(payments.refundedCharges()).contains((String) payment.get("gateway_ref"));
     }
+
+    @Then("the no-show is {word}")
+    public void theNoShowIs(String result) {
+        assertStatus(expectedStatus(result));
+    }
+
+    /** BR22: the payment of a no-show stays captured and the sandbox refunded nothing. */
+    @Then("the fixed price of the booking of {string} is not refunded")
+    public void theFixedPriceIsNotRefunded(String code) {
+        Map<String, Object> payment = jdbcTemplate.queryForMap(
+                "SELECT status, gateway_ref FROM payments WHERE accessible_booking_id = ?",
+                bookingId(code, null));
+        assertThat(payment.get("status")).isEqualTo("CAPTURED");
+        assertThat(payments.refundedCharges())
+                .doesNotContain((String) payment.get("gateway_ref"));
+    }
+
 
     /* ---------- Helpers ---------- */
 

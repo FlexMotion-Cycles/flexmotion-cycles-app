@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import org.junit.jupiter.api.AfterEach;
@@ -40,6 +41,7 @@ import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
+import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
@@ -50,7 +52,10 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.TokenService;
 
-/** US-18 (FM-36): the hub operations API on a real database, with the real clock. */
+/**
+ * US-18 (FM-36) and US-19 (FM-37): the hub operations API on a real database, with the real
+ * clock.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("it")
@@ -80,6 +85,8 @@ class HubOperationsApiIT {
     private final Clock clock;
     private final int port;
 
+    private Station riverside;
+    private Vehicle handbike;
     private Long bookingId;
 
     @Autowired
@@ -114,16 +121,20 @@ class HubOperationsApiIT {
     @BeforeEach
     void setUp() {
         cleanUp();
-        Station riverside = hubStaffedBy("Riverside Hub", BRUNO);
+        riverside = hubStaffedBy("Riverside Hub", BRUNO);
         hubStaffedBy("Harbour Hub", MARTA);
-        Vehicle handbike = vehicleRepository.save(
+        handbike = vehicleRepository.save(
                 new Vehicle(CODE, VehicleType.HANDBIKE, BATTERY, riverside));
-        Instant startsAt = clock.instant().truncatedTo(ChronoUnit.MINUTES);
+        bookingId = saveBookingStartingAt(clock.instant().truncatedTo(ChronoUnit.MINUTES));
+    }
+
+    /** Rui's one-hour handbike booking from Riverside, saved directly (synthetic data). */
+    private Long saveBookingStartingAt(Instant startsAt) {
         AccessibleBooking booking = new AccessibleBooking("rui", handbike, riverside, riverside,
                 startsAt, startsAt.plus(Duration.ofHours(1)), new BigDecimal("5.00"),
                 startsAt.minus(Duration.ofDays(1)), TestPassengers.passengerWith(
                         TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE)));
-        bookingId = bookingRepository.save(booking).getId();
+        return bookingRepository.save(booking).getId();
     }
 
     /**
@@ -237,6 +248,54 @@ class HubOperationsApiIT {
     void anUnknownBookingIsNotFound() {
         as(BRUNO).when().post(HUB_URL + "/bookings/{id}/start", bookingId + 1)
                 .then().statusCode(404);
+    }
+    
+    /** BR22: a passenger who has not arrived 30 minutes after the start releases the vehicle. */
+    @Test
+    @Requirement("FM-37")
+    void aNoShowAfterTheWaitReleasesTheVehicle() {
+        Long missed = saveBookingStartingAt(
+                clock.instant().truncatedTo(ChronoUnit.MINUTES).minus(Duration.ofHours(2)));
+
+        noShow(BRUNO, missed).statusCode(200)
+                .body("id", equalTo(missed.intValue()))
+                .body("status", equalTo("NO_SHOW"));
+
+        assertThat(bookingRepository.findById(missed).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.NO_SHOW);
+        assertThat(vehicle().getState()).isEqualTo(VehicleState.AVAILABLE);
+        assertThat(stationOfTheVehicle()).isEqualTo("Riverside Hub");
+        noShow(BRUNO, missed).statusCode(409);
+    }
+
+    /** The booking of setUp started at most a minute ago: too early for a no-show. */
+    @Test
+    @Requirement("FM-37")
+    void aNoShowBeforeTheWaitIsRefused() {
+        noShow(BRUNO, bookingId).statusCode(409)
+                .body("detail", containsString("can be marked as no-show from"));
+
+        assertThat(bookingRepository.findById(bookingId).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    @Requirement("FM-37")
+    void onlyATechnicianOfThePickUpHubCanMarkANoShow() {
+        Long missed = saveBookingStartingAt(
+                clock.instant().truncatedTo(ChronoUnit.MINUTES).minus(Duration.ofHours(2)));
+
+        noShow(MARTA, missed).statusCode(403);
+        given().port(port).auth().oauth2(accounts.tokenOf(TestAccounts.INES))
+                .when().post(HUB_URL + "/bookings/{id}/no-show", missed)
+                .then().statusCode(403);
+
+        assertThat(bookingRepository.findById(missed).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    private ValidatableResponse noShow(String email, Long id) {
+        return as(email).when().post(HUB_URL + "/bookings/{id}/no-show", id).then();
     }
 
     private Station hubStaffedBy(String name, String technicianEmail) {

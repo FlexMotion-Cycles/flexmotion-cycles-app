@@ -50,6 +50,7 @@ class HubOperationsControllerTest {
     private static final String AGENDA_URL = "/api/operator/hub/agenda";
     private static final String START_URL = "/api/operator/hub/bookings/7/start";
     private static final String RETURN_URL = "/api/operator/hub/bookings/7/return";
+    private static final String NO_SHOW_URL = "/api/operator/hub/bookings/7/no-show";
     private static final String BRUNO = "bruno@valeclaro.test";
     private static final long BOOKING_ID = 7L;
     private static final Instant TEN = Instant.parse("2026-12-14T10:00:00Z");
@@ -230,5 +231,52 @@ class HubOperationsControllerTest {
                         "Booking 7 is CONFIRMED, not IN_PROGRESS"));
 
         returnWith("{\"condition\": \"OK\"}").andExpect(status().isConflict());
+    }
+    
+    @Test
+    @WithMockUser(username = BRUNO, roles = "OPERATOR")
+    @Requirement("FM-37")
+    void markingANoShowAnswersWithTheBookingAsNoShow() throws Exception {
+        AccessibleBooking booking = ruisBooking();
+        booking.markNoShow();
+        when(hubOperations.markNoShow(BRUNO, BOOKING_ID)).thenReturn(booking);
+
+        mockMvc.perform(post(NO_SHOW_URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.status").value("NO_SHOW"))
+                .andExpect(jsonPath("$.startedAt").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(username = BRUNO, roles = "OPERATOR")
+    @Requirement("FM-37")
+    void aNoShowBeforeTheWaitIsAConflict() throws Exception {
+        when(hubOperations.markNoShow(BRUNO, BOOKING_ID)).thenThrow(
+                new HubOperationRefusedException("Booking 7 can be marked as no-show from 10:30"));
+
+        mockMvc.perform(post(NO_SHOW_URL))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("Booking 7 can be marked as no-show from 10:30"));
+    }
+
+    @Test
+    @WithMockUser(username = "marta@valeclaro.test", roles = "OPERATOR")
+    @Requirement("FM-37")
+    void aTechnicianOfAnotherHubCannotMarkANoShow() throws Exception {
+        when(hubOperations.markNoShow("marta@valeclaro.test", BOOKING_ID))
+                .thenThrow(new HubOperationForbiddenException(BOOKING_ID, "Riverside Hub"));
+
+        mockMvc.perform(post(NO_SHOW_URL)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "ines@valeclaro.test", roles = "END_USER")
+    @Requirement("FM-37")
+    void anEndUserCannotMarkANoShow() throws Exception {
+        mockMvc.perform(post(NO_SHOW_URL)).andExpect(status().isForbidden());
+
+        verify(hubOperations, never()).markNoShow(anyString(), anyLong());
     }
 }

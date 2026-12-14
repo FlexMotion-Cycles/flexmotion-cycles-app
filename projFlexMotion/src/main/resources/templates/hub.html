@@ -63,6 +63,8 @@
             <div class="hub-entry__action">
                 <button type="button" class="btn btn--primary btn--sm"
                         data-action></button>
+                <button type="button" class="btn btn--ghost btn--sm" data-no-show hidden>Mark
+                    no-show</button>
             </div>
         </li>
     </template>
@@ -99,6 +101,26 @@
                 <button type="button" class="btn btn--ghost" data-dialog-close>Cancel</button>
                 <button type="submit" class="btn btn--primary" data-return-confirm>Record
                     return</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!--/* US-19 (BR22): the vehicle is released and the fixed price is not refunded. */-->
+    <dialog class="dialog" aria-labelledby="no-show-title" aria-describedby="no-show-text"
+            data-no-show-dialog>
+        <form class="stack" method="dialog" novalidate data-no-show-form>
+            <p class="eyebrow" data-no-show-hub></p>
+            <h2 id="no-show-title" class="dialog__title">Mark <span
+                    data-no-show-passenger></span> as no-show?</h2>
+            <p id="no-show-text" class="hub-dialog__text">The booking of <span class="mono"
+                    data-no-show-code></span> at <span data-no-show-time></span> ends here. The
+                vehicle is released for other bookings and the fixed price is not refunded.</p>
+            <p class="alert alert--error" role="alert" data-no-show-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Keep
+                    waiting</button>
+                <button type="submit" class="btn btn--primary" data-no-show-confirm>Mark
+                    no-show</button>
             </div>
         </form>
     </dialog>
