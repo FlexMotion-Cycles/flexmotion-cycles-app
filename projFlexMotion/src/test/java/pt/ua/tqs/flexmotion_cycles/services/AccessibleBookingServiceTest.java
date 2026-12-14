@@ -1,19 +1,8 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,14 +11,25 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -70,6 +70,7 @@ class AccessibleBookingServiceTest {
     private static final LocalDate SATURDAY = LocalDate.of(2026, 12, 12);
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
     private static final BigDecimal PRICE = new BigDecimal("5.00");
+    private static final Duration NO_SHOW_WAIT = Duration.ofMinutes(30);
     private static final int MAX_TRIP_MINUTES = 90;
     /** A shorter maximum trip duration set by the client manager (BR18). */
     private static final int CLIENT_MAX_TRIP_MINUTES = 60;
@@ -135,8 +136,8 @@ class AccessibleBookingServiceTest {
     private AccessibleBookingService serviceAt(Instant now) {
         return new AccessibleBookingService(bookingRepository, vehicleRepository,
                 stationRepository, maintenanceTicketRepository, accountService, pendingPayments,
-                bookingPayments, new AccessibleBookingProperties(PRICE, LISBON), rulesOfUse,
-                supportNeeds, Clock.fixed(now, ZoneOffset.UTC));
+                bookingPayments, new AccessibleBookingProperties(PRICE, LISBON, NO_SHOW_WAIT),
+                rulesOfUse, supportNeeds, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static Station hub(String name, LocalTime technicianFrom, LocalTime technicianTo) {

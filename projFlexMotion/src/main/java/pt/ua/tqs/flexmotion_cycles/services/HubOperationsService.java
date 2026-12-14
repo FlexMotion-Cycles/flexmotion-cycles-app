@@ -3,6 +3,7 @@ package pt.ua.tqs.flexmotion_cycles.services;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
@@ -24,7 +25,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFound
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationRefusedException;
 
-/** What hub technicians do with the accessible bookings of their hubs (US-18). */
+/** What hub technicians do with the accessible bookings of their hubs (US-18, US-19). */
 @Service
 public class HubOperationsService {
 
@@ -53,7 +54,8 @@ public class HubOperationsService {
     /**
      * Today's agenda at every hub the technician staffs, earliest first: the confirmed bookings
      * picked up there today and the bookings in progress due back there, overdue ones included
-     * until their return is recorded. "Today" is the day in the bookings' time zone.
+     * until their return is recorded. A pick-up is overdue once its passenger can be marked as
+     * no-show (BR22). "Today" is the day in the bookings' time zone.
      */
     @Transactional(readOnly = true)
     public List<HubAgendaEntry> agendaFor(String technicianEmail) {
@@ -65,7 +67,8 @@ public class HubOperationsService {
         Stream<HubAgendaEntry> pickUps = bookingRepository
                 .findStartingAtHubsOf(technicianEmail, BookingStatus.CONFIRMED, dayStart, dayEnd)
                 .stream()
-                .map(HubAgendaEntry::pickUp);
+                .map(booking -> HubAgendaEntry.pickUp(booking,
+                        !now.isBefore(noShowFrom(booking))));   
         Stream<HubAgendaEntry> returns = bookingRepository
                 .findDueBackAtHubsOf(technicianEmail, BookingStatus.IN_PROGRESS, dayEnd)
                 .stream()
@@ -134,6 +137,37 @@ public class HubOperationsService {
             maintenanceTickets.openByStaff(vehicle.getCode(), faultDescription(bookingId, note));
         }
         return booking;
+    }
+
+    /**
+     * BR22: marks a confirmed booking as no-show, only by a technician of its pick-up hub and
+     * only once the no-show wait after the booked start has passed: with a 30-minute wait, a
+     * 10:00 booking is refused at 10:29:59 and accepted at 10:30:00. The vehicle is released:
+     * it stays AVAILABLE at the hub and the booking no longer holds it (BR21), so its window
+     * can be booked again. The fixed price is not refunded.
+     */
+    @Transactional
+    public AccessibleBooking markNoShow(String technicianEmail, Long bookingId) {
+        AccessibleBooking booking = bookingRepository.findWithPassengerById(bookingId)
+                .orElseThrow(() -> new AccessibleBookingNotFoundException(bookingId));
+        requireStaffed(booking.getPickupStation(), technicianEmail, bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new HubOperationRefusedException(
+                    "Booking " + bookingId + " is " + booking.getStatus() + ", not CONFIRMED");
+        }
+        Instant noShowFrom = noShowFrom(booking);
+        if (clock.instant().isBefore(noShowFrom)) {
+            throw new HubOperationRefusedException("Booking " + bookingId
+                    + " can be marked as no-show from "
+                    + LocalTime.ofInstant(noShowFrom, properties.timeZone()));
+        }
+        booking.markNoShow();
+        return booking;
+    }
+
+    /** BR22: when a passenger who has not arrived can be marked as no-show. */
+    private Instant noShowFrom(AccessibleBooking booking) {
+        return booking.getStartsAt().plus(properties.noShowWait());
     }
 
     private static String faultDescription(Long bookingId, String note) {

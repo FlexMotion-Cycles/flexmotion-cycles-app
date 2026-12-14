@@ -320,4 +320,16 @@ class WebUiControllerTest {
                 .containsPattern("href=\"/hub\"\\s+aria-current=\"page\"")
                 .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
     }
+
+    /** US-19: the agenda offers the no-show behind a confirmation that states BR22. */
+    @Test
+    @Requirement("FM-37")
+    void hubPageAsksToConfirmANoShow() throws Exception {
+        mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-no-show-dialog")))
+                .andExpect(content().string(containsString("data-no-show hidden")))
+                .andExpect(content().string(containsString(
+                        "the fixed price is not refunded")));
+    }
 }

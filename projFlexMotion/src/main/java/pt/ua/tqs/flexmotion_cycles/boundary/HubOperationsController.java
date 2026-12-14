@@ -14,7 +14,8 @@ import jakarta.validation.Valid;
 import pt.ua.tqs.flexmotion_cycles.services.HubOperationsService;
 
 /**
- * US-18: hub technicians see today's bookings at their hubs and record each start and return.
+ * US-18: hub technicians see today's bookings at their hubs and record each start and return;
+ * US-19: they mark a passenger who has not arrived as no-show.
  * Only operators reach /api/operator (SecurityConfig); the service checks the hub.
  */
 @RestController
@@ -47,5 +48,14 @@ public class HubOperationsController {
             @Valid @RequestBody HubReturnRequest request, Principal principal) {
         return HubBookingDto.from(hubOperations.recordReturn(principal.getName(), id,
                 request.condition(), request.note()));
+    }
+
+    /**
+     * BR22: 403 unless a technician of the pick-up hub; 409 unless the booking is confirmed and
+     * the no-show wait after its start has passed. The fixed price is not refunded.
+     */
+    @PostMapping("/bookings/{id}/no-show")
+    public HubBookingDto markNoShow(@PathVariable Long id, Principal principal) {
+        return HubBookingDto.from(hubOperations.markNoShow(principal.getName(), id));
     }
 }

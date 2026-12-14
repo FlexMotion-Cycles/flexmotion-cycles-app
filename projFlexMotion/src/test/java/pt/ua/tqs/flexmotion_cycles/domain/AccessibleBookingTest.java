@@ -273,4 +273,35 @@ class AccessibleBookingTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(booking.getVehicle()).isSameAs(handbike);
     }
+    
+    @Test
+    @Requirement("FM-37")
+    void aConfirmedBookingCanBeMarkedAsNoShowAndKeepsItsVehicleAndPrice() {
+        AccessibleBooking booking = booking(TEN, NOON);
+
+        booking.markNoShow();
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.NO_SHOW);
+        assertThat(booking.getVehicle()).isSameAs(handbike);
+        assertThat(booking.getPrice()).isEqualByComparingTo(PRICE);
+        assertThat(booking.getStartedAt()).isNull();
+    }
+
+    /** Only a passenger who never arrived is a no-show: a started or closed booking is not. */
+    @Test
+    @Requirement("FM-37")
+    void onlyAConfirmedBookingCanBeMarkedAsNoShow() {
+        AccessibleBooking inProgress = booking(TEN, NOON);
+        inProgress.start(TEN);
+        AccessibleBooking noShow = booking(TEN, NOON);
+        noShow.markNoShow();
+        AccessibleBooking cancelled = booking(TEN, NOON);
+        cancelled.cancel(TEN);
+
+        assertThatThrownBy(inProgress::markNoShow).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(noShow::markNoShow).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(cancelled::markNoShow).isInstanceOf(IllegalStateException.class);
+        assertThat(inProgress.getStatus()).isEqualTo(BookingStatus.IN_PROGRESS);
+        assertThat(cancelled.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+    }
 }

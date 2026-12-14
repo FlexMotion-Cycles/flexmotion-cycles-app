@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -62,6 +63,8 @@ class HubOperationsServiceTest {
     private static final Instant CREATED_AT = Instant.parse("2026-12-10T18:00:00Z");
     private static final BigDecimal PRICE = new BigDecimal("5.00");
     private static final Long BOOKING_ID = 7L;
+    /** BR22: the passenger can be marked as no-show 30 minutes after the booked start. */
+    private static final Duration NO_SHOW_WAIT = Duration.ofMinutes(30);
 
     @Mock
     private AccessibleBookingRepository bookingRepository;
@@ -88,8 +91,12 @@ class HubOperationsServiceTest {
     }
 
     private HubOperationsService serviceAt(Instant now, ZoneId zone) {
+        return serviceAt(now, zone, NO_SHOW_WAIT);
+    }
+
+    private HubOperationsService serviceAt(Instant now, ZoneId zone, Duration noShowWait) {
         return new HubOperationsService(bookingRepository, vehicleRepository, maintenanceTickets,
-                reallocation, new AccessibleBookingProperties(PRICE, zone),
+                reallocation, new AccessibleBookingProperties(PRICE, zone, noShowWait),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -443,5 +450,109 @@ class HubOperationsServiceTest {
                 .recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null))
                 .isInstanceOf(HubOperationRefusedException.class);
         verify(reallocation, never()).reallocateAfterLateReturn(any());
+    }
+    
+    /** A pick-up is flagged once its passenger can be marked as no-show: 29:59 no, 30:00 yes. */
+    @ParameterizedTest(name = "booked for 10:00, now {0}: overdue {1}")
+    @CsvSource({"2026-12-14T10:29:59Z, false", "2026-12-14T10:30:00Z, true"})
+    @Requirement("FM-37")
+    void aPickUpIsOverdueOnceThePassengerCanBeMarkedAsNoShow(Instant now, boolean overdue) {
+        agendaHas(List.of(booking(handbike, today("10:00"), today("11:00"))), List.of());
+
+        HubAgendaEntry line = serviceAt(now, VALE_CLARO).agendaFor(BRUNO).get(0);
+
+        assertThat(line.kind()).isEqualTo(Kind.PICK_UP);
+        assertThat(line.overdue()).isEqualTo(overdue);
+    }
+
+    @ParameterizedTest(name = "booked for 10:00, marked at {0}")
+    @CsvSource({"2026-12-14T10:30:00Z", "2026-12-14T15:00:00Z"})
+    @Requirement("FM-37")
+    void marksANoShowOnceThirtyMinutesHavePassedAndReleasesTheVehicle(Instant now) {
+        AccessibleBooking booking = todaysBookingAtRiverside();
+
+        AccessibleBooking noShow = serviceAt(now, VALE_CLARO).markNoShow(BRUNO, BOOKING_ID);
+
+        assertThat(noShow).isSameAs(booking);
+        assertThat(noShow.getStatus()).isEqualTo(BookingStatus.NO_SHOW);
+        assertThat(handbike.getState()).isEqualTo(VehicleState.AVAILABLE);
+        assertThat(handbike.getStation()).isSameAs(riverside);
+        verify(vehicleRepository, never()).lockForChange(any());
+    }
+
+    @ParameterizedTest(name = "booked for 10:00, refused at {0}")
+    @CsvSource({"2026-12-14T10:29:59Z", "2026-12-14T10:00:00Z", "2026-12-14T09:00:00Z"})
+    @Requirement("FM-37")
+    void refusesANoShowBeforeThirtyMinutesHavePassed(Instant now) {
+        AccessibleBooking booking = todaysBookingAtRiverside();
+
+        assertThatThrownBy(() -> serviceAt(now, VALE_CLARO).markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(HubOperationRefusedException.class)
+                .hasMessage("Booking 7 can be marked as no-show from 10:30");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    /** The wait is configuration: with 15 minutes, 10:14:59 is refused and 10:15 accepted. */
+    @Test
+    @Requirement("FM-37")
+    void usesTheConfiguredNoShowWait() {
+        Duration quarterOfAnHour = Duration.ofMinutes(15);
+        AccessibleBooking booking = todaysBookingAtRiverside();
+
+        assertThatThrownBy(() -> serviceAt(Instant.parse("2026-12-14T10:14:59Z"), VALE_CLARO,
+                quarterOfAnHour).markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(HubOperationRefusedException.class);
+        serviceAt(today("10:15"), VALE_CLARO, quarterOfAnHour).markNoShow(BRUNO, BOOKING_ID);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.NO_SHOW);
+    }
+
+    /** The time in the message is local to the bookings' zone: 10:30 UTC is 09:30 in the Azores. */
+    @Test
+    @Requirement("FM-37")
+    void theRefusalGivesTheTimeInTheBookingsTimeZone() {
+        todaysBookingAtRiverside();
+
+        assertThatThrownBy(() -> serviceAt(today("10:00"), AZORES).markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(HubOperationRefusedException.class)
+                .hasMessage("Booking 7 can be marked as no-show from 09:30");
+    }
+
+    @Test
+    @Requirement("FM-37")
+    void onlyATechnicianOfThePickUpHubCanMarkANoShow() {
+        Station harbour = Station.accessible("Harbour Hub", new GeoPoint(40.65, -8.66), 4, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+        harbour.addTechnician(technician(BRUNO));
+        AccessibleBooking booking =
+                bookingFound(riverside, harbour, today("10:00"), today("11:00"));
+
+        assertThatThrownBy(() -> serviceAt(today("10:30"), VALE_CLARO)
+                .markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(HubOperationForbiddenException.class);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Test
+    @Requirement("FM-37")
+    void onlyAConfirmedBookingCanBeMarkedAsNoShow() {
+        AccessibleBooking booking = todaysBookingAtRiverside();
+        booking.start(today("10:05"));
+
+        assertThatThrownBy(() -> serviceAt(today("10:40"), VALE_CLARO)
+                .markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(HubOperationRefusedException.class)
+                .hasMessage("Booking 7 is IN_PROGRESS, not CONFIRMED");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @Requirement("FM-37")
+    void anUnknownBookingCannotBeMarkedAsNoShow() {
+        when(bookingRepository.findWithPassengerById(BOOKING_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> serviceAt(today("10:30"), VALE_CLARO)
+                .markNoShow(BRUNO, BOOKING_ID))
+                .isInstanceOf(AccessibleBookingNotFoundException.class);
     }
 }

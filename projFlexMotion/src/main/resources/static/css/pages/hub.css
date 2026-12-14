@@ -126,6 +126,17 @@
     display: none;
 }
 
+/* A pick-up whose passenger has not arrived also offers the no-show (US-19). */
+.hub-entry__action {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: stretch;
+}
+
+.hub-entry__action [hidden] {
+    display: none;
+}
+
 /* ---------- Return dialog ---------- */
 .hub-dialog__text {
     margin: 0;
@@ -175,5 +186,10 @@
     .hub-entry__passenger div {
         grid-template-columns: 1fr;
         gap: 0;
+    }
+
+    .hub-entry__action {
+        grid-auto-flow: column;
+        justify-content: start;
     }
 }

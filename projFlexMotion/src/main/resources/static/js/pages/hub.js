@@ -11,9 +11,10 @@ const FAULTY = 'FAULTY';
 
 const clockTime = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' });
 
+/** An overdue pick-up is a passenger who can be marked as no-show (BR22). */
 const KINDS = {
-    PICK_UP: { label: 'Pick-up', tone: 'ink', action: 'Record hand-over' },
-    RETURN: { label: 'Return', tone: 'sand', action: 'Record return' },
+    PICK_UP: { label: 'Pick-up', tone: 'ink', action: 'Record hand-over', overdue: 'Not arrived' },
+    RETURN: { label: 'Return', tone: 'sand', action: 'Record return', overdue: 'Overdue' },
 };
 const VEHICLE_TYPES = {
     WHEELCHAIR_BIKE: 'Wheelchair bike',
@@ -36,6 +37,7 @@ const MESSAGES = {
     returned: (code) => `Return of ${code} recorded.`,
     returnedLate: (code) => `Return of ${code} recorded as late.`,
     toMaintenance: (code) => `${code} sent to maintenance with a ticket.`,
+    noShow: (code) => `Booking of ${code} marked as no-show. The vehicle is free again.`,
 };
 
 const updated = document.querySelector('[data-updated]');
@@ -53,10 +55,19 @@ const returnError = document.querySelector('[data-return-error]');
 const returnConfirm = document.querySelector('[data-return-confirm]');
 const noteField = document.querySelector('[data-note-field]');
 const noteInput = returnForm.elements.note;
+const noShowDialog = document.querySelector('[data-no-show-dialog]');
+const noShowForm = document.querySelector('[data-no-show-form]');
+const noShowHub = document.querySelector('[data-no-show-hub]');
+const noShowPassenger = document.querySelector('[data-no-show-passenger]');
+const noShowCode = document.querySelector('[data-no-show-code]');
+const noShowTime = document.querySelector('[data-no-show-time]');
+const noShowError = document.querySelector('[data-no-show-error]');
+const noShowConfirm = document.querySelector('[data-no-show-confirm]');
 
 let refreshTimer = null;
 let loaded = false;
 let returning = null;
+let missed = null;
 
 /* ---------- Rendering ---------- */
 
@@ -95,7 +106,9 @@ function entryCard(entry) {
     const kindBadge = card.querySelector('[data-field="kind"]');
     kindBadge.textContent = kind.label;
     kindBadge.classList.add(`badge--${kind.tone}`);
-    card.querySelector('[data-field="overdue"]').hidden = !entry.overdue;
+    const overdue = card.querySelector('[data-field="overdue"]');
+    overdue.textContent = kind.overdue;
+    overdue.hidden = !entry.overdue;
     card.classList.toggle('is-overdue', entry.overdue);
     setField(card, 'code', booking.vehicleCode);
     setField(card, 'type', VEHICLE_TYPES[booking.vehicleType] ?? booking.vehicleType);
@@ -113,6 +126,11 @@ function entryCard(entry) {
     action.textContent = kind.action;
     action.addEventListener('click', () => (entry.kind === 'PICK_UP'
         ? recordStart(booking, action) : openReturn(booking)));
+    if (entry.kind === 'PICK_UP' && entry.overdue) {
+        const noShow = card.querySelector('[data-no-show]');
+        noShow.hidden = false;
+        noShow.addEventListener('click', () => openNoShow(booking));
+    }
     return card;
 }
 
@@ -182,6 +200,39 @@ async function recordReturn(event) {
         returnError.hidden = false;
     } finally {
         setBusy(returnConfirm, false);
+    }
+}
+
+function openNoShow(booking) {
+    missed = booking;
+    noShowError.hidden = true;
+    noShowHub.textContent = booking.pickupHub;
+    noShowPassenger.textContent = booking.passengerName;
+    noShowCode.textContent = booking.vehicleCode;
+    noShowTime.textContent = clockTime.format(new Date(booking.startsAt));
+    openDialog(noShowDialog);
+}
+
+/** BR22: 409 when the 30 minutes have not passed yet or the passenger has arrived. */
+async function markNoShow(event) {
+    event.preventDefault();
+    setBusy(noShowConfirm, true);
+    noShowError.hidden = true;
+    try {
+        const result = await api.post(`/operator/hub/bookings/${missed.id}/no-show`);
+        closeDialog(noShowDialog);
+        toast(MESSAGES.noShow(result.vehicleCode), { tone: 'success' });
+        await loadAgenda();
+    } catch (error) {
+        if (error instanceof ApiError && error.isUnauthorized) {
+            auth.redirectToLogin('expired');
+            return;
+        }
+        noShowError.textContent = error instanceof ApiError ? error.message
+            : MESSAGES.loadFailed;
+        noShowError.hidden = false;
+    } finally {
+        setBusy(noShowConfirm, false);
     }
 }
 
@@ -256,6 +307,8 @@ returnForm.addEventListener('change', (event) => {
     }
 });
 returnForm.addEventListener('submit', recordReturn);
+initDialog(noShowDialog);
+noShowForm.addEventListener('submit', markNoShow);
 refreshButton.addEventListener('click', loadAgenda);
 retryButton.addEventListener('click', loadAgenda);
 document.addEventListener('visibilitychange', () => {

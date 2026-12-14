@@ -190,6 +190,15 @@ public class AccessibleBooking {
         status = BookingStatus.COMPLETED;
     }
 
+    /**
+     * CONFIRMED → NO_SHOW, when the passenger has not arrived. The booking no longer holds
+     * its vehicle and its fixed price stays paid.
+     */
+    public void markNoShow() {
+        requireConfirmed();
+        status = BookingStatus.NO_SHOW;
+    }
+
     /** Returned after the end of its window; a return at the end itself is on time. */
     public boolean isLate() {
         return returnedAt != null && returnedAt.isAfter(endsAt);

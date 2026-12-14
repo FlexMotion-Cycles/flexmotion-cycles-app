@@ -8,7 +8,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
  * Read model: one line of a hub technician's agenda (US-18), a pick-up at the booking's start
  * or an expected return at its end.
  *
- * @param overdue an expected return whose end has already passed
+ * @param overdue an expected return whose end has already passed, or a pick-up whose passenger
+ *     can be marked as no-show because the wait after its start has passed (BR22)
  */
 public record HubAgendaEntry(Kind kind, Instant time, AccessibleBooking booking,
         boolean overdue) {
@@ -19,8 +20,8 @@ public record HubAgendaEntry(Kind kind, Instant time, AccessibleBooking booking,
         PICK_UP
     }
 
-    static HubAgendaEntry pickUp(AccessibleBooking booking) {
-        return new HubAgendaEntry(Kind.PICK_UP, booking.getStartsAt(), booking, false);
+    static HubAgendaEntry pickUp(AccessibleBooking booking, boolean noShowAllowed) {
+        return new HubAgendaEntry(Kind.PICK_UP, booking.getStartsAt(), booking, noShowAllowed);
     }
 
     static HubAgendaEntry returnOf(AccessibleBooking booking, Instant now) {
