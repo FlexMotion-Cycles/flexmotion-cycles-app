@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>pt.ua.tqs</groupId>
@@ -18,11 +18,11 @@
 		<java.version>21</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-		<jacoco.version>0.8.15</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
 		
 		<paho.version>1.2.5</paho.version>
-		<cucumber.version>8.0.4</cucumber.version>
+		<cucumber.version>8.1.0</cucumber.version>
 		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 
 		<!-- SonarQube Cloud analysis, run in CI; the token comes from the SONAR_TOKEN variable. -->
