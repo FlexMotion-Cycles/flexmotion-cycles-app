@@ -30,7 +30,7 @@ public class AccessibleBookingController {
             Principal principal) {
         return AccessibleBookingDto.from(bookingService.book(principal.getName(),
                 request.vehicleCode(), request.returnStationId(), request.day(),
-                request.start(), request.end()));
+                request.start(), request.end(), request.passenger()));
     }
 
     /** A booking of the authenticated user; another user's booking is not found. */

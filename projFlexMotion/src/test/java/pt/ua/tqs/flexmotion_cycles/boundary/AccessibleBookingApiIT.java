@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
@@ -37,6 +39,7 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -71,6 +74,7 @@ class AccessibleBookingApiIT {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
+    private final SupportNeedRepository supportNeedRepository;
     private final PaymentMethodService paymentMethodService;
     private final FakePaymentAdapter payments;
     private final Clock clock;
@@ -78,6 +82,7 @@ class AccessibleBookingApiIT {
     private final TestAccounts accounts;
 
     private Long marginalId;
+    private Long needId;
     private LocalDate day;
 
     @Autowired
@@ -86,6 +91,7 @@ class AccessibleBookingApiIT {
             TripRepository tripRepository, ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
+            SupportNeedRepository supportNeedRepository,
             PaymentMethodService paymentMethodService, FakePaymentAdapter payments, Clock clock,
             UserRepository userRepository, TokenService tokenService,
             @Value("${local.server.port}") int port) {
@@ -97,6 +103,7 @@ class AccessibleBookingApiIT {
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
+        this.supportNeedRepository = supportNeedRepository;
         this.paymentMethodService = paymentMethodService;
         this.payments = payments;
         this.clock = clock;
@@ -116,6 +123,7 @@ class AccessibleBookingApiIT {
         Station marginal = stationRepository.save(hub("Marginal"));
         marginalId = marginal.getId();
         vehicleRepository.save(new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal));
+        needId = TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE).getId();
         accounts.endUser(RUI);
         accounts.endUser(INES);
         paymentMethodService.link(RUI, FakePaymentAdapter.APPROVED_CARD);
@@ -127,6 +135,7 @@ class AccessibleBookingApiIT {
     void cleanUp() {
         paymentRepository.deleteAll();
         bookingRepository.deleteAll();
+        TestPassengers.deleteSavedNeeds(supportNeedRepository);
         paymentMethodRepository.deleteAll();
         payments.reset();
     }
@@ -195,7 +204,9 @@ class AccessibleBookingApiIT {
         return as(username)
                 .contentType(ContentType.JSON)
                 .body(Map.of("vehicleCode", CODE, "returnStationId", marginalId,
-                        "day", day.toString(), "start", start, "end", end))
+                        "day", day.toString(), "start", start, "end", end,
+                        "passengerName", TestPassengers.PASSENGER_NAME, "usesWheelchair", true,
+                        "supportNeedIds", List.of(needId)))
                 .when().post(BOOKINGS_URL).then();
     }
 

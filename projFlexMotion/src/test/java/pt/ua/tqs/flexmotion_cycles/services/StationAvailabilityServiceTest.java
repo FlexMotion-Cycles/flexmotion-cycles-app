@@ -98,6 +98,16 @@ class StationAvailabilityServiceTest {
     }
 
     @Test
+    @Requirement("FM-30")
+    void freeDocksAreNeverNegativeWhenTheOverflowZoneIsInUse() {
+        Station central = station(1L, "Central", 20);
+        when(stationRepository.findByType(StationType.CONVENTIONAL)).thenReturn(List.of(central));
+        when(vehicleRepository.countByStationAndStatusNotIn(eq(central), any())).thenReturn(21L);
+
+        assertThat(service.findConventionalStations().get(0).freeDocks()).isZero();
+    }
+
+    @Test
     @Requirement("FM-27")
     void stationWithoutAvailableEbikesIsStillListed() {
         Station central = station(1L, "Central", 10);

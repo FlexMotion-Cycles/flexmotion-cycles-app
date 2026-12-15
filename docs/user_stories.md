@@ -107,7 +107,7 @@ As a conventional user (Inês), I want to reserve an e-bike for 15 minutes, so t
 As a conventional user (Inês), I want to end my trip in the overflow zone when the station is full, so that I am not fined.
 
 - Allowed only when the station is at 100 % capacity: 19 of 20 occupied = refused, 20 of 20 = allowed (BR11).
-- Position within 10 m: 10.0 m = accepted, 10.1 m = refused. A photo is required.
+- Position within 10 m, taken from the e-bike's telemetry when the lock closes: 10.0 m = accepted, 10.1 m = refused.
 - Locking outside a dock and outside a valid overflow zone = fine 20.00 € plus recovery 10.00 € (BR10).
 
 ### US-13 User dashboard

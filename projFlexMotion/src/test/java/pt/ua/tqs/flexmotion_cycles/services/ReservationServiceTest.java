@@ -37,6 +37,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PendingPaymentException;
@@ -155,6 +156,16 @@ class ReservationServiceTest {
                 .isInstanceOf(EmailNotVerifiedException.class);
         verify(reservationRepository, never()).save(any());
         verify(reservationPayments, never()).requireCard(any());
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void refusesReservationOfABannedAccount() {
+        doThrow(new AccountBannedException()).when(accountService).requireNotBanned(USERNAME);
+
+        assertThatThrownBy(() -> service.reserve(USERNAME, "EB-01"))
+                .isInstanceOf(AccountBannedException.class);
+        verify(reservationRepository, never()).save(any());
     }
 
     @Test

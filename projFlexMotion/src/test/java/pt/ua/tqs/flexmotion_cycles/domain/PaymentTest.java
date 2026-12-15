@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 
 class PaymentTest {
 
@@ -243,7 +244,8 @@ class PaymentTest {
         AccessibleBooking booking = new AccessibleBooking("ines",
                 new Vehicle("HB-01", VehicleType.HANDBIKE, marginal), marginal, marginal,
                 Instant.parse("2026-12-12T10:00:00Z"), Instant.parse("2026-12-12T11:30:00Z"),
-                new BigDecimal("5.00"), CREATED_AT);
+                new BigDecimal("5.00"), CREATED_AT,
+                TestPassengers.passengerFor(VehicleType.HANDBIKE));
 
         Payment payment = new Payment(PaymentType.ACCESSIBLE_BOOKING, booking.getPrice(), card,
                 booking, CREATED_AT);

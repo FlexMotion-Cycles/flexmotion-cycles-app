@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.Optional;
 
@@ -23,8 +24,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.TelemetryReading;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
-import pt.ua.tqs.flexmotion_cycles.domain.VehicleLifecycle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
+import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 
 @Service
@@ -40,7 +41,8 @@ public class TelemetryService {
     private final double dockingRadiusMeters;
     private final MaintenanceProperties maintenanceProperties;
     private final BatterySwapTaskService batterySwapTaskService;
-    private final VehicleLifecycle lifecycle = new VehicleLifecycle();
+    private final VehicleUnavailability unavailability;
+    private final TechnicalMetricsRecorder metricsRecorder;
 
     public TelemetryService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
@@ -48,7 +50,9 @@ public class TelemetryService {
             ApplicationEventPublisher eventPublisher, Clock clock,
             @Value("${flexmotion.telemetry.docking-radius-meters}") double dockingRadiusMeters,
             MaintenanceProperties maintenanceProperties,
-            BatterySwapTaskService batterySwapTaskService) {
+            BatterySwapTaskService batterySwapTaskService,
+            VehicleUnavailability unavailability,
+            TechnicalMetricsRecorder metricsRecorder) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
@@ -57,13 +61,19 @@ public class TelemetryService {
         this.dockingRadiusMeters = dockingRadiusMeters;
         this.maintenanceProperties = maintenanceProperties;
         this.batterySwapTaskService = batterySwapTaskService;
+        this.unavailability = unavailability;
+        this.metricsRecorder = metricsRecorder;
     }
 
     @EventListener
     @Transactional
     public void onTelemetry(TelemetryReading reading) {
         vehicleRepository.findByCode(reading.vehicleCode()).ifPresentOrElse(
-                vehicle -> apply(vehicle, reading),
+                vehicle -> {
+                    apply(vehicle, reading);
+                    metricsRecorder.recordTelemetryLag(
+                            Duration.between(reading.timestamp(), clock.instant()));
+                },
                 () -> log.warn("Discarded telemetry for unknown vehicle {}",
                         reading.vehicleCode()));
     }
@@ -74,14 +84,26 @@ public class TelemetryService {
             return;
         }
         updateStation(vehicle, reading);
-        if (wasLocked && !reading.locked()) {
-            eventPublisher.publishEvent(new LockOpenedEvent(vehicle.getCode(),
-                    reading.timestamp()));
-        }
+        publishLockChange(vehicle, wasLocked, reading);
         if (reading.faultEvent() != null) {
             handleFault(vehicle, reading.faultEvent());
         }
         batterySwapTaskService.onBatteryReported(vehicle);
+    }
+
+    /**
+     * The trip rules listen to lock changes (BR7, BR9). They run before the fault and battery
+     * checks, so a vehicle whose trip ends here can still move from AVAILABLE to MAINTENANCE.
+     */
+    private void publishLockChange(Vehicle vehicle, boolean wasLocked,
+            TelemetryReading reading) {
+        if (wasLocked && !reading.locked()) {
+            eventPublisher.publishEvent(new LockOpenedEvent(vehicle.getCode(),
+                    reading.timestamp()));
+        } else if (!wasLocked && reading.locked()) {
+            eventPublisher.publishEvent(new LockClosedEvent(vehicle.getCode(),
+                    reading.timestamp(), reading.position()));
+        }
     }
 
     private void handleFault(Vehicle vehicle, String faultCode) {
@@ -94,9 +116,7 @@ public class TelemetryService {
                     MaintenanceTicket.forFaultEvent(vehicle, faultCode, clock.instant(),
                             maintenanceProperties.ticketSla()));
         }
-        if (vehicle.getState() == VehicleState.AVAILABLE) {
-            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
-        }
+        unavailability.moveToMaintenance(vehicle);
     }
 
     private void updateStation(Vehicle vehicle, TelemetryReading reading) {

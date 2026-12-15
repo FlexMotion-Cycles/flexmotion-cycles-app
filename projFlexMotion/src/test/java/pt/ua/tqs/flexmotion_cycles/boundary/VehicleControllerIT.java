@@ -205,6 +205,34 @@ class VehicleControllerIT {
     }
 
     @Test
+    @Requirement("FM-24")
+    @WithMockUser(roles = "OPERATOR")
+    @DisplayName("Operator removes an AVAILABLE vehicle: 200 and REMOVED")
+    void operatorRemovesAnAvailableVehicle() throws Exception {
+        Vehicle vehicle = savedVehicleIn(VehicleState.AVAILABLE);
+
+        mockMvc.perform(patch(VEHICLES_URL + "/{id}/remove", vehicle.getId()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("REMOVED"));
+
+        assertEquals(VehicleState.REMOVED, stateInDatabase(vehicle.getId()));
+    }
+
+    /** A reserved vehicle cannot be removed: the reservation ends first (US-04). */
+    @Test
+    @Requirement("FM-24")
+    @WithMockUser(roles = "OPERATOR")
+    @DisplayName("Removing a RESERVED vehicle returns 409 and the state does not change")
+    void removingAReservedVehicleReturnsConflict() throws Exception {
+        Vehicle vehicle = savedVehicleIn(VehicleState.RESERVED);
+
+        mockMvc.perform(patch(VEHICLES_URL + "/{id}/remove", vehicle.getId()).with(csrf()))
+                .andExpect(status().isConflict());
+
+        assertEquals(VehicleState.RESERVED, stateInDatabase(vehicle.getId()));
+    }
+
+    @Test
     @Requirement("FM-22")
     @WithMockUser(roles = "END_USER")
     @DisplayName("A user without the OPERATOR role gets 403 and the state does not change")

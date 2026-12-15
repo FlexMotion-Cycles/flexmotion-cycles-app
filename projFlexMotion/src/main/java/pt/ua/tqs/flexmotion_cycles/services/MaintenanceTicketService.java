@@ -37,13 +37,15 @@ public class MaintenanceTicketService {
     private final MaintenanceProperties maintenanceProperties;
     private final Clock clock;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final VehicleUnavailability unavailability;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
     public MaintenanceTicketService(TripRepository tripRepository,
             VehicleRepository vehicleRepository, UserRepository userRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             MaintenanceProperties maintenanceProperties, Clock clock,
-            BatterySwapTaskRepository batterySwapTaskRepository) {
+            BatterySwapTaskRepository batterySwapTaskRepository,
+            VehicleUnavailability unavailability) {
         this.tripRepository = tripRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
@@ -51,6 +53,7 @@ public class MaintenanceTicketService {
         this.maintenanceProperties = maintenanceProperties;
         this.clock = clock;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.unavailability = unavailability;
     }
 
     @Transactional
@@ -65,7 +68,7 @@ public class MaintenanceTicketService {
         MaintenanceTicket ticket = maintenanceTicketRepository.save(
                 MaintenanceTicket.forDamageReport(trip, description, now,
                         maintenanceProperties.ticketSla()));
-        moveToMaintenanceIfAvailable(trip.getVehicle());
+        unavailability.moveToMaintenance(trip.getVehicle());
         return ticket;
     }
 
@@ -76,7 +79,7 @@ public class MaintenanceTicketService {
         MaintenanceTicket ticket = maintenanceTicketRepository.save(
                 MaintenanceTicket.forStaff(vehicle, description, clock.instant(),
                         maintenanceProperties.ticketSla()));
-        moveToMaintenanceIfAvailable(vehicle);
+        unavailability.moveToMaintenance(vehicle);
         return ticket;
     }
 
@@ -112,12 +115,6 @@ public class MaintenanceTicketService {
     private MaintenanceTicket findTicket(Long ticketId) {
         return maintenanceTicketRepository.findWithVehicleAndTechnicianById(ticketId)
                 .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
-    }
-
-    private void moveToMaintenanceIfAvailable(Vehicle vehicle) {
-        if (vehicle.getState() == VehicleState.AVAILABLE) {
-            lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
-        }
     }
 
     private boolean withinReportWindow(Instant from, Instant now) {

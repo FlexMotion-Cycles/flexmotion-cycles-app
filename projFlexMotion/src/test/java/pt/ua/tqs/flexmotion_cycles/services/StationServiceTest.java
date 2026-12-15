@@ -1,11 +1,15 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
@@ -17,11 +21,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.dto.StationRequest;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.UserNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StationServiceTest {
@@ -31,6 +41,9 @@ class StationServiceTest {
 
     @Mock
     private StationRepository stationRepository;
+
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private StationService stationService;
@@ -133,5 +146,92 @@ class StationServiceTest {
             LocalTime to) {
         return new StationRequest("Marginal Accessible Hub", 40.6405, -8.6538,
                 StationType.ACCESSIBLE, 6, stepFreeAccess, from, to);
+    }
+
+    private static final Long HUB_ID = 4L;
+    private static final Long USER_ID = 9L;
+    private static final String BRUNO = "bruno@valeclaro.test";
+
+    private Station hubWithId(Station station) {
+        when(stationRepository.findWithTechniciansById(HUB_ID)).thenReturn(Optional.of(station));
+        return station;
+    }
+
+    private User userWithRole(Role role) {
+        User user = new User("Bruno Lopes", BRUNO, "hash", LocalDate.of(1994, 3, 2));
+        user.changeRole(role);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    private static Station marginalHub() {
+        return Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true, NINE_AM,
+                SIX_PM);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void assignsAnOperatorAsTechnicianOfAHub() {
+        Station hub = hubWithId(marginalHub());
+        userWithRole(Role.OPERATOR);
+        when(stationRepository.save(any())).then(returnsFirstArg());
+
+        Station staffed = stationService.assignTechnician(HUB_ID, USER_ID);
+
+        assertThat(staffed.isStaffedBy(BRUNO)).isTrue();
+        verify(stationRepository).save(hub);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"END_USER", "CLIENT_MANAGER", "ADMIN"})
+    @Requirement("FM-35")
+    void refusesATechnicianWhoIsNotAnOperator(Role role) {
+        Station hub = hubWithId(marginalHub());
+        userWithRole(role);
+
+        assertThatThrownBy(() -> stationService.assignTechnician(HUB_ID, USER_ID))
+                .isInstanceOf(TechnicianNotEligibleException.class);
+        assertThat(hub.getTechnicians()).isEmpty();
+        verify(stationRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void refusesATechnicianAtAConventionalStation() {
+        hubWithId(Station.conventional("Central", new GeoPoint(40.64, -8.65), 10, 10.0));
+
+        assertThatThrownBy(() -> stationService.assignTechnician(HUB_ID, USER_ID))
+                .isInstanceOf(InvalidStationException.class);
+        verify(stationRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void anUnknownStationOrUserIsNotFound() {
+        when(stationRepository.findWithTechniciansById(HUB_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> stationService.assignTechnician(HUB_ID, USER_ID))
+                .isInstanceOf(StationNotFoundException.class);
+
+        hubWithId(marginalHub());
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> stationService.assignTechnician(HUB_ID, USER_ID))
+                .isInstanceOf(UserNotFoundException.class);
+    }
+
+    /** A technician who is no longer an operator can still be removed. */
+    @Test
+    @Requirement("FM-35")
+    void removesATechnicianFromAHub() {
+        Station hub = hubWithId(marginalHub());
+        User bruno = userWithRole(Role.OPERATOR);
+        hub.addTechnician(bruno);
+        bruno.changeRole(Role.END_USER);
+        when(stationRepository.save(any())).then(returnsFirstArg());
+
+        Station unstaffed = stationService.removeTechnician(HUB_ID, USER_ID);
+
+        assertThat(unstaffed.isStaffedBy(BRUNO)).isFalse();
     }
 }

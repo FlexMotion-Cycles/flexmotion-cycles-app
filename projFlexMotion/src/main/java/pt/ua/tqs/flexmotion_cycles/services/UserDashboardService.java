@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
@@ -22,7 +23,11 @@ import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripCost;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
 
-/** US-13: the end user's trip in progress, past trips and reservations, and what is owed. */
+/**
+ * US-13: the end user's trip in progress, past trips, reservations and accessible bookings, and
+ * what is owed. Until notifications exist, this is where a booking moved or cancelled because
+ * its vehicle became unavailable is shown (BR23).
+ */
 @Service
 public class UserDashboardService {
 
@@ -31,15 +36,18 @@ public class UserDashboardService {
 
     private final TripRepository tripRepository;
     private final ReservationRepository reservationRepository;
+    private final AccessibleBookingRepository accessibleBookingRepository;
     private final PaymentRepository paymentRepository;
     private final TripCostCalculator costCalculator;
     private final Clock clock;
 
     public UserDashboardService(TripRepository tripRepository,
-            ReservationRepository reservationRepository, PaymentRepository paymentRepository,
-            TripCostCalculator costCalculator, Clock clock) {
+            ReservationRepository reservationRepository,
+            AccessibleBookingRepository accessibleBookingRepository,
+            PaymentRepository paymentRepository, TripCostCalculator costCalculator, Clock clock) {
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
+        this.accessibleBookingRepository = accessibleBookingRepository;
         this.paymentRepository = paymentRepository;
         this.costCalculator = costCalculator;
         this.clock = clock;
@@ -47,14 +55,14 @@ public class UserDashboardService {
 
     /**
      * The user's trip in progress with its cost at this moment (BR7: time counts from the lock
-     * opening); no cost while the lock has not opened yet.
+     * opening), no cost while the lock has not opened yet, and its parking fine (BR10).
      */
     @Transactional(readOnly = true)
     public Optional<ActiveTripSummary> activeTrip(String username) {
         return tripRepository
                 .findFirstByUsernameAndStatusInOrderByRequestedAtDesc(username,
                         ConventionalUseRules.TRIP_IN_PROGRESS)
-                .map(trip -> new ActiveTripSummary(trip, runningCostOf(trip)));
+                .map(trip -> new ActiveTripSummary(trip, runningCostOf(trip), finesOf(trip)));
     }
 
     /** The user's ended trips, newest first, with deposit, fines and the amount still owed. */
@@ -81,6 +89,19 @@ public class UserDashboardService {
                 .toList();
     }
 
+    /** The user's accessible bookings, latest first, each with the status of its payment. */
+    @Transactional(readOnly = true)
+    public List<AccessibleBookingSummary> accessibleBookings(String username) {
+        Map<Long, PaymentStatus> paymentByBooking = paymentRepository
+                .findByAccessibleBookingUsername(username).stream()
+                .collect(Collectors.toMap(payment -> payment.getAccessibleBooking().getId(),
+                        Payment::getStatus));
+        return accessibleBookingRepository.findByUsernameOrderByStartsAtDesc(username).stream()
+                .map(booking -> new AccessibleBookingSummary(booking,
+                        paymentByBooking.get(booking.getId())))
+                .toList();
+    }
+
     /** BR7: started minutes since the lock opened; a clock behind the opening counts as zero. */
     private TripCost runningCostOf(Trip trip) {
         if (trip.getStartedAt() == null) {
@@ -89,6 +110,13 @@ public class UserDashboardService {
         Duration elapsed = Duration.between(trip.getStartedAt(), clock.instant());
         return costCalculator.calculate(elapsed.isNegative() ? Duration.ZERO : elapsed,
                 trip.reservationFeeDue(), trip.getMaxTripMinutes());
+    }
+
+    /** BR10: the improper parking fine of a trip in progress, charged or still pending. */
+    private BigDecimal finesOf(Trip trip) {
+        return paymentRepository.findByTripAndType(trip, PaymentType.FINE)
+                .map(Payment::getAmount)
+                .orElse(NO_AMOUNT);
     }
 
     private static PastTripSummary pastTripOf(Trip trip, List<Payment> payments) {

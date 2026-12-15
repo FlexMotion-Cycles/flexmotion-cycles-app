@@ -3,12 +3,16 @@ package pt.ua.tqs.flexmotion_cycles.config;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyIterable;
@@ -22,16 +26,22 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
+import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
@@ -46,6 +56,7 @@ class DemoDataSeederTest {
     private static final String STRIPE = "stripe";
     private static final ApplicationArguments NO_ARGS = new DefaultApplicationArguments();
     private static final DemoProperties PROPERTIES = new DemoProperties(DEMO_CREDENTIAL);
+    private static final long HUB_ID = 3L;
 
     @Mock
     private StationRepository stationRepository;
@@ -58,6 +69,9 @@ class DemoDataSeederTest {
 
     @Mock
     private PaymentMethodRepository paymentMethodRepository;
+
+    @Mock
+    private SupportNeedRepository supportNeedRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -164,9 +178,110 @@ class DemoDataSeederTest {
         verifyNoInteractions(passwordEncoder);
     }
 
+    @Test
+    @Requirement("FM-35")
+    void seedsTheSyntheticSupportNeedCatalogueWhenThereIsNone() {
+        seeder(FAKE).run(NO_ARGS);
+
+        assertThat(savedBy(supportNeedRepository))
+                .extracting(SupportNeed::getName, SupportNeed::getEligibleTypes)
+                .containsExactly(
+                        tuple("Help with the transfer from a wheelchair",
+                                Set.of(VehicleType.HANDBIKE, VehicleType.ADAPTED_TRICYCLE)),
+                        tuple("Rides in their own wheelchair",
+                                Set.of(VehicleType.WHEELCHAIR_BIKE)),
+                        tuple("Pedals with the arms only", Set.of(VehicleType.HANDBIKE)),
+                        tuple("Needs extra balance to pedal",
+                                Set.of(VehicleType.ADAPTED_TRICYCLE)));
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void keepsTheSupportNeedsAlreadyDefined() {
+        when(supportNeedRepository.count()).thenReturn(2L);
+
+        seeder(FAKE).run(NO_ARGS);
+
+        verify(supportNeedRepository, never()).saveAll(anyIterable());
+    }
+
+    /** The VM was seeded before US-17: its hub gets the demo operator as technician. */
+    @Test
+    @Requirement("FM-35")
+    void staffsTheHubsWithoutTechniciansWithTheDemoOperatorOnASeededDatabase() {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        User operator = new User("Demo Operator", "operator@demo.flexmotion.test", "hash",
+                LocalDate.of(1990, 1, 1));
+        operator.changeRole(Role.OPERATOR);
+        when(userRepository.findByEmail("operator@demo.flexmotion.test"))
+                .thenReturn(Optional.of(operator));
+        Station unstaffed = hub("Vale Claro Accessible Hub");
+        Station staffed = hub("Another hub");
+        User marta = new User("Marta", "marta@valeclaro.test", "hash", LocalDate.of(1990, 1, 1));
+        staffed.addTechnician(marta);
+        when(stationRepository.findByType(StationType.ACCESSIBLE))
+                .thenReturn(List.of(unstaffed, staffed));
+
+        seeder(FAKE).run(NO_ARGS);
+
+        assertThat(unstaffed.isStaffedBy("operator@demo.flexmotion.test")).isTrue();
+        assertThat(staffed.getTechnicians()).containsExactly(marta);
+        verify(stationRepository, never()).saveAll(anyIterable());
+    }
+
+    /** C6: the VM, seeded earlier, gets the second handbike at the demo hub (US-06). */
+    @Test
+    @Requirement("FM-24")
+    void addsASecondHandbikeToTheDemoHubOnASeededDatabase() {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        Station demoHub = demoHubWithId();
+        when(stationRepository.findByType(StationType.ACCESSIBLE)).thenReturn(List.of(demoHub));
+        when(vehicleRepository.countByStationId(HUB_ID)).thenReturn(3L);
+
+        seeder(FAKE).run(NO_ARGS);
+
+        ArgumentCaptor<Vehicle> saved = ArgumentCaptor.forClass(Vehicle.class);
+        verify(vehicleRepository).save(saved.capture());
+        assertThat(saved.getValue())
+                .extracting(Vehicle::getCode, Vehicle::getType, Vehicle::getBatteryLevel,
+                        Vehicle::getStation)
+                .containsExactly("HB-0002", VehicleType.HANDBIKE, 100, demoHub);
+    }
+
+    /** Every restart of the VM runs the seeder: no second copy, and never past capacity. */
+    @ParameterizedTest(name = "HB-0002 exists: {0}, vehicles docked: {1}")
+    @CsvSource({"true, 3", "false, 6"})
+    @Requirement("FM-24")
+    void leavesTheHubAsItIsWhenTheSecondHandbikeExistsOrTheHubIsFull(boolean exists,
+            long docked) {
+        when(userRepository.existsByEmail("admin@demo.flexmotion.test")).thenReturn(true);
+        when(vehicleRepository.existsByCode("HB-0002")).thenReturn(exists);
+        if (!exists) {
+            when(stationRepository.findByType(StationType.ACCESSIBLE))
+                    .thenReturn(List.of(demoHubWithId()));
+            when(vehicleRepository.countByStationId(HUB_ID)).thenReturn(docked);
+        }
+
+        seeder(FAKE).run(NO_ARGS);
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    private static Station demoHubWithId() {
+        Station demoHub = hub("Vale Claro Accessible Hub");
+        ReflectionTestUtils.setField(demoHub, "id", HUB_ID);
+        return demoHub;
+    }
+
+    private static Station hub(String name) {
+        return Station.accessible(name, new GeoPoint(40.639, -8.652), 6, true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0));
+    }
+
     private DemoDataSeeder seeder(String paymentAdapter) {
         return new DemoDataSeeder(PROPERTIES, stationRepository, vehicleRepository,
-                userRepository, paymentMethodRepository, passwordEncoder, paymentAdapter);
+                userRepository, paymentMethodRepository, supportNeedRepository, passwordEncoder,
+                paymentAdapter);
     }
 
     private static <T> List<T> savedBy(JpaRepository<T, Long> repository) {

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Hub agenda · FlexMotion Cycles</title>
+    <link rel="stylesheet" th:href="@{/css/pages/hub.css}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='hub')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container hub-hero">
+        <p class="eyebrow" data-animate="enter">Accessible hubs</p>
+        <h1 class="page-hero__title" data-animate="enter">Hub agenda</h1>
+        <p class="lead" data-animate="enter">Today's pick-ups and expected returns at the hubs
+            you staff. Record each hand-over and return here, so every vehicle's state is
+            right.</p>
+        <div class="hub-hero__meta" data-animate="enter">
+            <span class="hub-updated" aria-live="polite" data-updated></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-refresh>Refresh</button>
+        </div>
+    </section>
+
+    <!--/* Filled in by js/pages/hub.js from GET /api/operator/hub/agenda (US-18). */-->
+    <div class="container hub">
+        <div class="alert alert--error hub-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+        <ol class="hub-agenda" aria-busy="true" aria-label="Today's agenda, by time"
+            data-agenda>
+            <li class="skeleton hub-skeleton"></li>
+        </ol>
+    </div>
+
+    <template data-entry-template>
+        <li class="card hub-entry">
+            <div class="hub-entry__when">
+                <time class="hub-entry__time" data-field="time"></time>
+                <span class="badge" data-field="kind"></span>
+                <span class="badge badge--danger" data-field="overdue" hidden>Overdue</span>
+            </div>
+            <div class="hub-entry__body">
+                <h2 class="hub-entry__title"><span class="mono" data-field="code"></span>
+                    <span class="hub-entry__type" data-field="type"></span></h2>
+                <p class="hub-entry__route" data-field="route"></p>
+                <p class="hub-entry__battery" data-field="battery"></p>
+                <dl class="hub-entry__passenger">
+                    <div>
+                        <dt>Passenger</dt>
+                        <dd data-field="passenger"></dd>
+                    </div>
+                    <div>
+                        <dt>Support needs</dt>
+                        <dd data-field="needs"></dd>
+                    </div>
+                    <div data-field="notes-row" hidden>
+                        <dt>Notes</dt>
+                        <dd data-field="notes"></dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="hub-entry__action">
+                <button type="button" class="btn btn--primary btn--sm"
+                        data-action></button>
+                <button type="button" class="btn btn--ghost btn--sm" data-no-show hidden>Mark
+                    no-show</button>
+            </div>
+        </li>
+    </template>
+
+    <!--/* US-18: a faulty vehicle goes to maintenance with a ticket for the workshop. */-->
+    <dialog class="dialog" aria-labelledby="return-title" aria-describedby="return-text"
+            data-return-dialog>
+        <form class="stack" method="dialog" novalidate data-return-form>
+            <p class="eyebrow" data-return-hub></p>
+            <h2 id="return-title" class="dialog__title">Return of <span class="mono"
+                    data-return-code></span></h2>
+            <p id="return-text" class="hub-dialog__text">The return is recorded with the current
+                time. A faulty vehicle goes to maintenance and the workshop gets a ticket.</p>
+            <fieldset class="hub-condition">
+                <legend class="field__label">Condition</legend>
+                <label class="hub-condition__option">
+                    <input type="radio" name="condition" value="OK" checked>
+                    Ready for the next passenger
+                </label>
+                <label class="hub-condition__option">
+                    <input type="radio" name="condition" value="FAULTY">
+                    Faulty: send it to maintenance
+                </label>
+            </fieldset>
+            <div class="field" data-note-field hidden>
+                <label class="field__label" for="return-note">What did you find?</label>
+                <textarea class="field__input hub-dialog__note" id="return-note" name="note"
+                          rows="3" maxlength="200" aria-describedby="return-note-hint"></textarea>
+                <p class="field__hint" id="return-note-hint">Optional, up to 200 characters.
+                    It goes into the ticket.</p>
+            </div>
+            <p class="alert alert--error" role="alert" data-return-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Cancel</button>
+                <button type="submit" class="btn btn--primary" data-return-confirm>Record
+                    return</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!--/* US-19 (BR22): the vehicle is released and the fixed price is not refunded. */-->
+    <dialog class="dialog" aria-labelledby="no-show-title" aria-describedby="no-show-text"
+            data-no-show-dialog>
+        <form class="stack" method="dialog" novalidate data-no-show-form>
+            <p class="eyebrow" data-no-show-hub></p>
+            <h2 id="no-show-title" class="dialog__title">Mark <span
+                    data-no-show-passenger></span> as no-show?</h2>
+            <p id="no-show-text" class="hub-dialog__text">The booking of <span class="mono"
+                    data-no-show-code></span> at <span data-no-show-time></span> ends here. The
+                vehicle is released for other bookings and the fixed price is not refunded.</p>
+            <p class="alert alert--error" role="alert" data-no-show-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Keep
+                    waiting</button>
+                <button type="submit" class="btn btn--primary" data-no-show-confirm>Mark
+                    no-show</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/hub.js}"></script>
+</body>
+</html>

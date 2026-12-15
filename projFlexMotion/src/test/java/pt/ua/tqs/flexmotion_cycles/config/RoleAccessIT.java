@@ -45,6 +45,8 @@ class RoleAccessIT {
                 Role.OPERATOR),
         ACTIVATE_VEHICLE(HttpMethod.PATCH, "/api/vehicles/" + ANY_ID + "/activate",
                 Role.OPERATOR),
+        REMOVE_VEHICLE(HttpMethod.PATCH, "/api/vehicles/" + ANY_ID + "/remove",
+                Role.OPERATOR),
         UNLOCK_VEHICLE(HttpMethod.POST, "/api/trips", Role.END_USER),
         VIEW_TRIP(HttpMethod.GET, "/api/trips/" + ANY_ID, Role.END_USER),
         RESERVE_VEHICLE(HttpMethod.POST, "/api/reservations", Role.END_USER),
@@ -55,13 +57,25 @@ class RoleAccessIT {
         LIST_ACCESSIBLE_VEHICLE_TYPES(HttpMethod.GET, "/api/accessible-vehicle-types",
                 Role.END_USER),
         BOOK_ACCESSIBLE_VEHICLE(HttpMethod.POST, "/api/accessible-bookings", Role.END_USER),
+        LIST_ACCESSIBLE_BOOKINGS(HttpMethod.GET, "/api/accessible-bookings", Role.END_USER),
         VIEW_ACCESSIBLE_BOOKING(HttpMethod.GET, "/api/accessible-bookings/" + ANY_ID,
                 Role.END_USER),
         VIEW_RULES_OF_USE(HttpMethod.GET, "/api/client/rules-of-use", Role.CLIENT_MANAGER),
         CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
                 Role.CLIENT_MANAGER),
         CHANGE_STATION_RULES(HttpMethod.PUT, "/api/client/stations/" + ANY_ID + "/rules",
-                Role.CLIENT_MANAGER);
+                Role.CLIENT_MANAGER),
+        LIST_SUPPORT_NEEDS(HttpMethod.GET, "/api/client/support-needs", Role.CLIENT_MANAGER),
+        CREATE_SUPPORT_NEED(HttpMethod.POST, "/api/client/support-needs", Role.CLIENT_MANAGER),
+        CHANGE_SUPPORT_NEED(HttpMethod.PUT, "/api/client/support-needs/" + ANY_ID,
+                Role.CLIENT_MANAGER),
+        ASSIGN_HUB_TECHNICIAN(HttpMethod.PUT,
+                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
+                "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        VIEW_BOOKING_PASSENGER(HttpMethod.GET, "/api/operator/accessible-bookings/" + ANY_ID,
+                Role.OPERATOR),
+        VIEW_CONTRACT_INDICATORS(HttpMethod.GET, "/api/client/indicators", Role.CLIENT_MANAGER);
 
         private final HttpMethod method;
         private final String path;

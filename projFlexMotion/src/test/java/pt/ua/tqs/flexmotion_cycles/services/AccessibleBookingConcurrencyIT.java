@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
@@ -31,6 +33,7 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -66,6 +69,7 @@ class AccessibleBookingConcurrencyIT {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
+    private final SupportNeedRepository supportNeedRepository;
     private final FakePaymentAdapter payments;
     private final Clock clock;
     private final TransactionTemplate transaction;
@@ -73,6 +77,7 @@ class AccessibleBookingConcurrencyIT {
     private final TestAccounts accounts;
 
     private Long hubId;
+    private PassengerDetails passenger;
     private LocalDate day;
 
     @Autowired
@@ -83,7 +88,7 @@ class AccessibleBookingConcurrencyIT {
             ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
-            FakePaymentAdapter payments, Clock clock,
+            SupportNeedRepository supportNeedRepository, FakePaymentAdapter payments, Clock clock,
             PlatformTransactionManager transactionManager,
             UserRepository userRepository, TokenService tokenService) {
         this.bookingService = bookingService;
@@ -96,6 +101,7 @@ class AccessibleBookingConcurrencyIT {
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
+        this.supportNeedRepository = supportNeedRepository;
         this.payments = payments;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
@@ -118,6 +124,10 @@ class AccessibleBookingConcurrencyIT {
                 new GeoPoint(40.64, -8.65), 4, true, LocalTime.of(9, 0), LocalTime.of(18, 0)));
         hubId = marginal.getId();
         vehicleRepository.save(new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal));
+        Long needId =
+                TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE).getId();
+        passenger = new PassengerDetails(TestPassengers.PASSENGER_NAME, true, Set.of(needId),
+                null);
         // Booking needs a verified email and a linked card (BR2).
         accounts.endUser(INES);
         accounts.endUser(RUI);
@@ -131,6 +141,7 @@ class AccessibleBookingConcurrencyIT {
     void cleanUp() {
         paymentRepository.deleteAll();
         bookingRepository.deleteAll();
+        TestPassengers.deleteSavedNeeds(supportNeedRepository);
         paymentMethodRepository.deleteAll();
         payments.reset();
     }
@@ -154,6 +165,6 @@ class AccessibleBookingConcurrencyIT {
     }
 
     private void book(String username, LocalTime start, LocalTime end) {
-        bookingService.book(username, CODE, hubId, day, start, end);
+        bookingService.book(username, CODE, hubId, day, start, end, passenger);
     }
 }

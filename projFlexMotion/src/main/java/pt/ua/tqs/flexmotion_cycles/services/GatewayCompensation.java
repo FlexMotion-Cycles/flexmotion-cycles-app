@@ -31,15 +31,27 @@ public class GatewayCompensation {
         onRollback(() -> paymentPort.refund(gatewayRef, amount));
     }
 
+    /**
+     * Runs a gateway operation only once the surrounding transaction has committed, so money is
+     * never given back for a change that was rolled back (the refund of BR23).
+     */
+    public void afterCommit(Runnable operation) {
+        onCompletion(TransactionSynchronization.STATUS_COMMITTED, operation);
+    }
+
     private static void onRollback(Runnable compensation) {
+        onCompletion(TransactionSynchronization.STATUS_ROLLED_BACK, compensation);
+    }
+
+    private static void onCompletion(int expectedStatus, Runnable operation) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) {
-                    compensation.run();
+                if (status == expectedStatus) {
+                    operation.run();
                 }
             }
         });

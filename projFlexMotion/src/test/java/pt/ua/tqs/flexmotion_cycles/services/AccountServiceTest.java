@@ -31,6 +31,7 @@ import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.ports.NotificationPort;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkException;
@@ -204,6 +205,23 @@ class AccountServiceTest {
 
         assertThatThrownBy(() -> service.requireVerifiedEmail("nobody@valeclaro.test"))
                 .isInstanceOf(EmailNotVerifiedException.class);
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void bannedAccountCannotRide() {
+        awaitingConfirmationByEmail().ban();
+
+        assertThatThrownBy(() -> service.requireNotBanned(EMAIL))
+                .isInstanceOf(AccountBannedException.class);
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void activeAccountIsNotRefusedAsBanned() {
+        awaitingConfirmationByEmail();
+
+        assertThatCode(() -> service.requireNotBanned(EMAIL)).doesNotThrowAnyException();
     }
 
     private void savedUsersAreReturned() {

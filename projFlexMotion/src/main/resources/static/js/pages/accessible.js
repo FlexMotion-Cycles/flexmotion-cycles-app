@@ -29,7 +29,10 @@ const MESSAGES = {
         start: 'Choose the start time.',
         end: 'Choose the end time.',
         returnStationId: 'Choose the return hub.',
+        passengerName: 'Enter the name of the passenger.',
     },
+    noSupportNeed: 'Choose at least one support need.',
+    noNeedForType: 'No support need gives access to this vehicle yet.',
     booked: (code, day, start, end, price) =>
         `${code} is booked on ${longDate.format(new Date(day))} from ${start} to ${end}. `
             + `You paid ${money.format(price)}.`,
@@ -42,6 +45,7 @@ const loadError = document.querySelector('[data-load-error]');
 const templates = {
     type: document.querySelector('[data-type-template]'),
     hub: document.querySelector('[data-hub-template]'),
+    need: document.querySelector('[data-need-template]'),
     vehicle: document.querySelector('[data-vehicle-template]'),
 };
 const dialog = document.querySelector('[data-booking-dialog]');
@@ -53,13 +57,23 @@ const dialogParts = {
     start: form.elements.start,
     end: form.elements.end,
     returnHub: form.elements.returnStationId,
+    passenger: form.elements.passengerName,
+    wheelchair: form.elements.usesWheelchair,
+    needs: dialog.querySelector('[data-booking-needs]'),
+    needsList: dialog.querySelector('[data-needs-list]'),
+    needsError: dialog.querySelector('#booking-needs-error'),
+    notes: form.elements.notes,
     error: dialog.querySelector('[data-booking-error]'),
     success: dialog.querySelector('[data-booking-success]'),
     cancel: dialog.querySelector('[data-booking-cancel]'),
     confirm: dialog.querySelector('[data-booking-confirm]'),
 };
 
-const state = { hubs: [], type: '', choice: null, loaded: false, request: null };
+const state = {
+    hubs: [], type: '', choice: null, loaded: false, request: null, needsByType: {},
+};
+/** The fields the booking disables once it is made and enables again for the next one. */
+const FIELDS = 'input, select, textarea';
 
 /* ---------- Helpers ---------- */
 
@@ -112,6 +126,9 @@ async function loadTypes() {
     try {
         const types = await api.get('/accessible-vehicle-types');
         typeGroup.append(...types.map(createTypeOption));
+        types.forEach(({ type, supportNeeds }) => {
+            state.needsByType[type] = supportNeeds ?? [];
+        });
     } catch (error) {
         if (error instanceof ApiError && error.isUnauthorized) {
             auth.redirectToLogin('expired');
@@ -207,16 +224,58 @@ function fillReturnHubs(pickup) {
     dialogParts.returnHub.replaceChildren(...options);
 }
 
+/* ---------- Support needs (US-17) ---------- */
+
+function createNeedOption({ id, name }) {
+    const option = templates.need.content.firstElementChild.cloneNode(true);
+    const input = option.querySelector('input');
+    const label = option.querySelector('label');
+    input.id = `need-${id}`;
+    input.value = id;
+    label.htmlFor = input.id;
+    label.textContent = name;
+    return option;
+}
+
+/** Only the needs that give access to the vehicle's type can be chosen (US-17). */
+function fillSupportNeeds(type) {
+    const needs = state.needsByType[type] ?? [];
+    if (!needs.length) {
+        const none = document.createElement('p');
+        none.className = 'field__hint';
+        none.textContent = MESSAGES.noNeedForType;
+        dialogParts.needsList.replaceChildren(none);
+        return;
+    }
+    dialogParts.needsList.replaceChildren(...needs.map(createNeedOption));
+}
+
+function chosenSupportNeeds() {
+    return [...dialogParts.needsList.querySelectorAll('input:checked')]
+            .map((input) => Number(input.value));
+}
+
+function showNeedsError(message) {
+    dialogParts.needsError.textContent = message;
+    dialogParts.needsError.hidden = false;
+}
+
+function clearNeedsError() {
+    dialogParts.needsError.hidden = true;
+    dialogParts.needsError.textContent = '';
+}
+
 function resetForm() {
     form.reset();
-    [dialogParts.day, dialogParts.start, dialogParts.end, dialogParts.returnHub]
-            .forEach(clearFieldError);
+    [dialogParts.day, dialogParts.start, dialogParts.end, dialogParts.returnHub,
+        dialogParts.passenger].forEach(clearFieldError);
+    clearNeedsError();
     dialogParts.day.min = today();
     dialogParts.error.hidden = true;
     dialogParts.success.hidden = true;
     dialogParts.confirm.hidden = false;
     dialogParts.cancel.textContent = 'Cancel';
-    form.querySelectorAll('input, select').forEach((input) => {
+    form.querySelectorAll(FIELDS).forEach((input) => {
         input.disabled = false;
     });
 }
@@ -233,13 +292,16 @@ function openBooking(button) {
     dialogParts.hub.textContent = `${hub.name} · ${hours(hub)}`;
     dialogParts.code.textContent = code;
     fillReturnHubs(hub);
+    fillSupportNeeds(hub.availableVehicles.find((vehicle) => vehicle.code === code).type);
+    // Users often ride themselves; a companion changes the name (US-17).
+    dialogParts.passenger.value = auth.currentUser()?.name ?? '';
     openDialog(dialog);
 }
 
 function showBooked(booking, request) {
     showAlert(dialogParts.success, MESSAGES.booked(booking.vehicleCode, request.day,
             request.start, request.end, booking.price));
-    form.querySelectorAll('input, select').forEach((input) => {
+    form.querySelectorAll(FIELDS).forEach((input) => {
         input.disabled = true;
     });
     dialogParts.confirm.hidden = true;
@@ -251,8 +313,19 @@ async function confirmBooking(event) {
     event.preventDefault();
     dialogParts.error.hidden = true;
     const invalid = checkRequired(form, MESSAGES.required);
+    const supportNeedIds = chosenSupportNeeds();
+    if (supportNeedIds.length) {
+        clearNeedsError();
+    } else {
+        // BR19: at least one support need; the API refuses the booking otherwise.
+        showNeedsError(MESSAGES.noSupportNeed);
+    }
     if (invalid.length) {
         invalid[0].focus();
+        return;
+    }
+    if (!supportNeedIds.length) {
+        dialogParts.needsList.querySelector('input')?.focus();
         return;
     }
     const request = {
@@ -261,6 +334,10 @@ async function confirmBooking(event) {
         day: dialogParts.day.value,
         start: dialogParts.start.value,
         end: dialogParts.end.value,
+        passengerName: dialogParts.passenger.value.trim(),
+        usesWheelchair: dialogParts.wheelchair.checked,
+        supportNeedIds,
+        notes: dialogParts.notes.value.trim() || null,
     };
     setBusy(dialogParts.confirm, true);
     try {
@@ -293,6 +370,7 @@ list.addEventListener('click', (event) => {
 });
 loadError.querySelector('[data-retry]').addEventListener('click', loadHubs);
 form.addEventListener('submit', confirmBooking);
+dialogParts.needs.addEventListener('change', clearNeedsError);
 clearErrorsOnInput(form);
 initDialog(dialog);
 auth.onChange((user) => {

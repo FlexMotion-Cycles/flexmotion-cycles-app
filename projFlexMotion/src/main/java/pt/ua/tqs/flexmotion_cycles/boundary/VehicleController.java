@@ -43,4 +43,10 @@ public class VehicleController {
     public VehicleResponse activate(@PathVariable Long id) {
         return VehicleResponse.from(vehicleService.activate(id));
     }
+
+    /** Removes an AVAILABLE or MAINTENANCE vehicle for good; its bookings are reallocated. */
+    @PatchMapping("/{id}/remove")
+    public VehicleResponse remove(@PathVariable Long id) {
+        return VehicleResponse.from(vehicleService.remove(id));
+    }
 }

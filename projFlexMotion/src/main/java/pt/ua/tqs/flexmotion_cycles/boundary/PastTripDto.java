@@ -9,15 +9,15 @@ import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.services.PastTripSummary;
 
 public record PastTripDto(Long id, String vehicleCode, Instant startedAt, Instant endedAt,
-        String endStationName, TripCostDto cost, BigDecimal depositAmount,
-        PaymentStatus depositStatus, BigDecimal fines, BigDecimal pendingAmount,
-        boolean pending) {
+        String endStationName, boolean endedInOverflow, TripCostDto cost,
+        BigDecimal depositAmount, PaymentStatus depositStatus, BigDecimal fines,
+        BigDecimal pendingAmount, boolean pending) {
 
     static PastTripDto from(PastTripSummary summary) {
         Trip trip = summary.trip();
         Payment deposit = summary.deposit();
         return new PastTripDto(trip.getId(), trip.getVehicle().getCode(), trip.getStartedAt(),
-                trip.getEndedAt(), trip.getEndStation().getName(),
+                trip.getEndedAt(), trip.getEndStation().getName(), trip.isEndedInOverflow(),
                 TripCostDto.from(trip.getCost()),
                 deposit == null ? null : deposit.getAmount(),
                 deposit == null ? null : deposit.getStatus(),

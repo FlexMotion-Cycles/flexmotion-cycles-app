@@ -12,8 +12,8 @@
     <section class="page-hero container dashboard-hero">
         <p class="eyebrow" data-animate="enter">My account</p>
         <h1 class="page-hero__title" data-animate="enter">My dashboard</h1>
-        <p class="lead" data-animate="enter">Your trip in progress, your past trips and
-            reservations, and what you still owe.</p>
+        <p class="lead" data-animate="enter">Your trip in progress, your past trips,
+            reservations and accessible bookings, and what you still owe.</p>
     </section>
 
     <!--/* Filled in by js/pages/dashboard.js from the REST API (US-13). */-->
@@ -48,6 +48,13 @@
                 <div class="skeleton dashboard-skeleton"></div>
             </div>
         </section>
+
+        <section class="dashboard__section" aria-labelledby="bookings-title">
+            <h2 id="bookings-title">Accessible bookings</h2>
+            <div class="dashboard-table" aria-busy="true" data-bookings>
+                <div class="skeleton dashboard-skeleton"></div>
+            </div>
+        </section>
     </div>
 
     <template data-active-template>
@@ -62,6 +69,7 @@
                 <div><dt>Overtime</dt><dd data-field="overtime"></dd></div>
                 <div><dt>Running cost</dt><dd class="dashboard-active__cost" data-field="cost"></dd></div>
             </dl>
+            <p class="alert alert--error dashboard-active__fine" data-field="fine" hidden></p>
         </article>
     </template>
 </main>

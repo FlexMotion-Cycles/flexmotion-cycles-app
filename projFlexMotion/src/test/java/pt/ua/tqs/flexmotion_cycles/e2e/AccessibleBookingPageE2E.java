@@ -36,6 +36,7 @@ import com.microsoft.playwright.options.ReducedMotion;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
@@ -44,12 +45,15 @@ import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.data.ReservationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.SupportNeed;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.services.AccessToken;
@@ -83,6 +87,10 @@ class AccessibleBookingPageE2E {
             DateTimeFormatter.ofPattern("hhmma", Locale.ENGLISH);
     private static final LocalTime START = LocalTime.of(10, 0);
     private static final LocalTime END = LocalTime.of(11, 30);
+    private static final String HELENA = "helena@valeclaro.test";
+    private static final String HANDBIKE_NEED = "Test support need for HANDBIKE";
+    private static final String WHEELCHAIR_BIKE_NEED = "Test support need for WHEELCHAIR_BIKE";
+    private static final String NOTE = "Little strength in his left arm";
 
     private static Playwright playwright;
     private static Browser browser;
@@ -95,6 +103,7 @@ class AccessibleBookingPageE2E {
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
+    private final SupportNeedRepository supportNeedRepository;
     private final PaymentMethodService paymentMethodService;
     private final FakePaymentAdapter payments;
     private final TokenService tokenService;
@@ -112,6 +121,7 @@ class AccessibleBookingPageE2E {
             TripRepository tripRepository, ReservationRepository reservationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
+            SupportNeedRepository supportNeedRepository,
             PaymentMethodService paymentMethodService, FakePaymentAdapter payments,
             UserRepository userRepository, TokenService tokenService, Clock clock,
             @Value("${local.server.port}") int port) {
@@ -123,6 +133,7 @@ class AccessibleBookingPageE2E {
         this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
+        this.supportNeedRepository = supportNeedRepository;
         this.paymentMethodService = paymentMethodService;
         this.payments = payments;
         this.tokenService = tokenService;
@@ -157,6 +168,9 @@ class AccessibleBookingPageE2E {
         stationRepository.save(hub("City Park"));
         vehicleRepository.save(new Vehicle(CODE, VehicleType.HANDBIKE, 95, marginal));
         vehicleRepository.save(new Vehicle(OTHER_CODE, VehicleType.WHEELCHAIR_BIKE, 90, marginal));
+        // US-17: each vehicle type has a support need that gives access to it.
+        TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE);
+        TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.WHEELCHAIR_BIKE);
         accounts.endUser(RUI);
         paymentMethodService.link(RUI, FakePaymentAdapter.APPROVED_CARD);
         // Same day and month, so the date reads the same in any field order; always ahead.
@@ -166,7 +180,6 @@ class AccessibleBookingPageE2E {
                 .setBaseURL("http://localhost:" + port)
                 .setReducedMotion(ReducedMotion.REDUCE));
         context.route(CDN, Route::abort);
-        context.addInitScript(sessionOf(RUI));
         page = context.newPage();
     }
 
@@ -181,6 +194,7 @@ class AccessibleBookingPageE2E {
     @Test
     @Requirement("FM-34")
     void theBookingPageAndItsDialogHaveNoWcagViolations() {
+        logIn(RUI, "Rui");
         openThePage();
         assertNoViolations("the page");
 
@@ -192,6 +206,7 @@ class AccessibleBookingPageE2E {
     @Test
     @Requirement("FM-34")
     void ruiBooksAHandbikeWithTheKeyboardOnly() {
+        logIn(RUI, "Rui");
         openThePage();
 
         // The radio group is one tab stop; the arrow keys move between the types.
@@ -212,6 +227,9 @@ class AccessibleBookingPageE2E {
         page.keyboard().type(START.format(TYPED_TIME));
         tabTo(page.getByLabel("End", exactLabel()));
         page.keyboard().type(END.format(TYPED_TIME));
+        // US-17: Rui rides himself; his name is already there and he states a support need.
+        tabTo(page.getByLabel(HANDBIKE_NEED, exactLabel()));
+        page.keyboard().press("Space");
         tabTo(button("Book and pay"));
         page.keyboard().press("Enter");
 
@@ -227,9 +245,52 @@ class AccessibleBookingPageE2E {
         });
     }
 
+    /** Scenario C4: Helena books for her father, naming him and his support need. */
+    @Test
+    @Requirement("FM-35")
+    void helenaNamesThePassengerAndASupportNeedWithTheKeyboardOnly() {
+        accounts.endUser(HELENA);
+        paymentMethodService.link(HELENA, FakePaymentAdapter.APPROVED_CARD);
+        logIn(HELENA, "Helena");
+        openThePage();
+
+        Locator book = bookButton(OTHER_CODE);
+        tabTo(book);
+        page.keyboard().press("Enter");
+        page.keyboard().type(day.format(TYPED_DATE));
+        tabTo(page.getByLabel("Start", exactLabel()));
+        page.keyboard().type(START.format(TYPED_TIME));
+        tabTo(page.getByLabel("End", exactLabel()));
+        page.keyboard().type(END.format(TYPED_TIME));
+        Locator passenger = page.getByLabel("Passenger name", exactLabel());
+        tabTo(passenger);
+        assertThat(passenger).hasValue("Helena");
+        page.keyboard().press("ControlOrMeta+A");
+        page.keyboard().type(TestPassengers.PASSENGER_NAME);
+        tabTo(page.getByLabel("The passenger uses a wheelchair", exactLabel()));
+        page.keyboard().press("Space");
+        tabTo(page.getByLabel(WHEELCHAIR_BIKE_NEED, exactLabel()));
+        page.keyboard().press("Space");
+        tabTo(page.getByLabel("Notes for the technician (optional)", exactLabel()));
+        page.keyboard().type(NOTE);
+        tabTo(button("Book and pay"));
+        page.keyboard().press("Enter");
+
+        assertThat(page.getByRole(AriaRole.STATUS)).containsText(OTHER_CODE + " is booked");
+        AccessibleBooking booking = bookingRepository.findAll().getFirst();
+        Assertions.assertThat(booking.getPassengerName())
+                .isEqualTo(TestPassengers.PASSENGER_NAME);
+        Assertions.assertThat(booking.usesWheelchair()).isTrue();
+        Assertions.assertThat(booking.getNotes()).isEqualTo(NOTE);
+        Assertions.assertThat(bookingRepository.findWithPassengerById(booking.getId())
+                .orElseThrow().getSupportNeeds())
+                .extracting(SupportNeed::getName).containsExactly(WHEELCHAIR_BIKE_NEED);
+    }
+
     private void cleanUp() {
         paymentRepository.deleteAll();
         bookingRepository.deleteAll();
+        TestPassengers.deleteSavedNeeds(supportNeedRepository);
         paymentMethodRepository.deleteAll();
         payments.reset();
     }
@@ -275,13 +336,14 @@ class AccessibleBookingPageE2E {
         return new Page.GetByLabelOptions().setExact(true);
     }
 
-    /** Logs Rui in as the login page does: the session goes to sessionStorage. */
-    private String sessionOf(String email) {
+    /** Logs the user in as the login page does: the session goes to sessionStorage. */
+    private void logIn(String email, String name) {
         AccessToken token = tokenService.issue(accounts.endUser(email));
         String session = """
-                {"token":"%s","expiresAt":"%s","user":{"name":"Rui","email":"%s",\
-                "role":"END_USER"}}""".formatted(token.value(), token.expiresAt(), email);
-        return "window.sessionStorage.setItem('%s', '%s');".formatted(SESSION_KEY, session);
+                {"token":"%s","expiresAt":"%s","user":{"name":"%s","email":"%s",\
+                "role":"END_USER"}}""".formatted(token.value(), token.expiresAt(), name, email);
+        context.addInitScript(
+                "window.sessionStorage.setItem('%s', '%s');".formatted(SESSION_KEY, session));
     }
 
     private static Station hub(String name) {

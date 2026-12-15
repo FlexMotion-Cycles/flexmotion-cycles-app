@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,10 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
@@ -36,6 +41,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentPort;
 import pt.ua.tqs.flexmotion_cycles.ports.PaymentResult;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
 
 @ExtendWith(MockitoExtension.class)
 class AccessibleBookingPaymentServiceTest {
@@ -44,6 +50,7 @@ class AccessibleBookingPaymentServiceTest {
     private static final String USERNAME = "rui";
     private static final String CARD_TOKEN = "pm_card_visa";
     private static final BigDecimal PRICE = new BigDecimal("5.00");
+    private static final long PAYMENT_ID = 7L;
 
     @Mock
     private PaymentPort paymentPort;
@@ -54,6 +61,9 @@ class AccessibleBookingPaymentServiceTest {
     @Mock
     private DepositService depositService;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private AccessibleBookingPaymentService service;
     private AccessibleBooking booking;
     private PaymentMethod card;
@@ -61,13 +71,14 @@ class AccessibleBookingPaymentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AccessibleBookingPaymentService(paymentPort,
-                new GatewayCompensation(paymentPort), paymentRepository, depositService);
+                new GatewayCompensation(paymentPort), paymentRepository, depositService,
+                transactionManager);
         Station marginal = Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true,
                 LocalTime.of(9, 0), LocalTime.of(18, 0));
         Vehicle handbike = new Vehicle("HB-01", VehicleType.HANDBIKE, 95, marginal);
         booking = new AccessibleBooking(USERNAME, handbike, marginal, marginal,
                 Instant.parse("2026-12-12T10:00:00Z"), Instant.parse("2026-12-12T11:30:00Z"),
-                PRICE, BOOKED_AT);
+                PRICE, BOOKED_AT, TestPassengers.passengerFor(VehicleType.HANDBIKE));
         card = new PaymentMethod(USERNAME, CARD_TOKEN, "4242");
     }
 
@@ -132,5 +143,68 @@ class AccessibleBookingPaymentServiceTest {
                 synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 
         verify(paymentPort).refund("pi_1", PRICE);
+    }
+
+    /** BR23: the 5.00 € go back only once the cancellation is committed. */
+    @Test
+    @Requirement("FM-24")
+    void aCancelledBookingIsRefundedOnlyAfterTheCancellationCommits() {
+        Payment payment = bookingWasPaid();
+        when(paymentPort.refund("pi_1", PRICE)).thenReturn(PaymentResult.approved("re_1"));
+        TransactionSynchronizationManager.initSynchronization();
+
+        service.refundAfterCommit(booking);
+        verify(paymentPort, never()).refund(anyString(), any());
+        completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        verify(paymentRepository).save(payment);
+    }
+
+    /** A declined refund leaves the payment CAPTURED: the dashboard shows it as pending. */
+    @Test
+    @Requirement("FM-24")
+    void aDeclinedRefundLeavesThePaymentCaptured() {
+        Payment payment = bookingWasPaid();
+        when(paymentPort.refund("pi_1", PRICE)).thenReturn(PaymentResult.declined());
+
+        refundAfterACommit();
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CAPTURED);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    /** The cancellation is already committed, so a gateway error must not reach the caller. */
+    @Test
+    @Requirement("FM-24")
+    void aGatewayErrorDuringTheRefundDoesNotReachTheCaller() {
+        Payment payment = bookingWasPaid();
+        when(paymentPort.refund("pi_1", PRICE))
+                .thenThrow(new PaymentGatewayException("Gateway unreachable"));
+
+        assertThatCode(this::refundAfterACommit).doesNotThrowAnyException();
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CAPTURED);
+    }
+
+    private Payment bookingWasPaid() {
+        Payment payment = new Payment(PaymentType.ACCESSIBLE_BOOKING, PRICE, card, booking,
+                BOOKED_AT);
+        payment.markCaptured("pi_1");
+        ReflectionTestUtils.setField(payment, "id", PAYMENT_ID);
+        when(paymentRepository.findByAccessibleBookingAndType(booking,
+                PaymentType.ACCESSIBLE_BOOKING)).thenReturn(Optional.of(payment));
+        when(paymentRepository.findById(PAYMENT_ID)).thenReturn(Optional.of(payment));
+        return payment;
+    }
+
+    private void refundAfterACommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        service.refundAfterCommit(booking);
+        completeTransaction(TransactionSynchronization.STATUS_COMMITTED);
+    }
+
+    private static void completeTransaction(int status) {
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(synchronization -> synchronization.afterCompletion(status));
     }
 }

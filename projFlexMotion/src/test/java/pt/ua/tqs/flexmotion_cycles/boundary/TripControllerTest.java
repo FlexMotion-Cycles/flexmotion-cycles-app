@@ -185,6 +185,24 @@ class TripControllerTest {
         verifyNoInteractions(tripService);
     }
 
+    @Test
+    @WithMockUser(username = "ines", roles = "END_USER")
+    @Requirement("FM-30")
+    void tripEndedInTheOverflowZoneSaysSo() throws Exception {
+        Trip trip = new Trip("ines", centralEbike(), Instant.parse("2026-11-22T09:59:50Z"));
+        trip.start(Instant.parse("2026-11-22T10:00:00Z"), MAX_TRIP_MINUTES);
+        trip.endInOverflow(Instant.parse("2026-11-22T10:01:01Z"), trip.getStartStation(),
+                new TripCost(new BigDecimal("1.00"), 2, 0, new BigDecimal("0.30"),
+                        new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("1.30")));
+        when(tripService.findTrip("ines", 7L)).thenReturn(trip);
+
+        mockMvc.perform(get("/api/trips/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endStationName").value("Central"))
+                .andExpect(jsonPath("$.endedInOverflow").value(true))
+                .andExpect(content().string(containsString("\"total\":1.30")));
+    }
+
     private static Vehicle centralEbike() {
         Station central = new Station("Central", 40.6405, -8.6538, 10, StationType.CONVENTIONAL);
         return new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);

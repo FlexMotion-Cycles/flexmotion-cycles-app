@@ -8,19 +8,25 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import pt.ua.tqs.flexmotion_cycles.services.UnlockRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.VehicleNotFoundException;
-
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingRefusedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.CardDeclinedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationNotAllowedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageConfirmationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DamageReportRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DockCapacityBelowDockedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateSupportNeedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailAlreadyRegisteredException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.EmailNotVerifiedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationForbiddenException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.HubOperationRefusedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidConfirmationLinkException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidIndicatorsPeriodException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStationException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidVehicleTypeException;
@@ -28,6 +34,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFound
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaxTripDurationOutOfRangeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NoOpenBatterySwapTaskException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.PassengerDataForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentMethodRequiredException;
@@ -39,6 +46,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleChangeNotAllowedExcep
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.RoleNotAssignableException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.SupportNeedNotFoundException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TechnicianNotEligibleException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TicketCloseNotAllowedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
@@ -54,12 +62,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler({VehicleNotFoundException.class, TripNotFoundException.class,
             UserNotFoundException.class, ReservationNotFoundException.class,
             PaymentNotFoundException.class, MaintenanceTicketNotFoundException.class,
-            AccessibleBookingNotFoundException.class})
+            AccessibleBookingNotFoundException.class, SupportNeedNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class})
+    @ExceptionHandler({UnlockRefusedException.class, DamageReportRefusedException.class,
+            DamageConfirmationRefusedException.class})
     public ProblemDetail handleUnlockRefused(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
@@ -101,6 +110,11 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidIndicatorsPeriodException.class)
+    ProblemDetail handleInvalidIndicatorsPeriod(InvalidIndicatorsPeriodException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     @ExceptionHandler(StationNotFoundException.class)
     ProblemDetail handleStationNotFound(StationNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
@@ -111,12 +125,15 @@ public class ApiExceptionHandler {
             PaymentMethodRequiredException.class, EmailAlreadyRegisteredException.class,
             EmailNotVerifiedException.class, PendingPaymentException.class,
             AccessibleBookingRefusedException.class, DockCapacityBelowDockedException.class,
-            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class})
+            NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class,
+            DuplicateSupportNeedException.class, HubOperationRefusedException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
-    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class})
+    @ExceptionHandler({RoleChangeNotAllowedException.class, TicketCloseNotAllowedException.class,
+            PassengerDataForbiddenException.class, DamageConfirmationNotAllowedException.class,
+            AccountBannedException.class, HubOperationForbiddenException.class})
     ProblemDetail handleRoleChangeNotAllowed(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }

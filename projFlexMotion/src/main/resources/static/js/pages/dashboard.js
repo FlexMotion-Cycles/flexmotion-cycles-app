@@ -11,6 +11,7 @@ const EMPTY_VALUE = '—';
 
 const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
 const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+const timeOnly = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' });
 
 const TRIP_STATUS = { UNLOCK_REQUESTED: 'Unlocking', ACTIVE: 'Riding' };
 const RESERVATION_STATUS = {
@@ -27,9 +28,22 @@ const DEPOSIT_STATUS = {
     DECLINED: 'Declined',
     REFUNDED: 'Refunded',
 };
-const TRIP_COLUMNS = ['Ended', 'E-bike', 'Minutes', 'Unlock fee', 'Reservation fee', 'Overtime',
-    'Deposit', 'Fines', 'Total'];
+const BOOKING_STATUS = {
+    CONFIRMED: 'Confirmed',
+    IN_PROGRESS: 'In progress',
+    COMPLETED: 'Completed',
+    NO_SHOW: 'No-show',
+    CANCELLED: 'Cancelled',
+};
+const VEHICLE_TYPE = {
+    WHEELCHAIR_BIKE: 'Wheelchair bike',
+    HANDBIKE: 'Handbike',
+    ADAPTED_TRICYCLE: 'Adapted tricycle',
+};
+const TRIP_COLUMNS = ['Ended', 'E-bike', 'Station', 'Minutes', 'Unlock fee', 'Reservation fee',
+    'Overtime', 'Deposit', 'Fines', 'Total'];
 const RESERVATION_COLUMNS = ['Reserved', 'E-bike', 'Status', 'Fee'];
+const BOOKING_COLUMNS = ['When', 'Vehicle', 'Pick-up and return', 'Status', 'Price'];
 
 const MESSAGES = {
     loadFailed: 'We could not load your dashboard.',
@@ -40,8 +54,21 @@ const MESSAGES = {
     tripsCaption: 'Your past trips, newest first',
     reservationsCaption: 'Your reservations, newest first',
     pending: (amount) => `${amount} pending`,
+    fined: (amount) => `You were fined ${amount} (fine and recovery cost) for locking outside `
+            + 'a dock and its overflow zone. Your trip is still running: lock the e-bike at a '
+            + 'dock to end it.',
+    overflowZone: (station) => `${station} · overflow zone`,
     owed: (amount) => `You have ${amount} in pending payments. New trips and reservations `
             + 'are refused until you settle them.',
+    noBookings: 'You have no accessible bookings yet.',
+    bookingsCaption: 'Your accessible bookings, latest first',
+    moved: (from) => `Moved from ${from}: that vehicle became unavailable.`,
+    cancelled: (at) => `Cancelled on ${at}: the vehicle became unavailable and no other of the `
+            + 'same type was free.',
+    hubs: (pickup, ret) => (pickup === ret ? pickup : `${pickup} to ${ret}`),
+    refunded: 'Refunded',
+    refundPending: 'Refund pending',
+    notCharged: 'Not charged',
 };
 
 const loadError = document.querySelector('[data-load-error]');
@@ -52,6 +79,7 @@ const owed = document.querySelector('[data-owed]');
 const activeBox = document.querySelector('[data-active]');
 const tripsBox = document.querySelector('[data-trips]');
 const reservationsBox = document.querySelector('[data-reservations]');
+const bookingsBox = document.querySelector('[data-bookings]');
 const activeTemplate = document.querySelector('[data-active-template]');
 
 let refreshTimer = null;
@@ -105,6 +133,10 @@ function renderActive(trip) {
     setField(card, 'minutes', cost ? String(cost.billedMinutes) : EMPTY_VALUE);
     setField(card, 'overtime', cost ? `${cost.overtimeMinutes} min` : EMPTY_VALUE);
     setField(card, 'cost', cost ? formatMoney(cost.total) : EMPTY_VALUE);
+    // BR10: the fine is shown in words while the trip keeps running.
+    const fined = Number(trip.fines) > 0;
+    setField(card, 'fine', fined ? MESSAGES.fined(formatMoney(trip.fines)) : '');
+    card.querySelector('[data-field="fine"]').hidden = !fined;
     activeBox.replaceChildren(card);
 }
 
@@ -124,9 +156,16 @@ function table(caption, columns, rows) {
     return result;
 }
 
+/** A cell holds text, or text followed by a note or a badge (strings and nodes). */
+function cell(content) {
+    const td = document.createElement('td');
+    td.append(...[content].flat());
+    return td;
+}
+
 function row(cells, pendingAmount) {
     const tr = document.createElement('tr');
-    tr.append(...cells.map((text) => element('td', text)));
+    tr.append(...cells.map(cell));
     if (pendingAmount !== null) {
         tr.classList.add('is-pending');
         tr.lastElementChild.append(' ', pendingBadge(pendingAmount));
@@ -143,6 +182,7 @@ function tripRow(trip) {
     return row([
         formatDate(trip.endedAt),
         trip.vehicleCode,
+        trip.endedInOverflow ? MESSAGES.overflowZone(trip.endStationName) : trip.endStationName,
         String(cost.billedMinutes),
         formatMoney(cost.unlockFee),
         formatMoney(cost.reservationFee),
@@ -153,13 +193,65 @@ function tripRow(trip) {
     ], trip.pending ? trip.pendingAmount : null);
 }
 
+/* ---------- BR23: what changed and why, in words next to it ---------- */
+
+function withNote(text, noteText) {
+    return noteText ? [text, element('span', noteText, 'dashboard-note')] : text;
+}
+
+function movedNote(item) {
+    return item.reallocatedFrom ? MESSAGES.moved(item.reallocatedFrom) : null;
+}
+
+function cancelledNote(item) {
+    return item.status === 'CANCELLED' && item.reallocatedAt
+        ? MESSAGES.cancelled(formatDate(item.reallocatedAt))
+        : null;
+}
+
+function markChanged(tr, item) {
+    if (item.reallocatedAt) {
+        tr.classList.add('is-changed');
+    }
+    return tr;
+}
+
 function reservationRow(reservation) {
-    return row([
+    // BR23: a cancelled reservation's fee is never charged (BR6 is for expired ones only).
+    const fee = reservation.status === 'CANCELLED'
+        ? MESSAGES.notCharged
+        : formatMoney(reservation.fee);
+    return markChanged(row([
         formatDate(reservation.createdAt),
-        reservation.vehicleCode,
-        RESERVATION_STATUS[reservation.status] ?? reservation.status,
-        formatMoney(reservation.fee),
-    ], reservation.pending ? reservation.pendingAmount : null);
+        withNote(reservation.vehicleCode, movedNote(reservation)),
+        withNote(RESERVATION_STATUS[reservation.status] ?? reservation.status,
+                cancelledNote(reservation)),
+        fee,
+    ], reservation.pending ? reservation.pendingAmount : null), reservation);
+}
+
+/* ---------- Accessible bookings ---------- */
+
+/** BR23: the fixed price, and whether it was given back after a cancellation. */
+function priceCell(summary) {
+    const price = formatMoney(summary.booking.price);
+    if (summary.refundPending) {
+        return [price, ' ', element('span', MESSAGES.refundPending, 'badge badge--sand')];
+    }
+    return summary.paymentStatus === 'REFUNDED' ? `${price} · ${MESSAGES.refunded}` : price;
+}
+
+function bookingRow(summary) {
+    const { booking } = summary;
+    const vehicle = `${booking.vehicleCode} · `
+            + `${VEHICLE_TYPE[booking.vehicleType] ?? booking.vehicleType}`;
+    return markChanged(row([
+        `${formatDate(booking.startsAt)} – ${timeOnly.format(new Date(booking.endsAt))}`,
+        withNote(vehicle, movedNote(booking)),
+        MESSAGES.hubs(booking.pickupHub, booking.returnHub),
+        withNote(BOOKING_STATUS[booking.status] ?? booking.status, cancelledNote(booking)),
+        priceCell(summary),
+    ], null), booking);
 }
 
 function renderList(box, items, emptyText, caption, columns, toRow) {
@@ -180,7 +272,7 @@ function renderOwed(trips, reservations) {
 /* ---------- Loading ---------- */
 
 function setLoading(loading) {
-    [activeBox, tripsBox, reservationsBox].forEach((box) => {
+    [activeBox, tripsBox, reservationsBox, bookingsBox].forEach((box) => {
         box.setAttribute('aria-busy', String(loading));
     });
     setBusy(refreshButton, loading);
@@ -202,16 +294,19 @@ async function loadDashboard() {
     loadError.hidden = true;
     setLoading(true);
     try {
-        const [active, trips, reservations] = await Promise.all([
+        const [active, trips, reservations, bookings] = await Promise.all([
             api.get('/trips/active'),
             api.get('/trips'),
             api.get('/reservations'),
+            api.get('/accessible-bookings'),
         ]);
         renderActive(active);
         renderList(tripsBox, trips, MESSAGES.noTrips, MESSAGES.tripsCaption, TRIP_COLUMNS,
                 tripRow);
         renderList(reservationsBox, reservations, MESSAGES.noReservations,
                 MESSAGES.reservationsCaption, RESERVATION_COLUMNS, reservationRow);
+        renderList(bookingsBox, bookings, MESSAGES.noBookings, MESSAGES.bookingsCaption,
+                BOOKING_COLUMNS, bookingRow);
         renderOwed(trips, reservations);
         scheduleRefresh(active);
     } catch (error) {

@@ -22,6 +22,7 @@ import pt.ua.tqs.flexmotion_cycles.domain.StationType;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
+import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
 @DataJpaTest
@@ -31,6 +32,7 @@ class MaintenanceTicketRepositoryIT {
 
     private static final Instant OPENED_AT = Instant.parse("2026-11-22T16:05:00Z");
     private static final Duration SLA = Duration.ofHours(48);
+    private static final Duration HOUR = Duration.ofHours(1);
 
     private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final TestEntityManager entityManager;
@@ -100,6 +102,50 @@ class MaintenanceTicketRepositoryIT {
                 .containsExactly(dueFirst.getId(), dueLater.getId());
         assertThat(open).allSatisfy(ticket ->
                 assertThat(Hibernate.isInitialized(ticket.getVehicle())).isTrue());
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void findsTheTicketsOpenDuringThePeriodOfVehiclesNotRemoved() {
+        Instant end = OPENED_AT.plus(Duration.ofDays(1));
+        MaintenanceTicket stillOpen = entityManager.persist(
+                new MaintenanceTicket(vehicle, TicketOrigin.STAFF, OPENED_AT.minus(HOUR), SLA));
+        MaintenanceTicket closedInside =
+                persistClosedTicket(otherVehicle, OPENED_AT.minus(HOUR), OPENED_AT.plus(HOUR));
+        persistClosedTicket(vehicle, OPENED_AT.minus(HOUR.multipliedBy(2)), OPENED_AT);
+        entityManager.persist(new MaintenanceTicket(otherVehicle, TicketOrigin.STAFF, end, SLA));
+        Vehicle removed = new Vehicle("EB-0003", VehicleType.E_BIKE, vehicle.getStation());
+        removed.setState(VehicleState.REMOVED);
+        entityManager.persist(removed);
+        entityManager.persist(new MaintenanceTicket(removed, TicketOrigin.STAFF, OPENED_AT, SLA));
+        entityManager.flush();
+
+        assertThat(maintenanceTicketRepository.findOverlapping(OPENED_AT, end))
+                .extracting(MaintenanceTicket::getId)
+                .containsExactlyInAnyOrder(stillOpen.getId(), closedInside.getId());
+    }
+
+    @Test
+    @Requirement("FM-42")
+    void findsTheTicketsClosedDuringThePeriod() {
+        Instant end = OPENED_AT.plus(Duration.ofDays(1));
+        MaintenanceTicket closedAtStart =
+                persistClosedTicket(vehicle, OPENED_AT.minus(HOUR), OPENED_AT);
+        persistClosedTicket(otherVehicle, OPENED_AT, end);
+        entityManager.persist(new MaintenanceTicket(vehicle, TicketOrigin.STAFF, OPENED_AT, SLA));
+        entityManager.flush();
+
+        assertThat(maintenanceTicketRepository
+                .findByClosedAtGreaterThanEqualAndClosedAtLessThan(OPENED_AT, end))
+                .extracting(MaintenanceTicket::getId)
+                .containsExactly(closedAtStart.getId());
+    }
+
+    private MaintenanceTicket persistClosedTicket(Vehicle target, Instant openedAt,
+            Instant closedAt) {
+        MaintenanceTicket ticket = new MaintenanceTicket(target, TicketOrigin.STAFF, openedAt, SLA);
+        ticket.close(closedAt);
+        return entityManager.persist(ticket);
     }
 
     private boolean openFaultTicketExists(Vehicle target) {

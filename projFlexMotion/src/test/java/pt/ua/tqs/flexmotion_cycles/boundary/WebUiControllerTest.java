@@ -183,6 +183,16 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-24")
+    void dashboardPageHasASectionForAccessibleBookings() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<h2 id=\"bookings-title\">Accessible bookings</h2>")))
+                .andExpect(content().string(containsString("data-bookings")));
+    }
+
+    @Test
     @Requirement("FM-34")
     void accessiblePageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
         mockMvc.perform(get("/accessible"))
@@ -209,6 +219,24 @@ class WebUiControllerTest {
                 .contains("aria-describedby=\"booking-day-error\"",
                         "aria-describedby=\"booking-return-error\"")
                 .contains("aria-live=\"polite\" data-summary", "<dialog class=\"dialog\"");
+    }
+
+    /** US-17: the passenger fields are labelled and the privacy of health data is stated. */
+    @Test
+    @Requirement("FM-35")
+    void accessiblePageHasLabelledPassengerFields() throws Exception {
+        String html = mockMvc.perform(get("/accessible"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("for=\"booking-passenger\"", "for=\"booking-wheelchair\"",
+                        "for=\"booking-notes\"")
+                .contains("aria-describedby=\"booking-passenger-error\"",
+                        "aria-describedby=\"booking-needs-error\"",
+                        "aria-describedby=\"booking-privacy\"")
+                .contains("Support needs (choose at least one)", "data-need-template")
+                .contains("Only the technicians of the pick-up");
     }
 
     @Test
@@ -258,5 +286,50 @@ class WebUiControllerTest {
                 .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
         assertThat(operator)
                 .containsPattern("href=\"/operator\"\\s+aria-current=\"page\"");
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void hubPageIsPublicAndLoadsItsOwnStyleAndScript() throws Exception {
+        mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("hub"))
+                .andExpect(content().string(containsString("Hub agenda")))
+                .andExpect(content().string(containsString("data-return-dialog")))
+                .andExpect(content().string(containsString("href=\"/css/pages/hub.css\"")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/hub.js\">")));
+    }
+
+    /** The link is shown by js/core/ui.js to operators only; the API checks the hub. */
+    @Test
+    @Requirement("FM-36")
+    void hubLinkStartsHiddenAndIsMarkedOnlyOnTheHubPage() throws Exception {
+        String hub = mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/hub\"")
+                .doesNotContainPattern("href=\"/hub\"\\s+aria-current");
+        assertThat(hub)
+                .containsPattern("href=\"/hub\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
+    }
+
+    /** US-19: the agenda offers the no-show behind a confirmation that states BR22. */
+    @Test
+    @Requirement("FM-37")
+    void hubPageAsksToConfirmANoShow() throws Exception {
+        mockMvc.perform(get("/hub"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-no-show-dialog")))
+                .andExpect(content().string(containsString("data-no-show hidden")))
+                .andExpect(content().string(containsString(
+                        "the fixed price is not refunded")));
     }
 }

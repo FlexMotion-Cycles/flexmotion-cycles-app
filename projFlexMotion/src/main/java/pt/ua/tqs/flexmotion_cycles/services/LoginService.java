@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.ua.tqs.flexmotion_cycles.config.LoginProperties;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
 
@@ -54,6 +55,9 @@ public class LoginService {
                 throw new AccountLockedException(user.getLockedUntil());
             }
             throw new InvalidCredentialsException();
+        }
+        if (user.isBanned()) {
+            throw new AccountBannedException();
         }
         user.registerSuccessfulLogin();
         return user;

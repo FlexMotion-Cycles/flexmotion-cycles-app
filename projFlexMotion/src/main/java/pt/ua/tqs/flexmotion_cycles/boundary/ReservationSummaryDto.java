@@ -10,12 +10,13 @@ import pt.ua.tqs.flexmotion_cycles.services.ReservationSummary;
 
 public record ReservationSummaryDto(Long id, String vehicleCode, ReservationStatus status,
         Instant createdAt, Instant expiresAt, BigDecimal fee, BigDecimal pendingAmount,
-        boolean pending) {
+        boolean pending, String reallocatedFrom, Instant reallocatedAt) {
 
     static ReservationSummaryDto from(ReservationSummary summary) {
         Reservation reservation = summary.reservation();
         return new ReservationSummaryDto(reservation.getId(), reservation.getVehicle().getCode(),
                 reservation.getStatus(), reservation.getCreatedAt(), reservation.getExpiresAt(),
-                reservation.getFee(), summary.pendingAmount(), summary.pending());
+                reservation.getFee(), summary.pendingAmount(), summary.pending(),
+                reservation.getReallocatedFrom(), reservation.getReallocatedAt());
     }
 }

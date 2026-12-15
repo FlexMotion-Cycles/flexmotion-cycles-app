@@ -61,6 +61,7 @@ public class ReservationService {
     @Transactional
     public Reservation reserve(String username, String vehicleCode) {
         accountService.requireVerifiedEmail(username);
+        accountService.requireNotBanned(username);
         Vehicle vehicle = vehicleRepository.findLockedByCode(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
         Instant now = clock.instant();

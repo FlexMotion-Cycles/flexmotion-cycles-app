@@ -23,8 +23,10 @@ import io.restassured.path.json.config.JsonPathConfig;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
+import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
+import pt.ua.tqs.flexmotion_cycles.data.SupportNeedRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
@@ -43,6 +45,7 @@ public class AccessibleBookingSteps {
 
     private final StationRepository stationRepository;
     private final VehicleRepository vehicleRepository;
+    private final SupportNeedRepository supportNeedRepository;
     private final PaymentMethodService paymentMethodService;
     private final FakePaymentAdapter payments;
     private final JdbcTemplate jdbcTemplate;
@@ -53,11 +56,13 @@ public class AccessibleBookingSteps {
     private Long bookingId;
 
     public AccessibleBookingSteps(StationRepository stationRepository,
-            VehicleRepository vehicleRepository, PaymentMethodService paymentMethodService,
+            VehicleRepository vehicleRepository, SupportNeedRepository supportNeedRepository,
+            PaymentMethodService paymentMethodService,
             FakePaymentAdapter payments, JdbcTemplate jdbcTemplate,
             @Value("${local.server.port}") int port, TestAccounts accounts) {
         this.stationRepository = stationRepository;
         this.vehicleRepository = vehicleRepository;
+        this.supportNeedRepository = supportNeedRepository;
         this.paymentMethodService = paymentMethodService;
         this.payments = payments;
         this.jdbcTemplate = jdbcTemplate;
@@ -100,12 +105,17 @@ public class AccessibleBookingSteps {
         response = asRui().queryParam("type", type).when().get("/api/stations/accessible");
     }
 
+    /** Rui rides himself; his support need gives access to the vehicle's type (US-17). */
     @When("Rui books {string} on {string} from {string} to {string} returning at {string}")
     public void ruiBooks(String code, String day, String start, String end, String returnHub) {
+        VehicleType type = vehicleRepository.findByCode(code).orElseThrow().getType();
+        Long needId = TestPassengers.savedNeedFor(supportNeedRepository, type).getId();
         response = asRui()
                 .contentType(ContentType.JSON)
                 .body(Map.of("vehicleCode", code, "returnStationId", station(returnHub).getId(),
-                        "day", day, "start", start, "end", end))
+                        "day", day, "start", start, "end", end,
+                        "passengerName", "Rui Tavares", "usesWheelchair", true,
+                        "supportNeedIds", List.of(needId)))
                 .when().post(BOOKINGS_URL);
         if (response.statusCode() == HttpStatus.CREATED.value()) {
             bookingId = response.jsonPath().getLong("id");

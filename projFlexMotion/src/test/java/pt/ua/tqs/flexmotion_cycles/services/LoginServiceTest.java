@@ -22,6 +22,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.LoginProperties;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountBannedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccountLockedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidCredentialsException;
 
@@ -127,6 +128,16 @@ class LoginServiceTest {
 
         assertThat(ines.getFailedLogins()).isEqualTo(2);
         assertThat(service.login(EMAIL, PASSWORD)).isSameAs(ines);
+    }
+
+    @Test
+    @Requirement("FM-39")
+    void bannedAccountIsRefusedEvenWithTheRightPassword() {
+        accountExists();
+        ines.ban();
+
+        assertThatThrownBy(() -> serviceAt(LOCKED_AT).login(EMAIL, PASSWORD))
+                .isInstanceOf(AccountBannedException.class);
     }
 
     private void accountExists() {

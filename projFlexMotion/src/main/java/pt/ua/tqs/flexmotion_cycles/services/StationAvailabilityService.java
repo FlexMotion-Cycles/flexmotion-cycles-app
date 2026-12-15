@@ -72,8 +72,9 @@ public class StationAvailabilityService {
                 .toList();
     }
 
+    /** Never negative: a trip ended in the overflow zone can take a station over capacity (BR11). */
     private long freeDocks(Station station) {
-        return station.getCapacity()
-                - vehicleRepository.countByStationAndStatusNotIn(station, NOT_DOCKED);
+        return Math.max(0, station.getCapacity()
+                - vehicleRepository.countByStationAndStatusNotIn(station, NOT_DOCKED));
     }
 }
