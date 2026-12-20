@@ -27,8 +27,8 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
 
     boolean existsByTripAndOrigin(Trip trip, TicketOrigin origin);
 
-    /** Tickets in the given status, the one due first first, with vehicle and technician. */
-    @EntityGraph(attributePaths = {"vehicle", "technician"})
+    /** Tickets in the given status, due first first, with vehicle, technician and liable user. */
+    @EntityGraph(attributePaths = {"vehicle", "technician", "liableUser"})
     List<MaintenanceTicket> findByStatusOrderByDeadlineAscIdAsc(TicketStatus status);
 
     @Query("""

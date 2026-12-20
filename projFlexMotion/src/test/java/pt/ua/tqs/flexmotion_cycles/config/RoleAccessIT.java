@@ -1,13 +1,10 @@
 package pt.ua.tqs.flexmotion_cycles.config;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -19,12 +16,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import org.junit.jupiter.api.Test;
 
 /** Every API feature against every role: only the owner role gets through (US-02). */
 @SpringBootTest
@@ -73,6 +74,9 @@ class RoleAccessIT {
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
         REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        LIST_MAINTENANCE_TICKETS(HttpMethod.GET, "/api/maintenance-tickets", Role.OPERATOR),
+        LIST_TICKET_TECHNICIANS(HttpMethod.GET, "/api/maintenance-tickets/technicians",
+                Role.OPERATOR),
         VIEW_BOOKING_PASSENGER(HttpMethod.GET, "/api/operator/accessible-bookings/" + ANY_ID,
                 Role.OPERATOR),
         VIEW_CONTRACT_INDICATORS(HttpMethod.GET, "/api/client/indicators", Role.CLIENT_MANAGER);

@@ -1,17 +1,13 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -20,6 +16,11 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.SecurityConfig;
@@ -63,6 +64,44 @@ class MaintenanceTicketControllerTest {
     @Requirement("FM-38")
     void endUserCannotOpenTicket() throws Exception {
         open().andExpect(status().isForbidden());
+
+        verifyNoInteractions(maintenanceTicketService);
+    }
+
+    @Test
+    @WithMockUser(username = "sofia", roles = "OPERATOR")
+    @Requirement("FM-38")
+    void operatorListsTheOpenTicketsWithTheirDescription() throws Exception {
+        when(maintenanceTicketService.openTickets()).thenReturn(List.of(staffTicket()));
+
+        mockMvc.perform(get("/api/maintenance-tickets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].vehicleCode").value("EB-01"))
+                .andExpect(jsonPath("$[0].description").value(DESCRIPTION))
+                .andExpect(jsonPath("$[0].status").value("OPEN"))
+                .andExpect(jsonPath("$[0].technician").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = "sofia", roles = "OPERATOR")
+    @Requirement("FM-38")
+    void operatorListsTheTechnicians() throws Exception {
+        User bruno = new User("Bruno", "bruno@flexmotion.test", "hash", LocalDate.of(1990, 1, 1));
+        bruno.changeRole(Role.OPERATOR);
+        when(maintenanceTicketService.technicians()).thenReturn(List.of(bruno));
+
+        mockMvc.perform(get("/api/maintenance-tickets/technicians"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Bruno"))
+                .andExpect(jsonPath("$[0].email").value("bruno@flexmotion.test"))
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(username = "ines", roles = "END_USER")
+    @Requirement("FM-38")
+    void endUserCannotListTickets() throws Exception {
+        mockMvc.perform(get("/api/maintenance-tickets")).andExpect(status().isForbidden());
 
         verifyNoInteractions(maintenanceTicketService);
     }

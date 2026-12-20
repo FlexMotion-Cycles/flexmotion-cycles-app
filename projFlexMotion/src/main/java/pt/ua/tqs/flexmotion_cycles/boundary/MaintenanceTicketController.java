@@ -1,9 +1,10 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
 import java.security.Principal;
+import java.util.List;
 
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+import pt.ua.tqs.flexmotion_cycles.dto.UserResponse;
 import pt.ua.tqs.flexmotion_cycles.services.MaintenanceTicketService;
 
 @RestController
@@ -22,6 +25,22 @@ public class MaintenanceTicketController {
 
     public MaintenanceTicketController(MaintenanceTicketService maintenanceTicketService) {
         this.maintenanceTicketService = maintenanceTicketService;
+    }
+
+    /** The open tickets, due first at the top (US-20). */
+    @GetMapping
+    public List<MaintenanceTicketDto> openTickets() {
+        return maintenanceTicketService.openTickets().stream()
+                .map(MaintenanceTicketDto::from)
+                .toList();
+    }
+
+    /** The operators a ticket can be assigned to, by name. */
+    @GetMapping("/technicians")
+    public List<UserResponse> technicians() {
+        return maintenanceTicketService.technicians().stream()
+                .map(UserResponse::from)
+                .toList();
     }
 
     @PostMapping
