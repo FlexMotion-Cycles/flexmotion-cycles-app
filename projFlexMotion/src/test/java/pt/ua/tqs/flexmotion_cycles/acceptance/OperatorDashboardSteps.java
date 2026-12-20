@@ -110,6 +110,7 @@ public class OperatorDashboardSteps {
                 .then().statusCode(HttpStatus.OK.value());
     }
 
+    @Given("Sofia opened a ticket for {string} at {string}")
     public void sofiaOpenedATicket(String code, String openedAt) {
         clock.setInstant(Instant.parse(openedAt));
         openTicketFor(code);
@@ -182,6 +183,7 @@ public class OperatorDashboardSteps {
         dashboard().body("openSwapTasks.vehicleCode", contains(first, second));
     }
 
+    @Then("the ticket for {string} has an SLA alert")
     public void theTicketHasAnSlaAlert(String code) {
         dashboard().body(TICKET + ".slaAlert", withArgs(code), equalTo(true));
     }
