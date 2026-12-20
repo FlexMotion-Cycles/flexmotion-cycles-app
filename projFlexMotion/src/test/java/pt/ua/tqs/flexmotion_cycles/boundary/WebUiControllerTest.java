@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -319,6 +320,19 @@ class WebUiControllerTest {
         assertThat(hub)
                 .containsPattern("href=\"/hub\"\\s+aria-current=\"page\"")
                 .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
+    }
+
+        @Test
+    @Requirement("FM-20")
+    void riderLinksAreMarkedSoThatStaffDoNotSeeThem() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        for (String page : List.of("/stations", "/accessible", "/dashboard")) {
+            assertThat(home).containsPattern("<li data-rider-only>"
+                    + "<a class=\"site-nav__link\"\\s+href=\"" + page + "\"");
+        }
     }
 
     /** US-19: the agenda offers the no-show behind a confirmation that states BR22. */

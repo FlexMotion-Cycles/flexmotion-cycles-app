@@ -55,8 +55,16 @@ function renderAccount(header, user) {
     }
 }
 
-/** Links marked data-requires-role="ROLE" are shown only to users with that role. */
+const RIDER_ROLE = 'END_USER';
+
+/**
+ * Links marked data-requires-role="ROLE" are shown only to users with that role; links marked
+ * data-rider-only are shown to visitors and riders, never to staff.
+ */
 function renderRoleLinks(header, user) {
+    header.querySelectorAll('[data-rider-only]').forEach((item) => {
+        item.hidden = Boolean(user) && user.role !== RIDER_ROLE;
+    });
     header.querySelectorAll('[data-requires-role]').forEach((item) => {
         item.hidden = item.dataset.requiresRole !== user?.role;
     });
