@@ -23,6 +23,16 @@
         </div>
 
         <div class="workspace__content" data-content>
+            <!--/* BR8: a declined charge stays pending until the user pays it. */-->
+            <section class="workspace__section" aria-labelledby="owed-title">
+                <h2 id="owed-title">Payments you owe</h2>
+                <p class="workspace-note">A charge the sandbox declined stays pending. Until it
+                    is paid, new reservations and trips are refused.</p>
+                <div class="data-table" aria-busy="true" data-pending>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+
             <section class="workspace__section" aria-labelledby="cards-title">
                 <h2 id="cards-title">Your cards</h2>
                 <p class="workspace-note">Your first card is the default one: deposits and trips
