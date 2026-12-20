@@ -67,4 +67,10 @@ public class WebUiController {
     public String hub() {
         return "hub";
     }
+
+    /** Maintenance tickets (US-20, US-21): open, assign, close and confirm damage. */
+    @GetMapping("/maintenance")
+    public String maintenance() {
+        return "maintenance";
+    }
 }

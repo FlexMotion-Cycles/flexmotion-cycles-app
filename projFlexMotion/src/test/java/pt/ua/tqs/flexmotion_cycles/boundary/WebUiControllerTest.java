@@ -350,6 +350,35 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-38")
+    void maintenancePageIsPublicAndHasTheTicketFormAndDamageDialog() throws Exception {
+        String html = mockMvc.perform(get("/maintenance"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("maintenance"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-open-form", "for=\"ticket-vehicle\"",
+                        "for=\"ticket-description\"", "data-damage-dialog", "for=\"damage-cost\"")
+                .contains("<script type=\"module\" src=\"/js/pages/maintenance.js\">")
+                .containsPattern("href=\"/maintenance\"\\s+aria-current=\"page\"");
+    }
+
+    /** The link is shown by js/core/ui.js to operators only; the API checks the role. */
+    @Test
+    @Requirement("FM-38")
+    void maintenanceLinkIsForOperatorsOnly() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/maintenance\"")
+                .doesNotContainPattern("href=\"/maintenance\"\\s+aria-current");
+    }
+
+    @Test
     @Requirement("FM-32")
     void paymentsPageIsPublicAndLoadsItsOwnScript() throws Exception {
         mockMvc.perform(get("/payments"))

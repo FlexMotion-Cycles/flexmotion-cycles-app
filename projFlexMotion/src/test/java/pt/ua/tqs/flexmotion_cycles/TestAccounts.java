@@ -3,6 +3,7 @@ package pt.ua.tqs.flexmotion_cycles;
 import java.time.LocalDate;
 
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.services.TokenService;
 
@@ -38,6 +39,16 @@ public class TestAccounts {
             user.confirmEmail();
             return userRepository.save(user);
         });
+    }
+
+    /** The account with this email and role (staff roles are given by the admin, US-02). */
+    public User withRole(String email, Role role) {
+        User user = endUser(email);
+        if (user.getRole() == role) {
+            return user;
+        }
+        user.changeRole(role);
+        return userRepository.save(user);
     }
 
     /** A valid access token of the END_USER account with this email, as the login returns. */

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Maintenance tickets · FlexMotion Cycles</title>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='maintenance')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container workspace-hero">
+        <p class="eyebrow" data-animate="enter">Operations</p>
+        <h1 class="page-hero__title" data-animate="enter">Maintenance tickets</h1>
+        <p class="lead" data-animate="enter">Open a ticket for a vehicle, assign it to a workshop
+            technician and close it after the repair. Each ticket is due 48 hours after it
+            opens.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/maintenance.js from the REST API (US-20, US-21). */-->
+    <div class="container workspace">
+        <div class="alert alert--error workspace-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="workspace__content" data-content>
+            <section class="workspace__section" aria-labelledby="tickets-title">
+                <div class="workspace__heading">
+                    <h2 id="tickets-title">Open tickets</h2>
+                    <button type="button" class="btn btn--ghost btn--sm"
+                            data-refresh>Refresh</button>
+                </div>
+                <p class="workspace-note">Due first at the top. Only the assigned technician can
+                    close a ticket; closing it puts the vehicle back into service.</p>
+                <div class="data-table" aria-busy="true" data-tickets>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+
+            <section class="workspace__section" aria-labelledby="open-title">
+                <h2 id="open-title">Open a ticket</h2>
+                <form class="workspace-form" novalidate data-open-form>
+                    <div class="field">
+                        <label class="field__label" for="ticket-vehicle">Vehicle code</label>
+                        <input class="field__input mono" id="ticket-vehicle" name="vehicleCode"
+                               type="text" autocomplete="off" required
+                               aria-describedby="ticket-vehicle-error">
+                        <p class="field__error" id="ticket-vehicle-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="ticket-description">What is wrong?</label>
+                        <textarea class="field__input workspace-textarea" id="ticket-description"
+                                  name="description" rows="3" maxlength="200" required
+                                  aria-describedby="ticket-description-hint
+                                                    ticket-description-error"></textarea>
+                        <p class="field__hint" id="ticket-description-hint">Up to 200 characters.
+                            The vehicle goes to maintenance.</p>
+                        <p class="field__error" id="ticket-description-error" hidden></p>
+                    </div>
+                    <p class="alert alert--error" role="alert" data-open-error hidden></p>
+                    <div class="workspace-form__actions">
+                        <button type="submit" class="btn btn--primary" data-open-submit>Open
+                            ticket</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <!--/* US-21 (BR13): the previous rider pays the repair and the recovery fee and is
+           banned. */-->
+    <dialog class="dialog" aria-labelledby="damage-title" aria-describedby="damage-text"
+            data-damage-dialog>
+        <form class="stack" method="dialog" novalidate data-damage-form>
+            <h2 id="damage-title" class="dialog__title">Confirm the damage on <span class="mono"
+                    data-damage-code></span></h2>
+            <p id="damage-text">The rider who used the vehicle before the report pays the repair
+                and the recovery fee, and their account is banned.</p>
+            <div class="field">
+                <label class="field__label" for="damage-cost">Repair cost (€)</label>
+                <input class="field__input" id="damage-cost" name="repairCost" type="number"
+                       min="0.01" step="0.01" inputmode="decimal" required
+                       aria-describedby="damage-cost-error">
+                <p class="field__error" id="damage-cost-error" hidden></p>
+            </div>
+            <p class="alert alert--error" role="alert" data-damage-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Cancel</button>
+                <button type="submit" class="btn btn--primary" data-damage-confirm>Confirm
+                    damage</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/maintenance.js}"></script>
+</body>
+</html>

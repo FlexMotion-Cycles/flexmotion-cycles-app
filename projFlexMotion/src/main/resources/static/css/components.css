@@ -834,3 +834,23 @@
     width: auto;
     min-height: 2.5rem;
 }
+
+/* Free text in a table wraps instead of widening the table. */
+.data-table td.data-table__text {
+    min-width: 14rem;
+    white-space: normal;
+}
+
+.workspace__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.workspace-textarea {
+    min-height: 6rem;
+    padding-block: var(--space-3);
+    resize: vertical;
+}
