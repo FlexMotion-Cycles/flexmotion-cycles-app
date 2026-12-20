@@ -39,6 +39,7 @@ const VEHICLE_TYPES = {
 const STATION_TYPES = { CONVENTIONAL: 'Conventional', ACCESSIBLE: 'Accessible' };
 const TICKET_ORIGINS = { USER_REPORT: 'User report', STAFF: 'Staff', FAULT_EVENT: 'Fault event' };
 const TICKET_COLUMNS = ['Deadline', 'Vehicle', 'Origin', 'Opened', 'Technician', 'SLA'];
+const SWAP_COLUMNS = ['Opened', 'Vehicle', 'State', 'Station', 'Battery'];
 const VEHICLE_COLUMNS = ['Vehicle', 'Type', 'State', 'Station', 'Battery', 'Position',
     'Last reading'];
 
@@ -59,6 +60,8 @@ const MESSAGES = {
     atRisk: 'At risk',
     overdue: 'Overdue',
     onTrack: 'On track',
+    noSwaps: 'No vehicle is waiting for a battery swap.',
+    swapsCaption: 'Open battery-swap tasks, waiting the longest at the top',
     updated: (when) => `Updated at ${when}`,
     dueIn: (duration) => `in ${duration}`,
     overdueBy: (duration) => `${duration} overdue`,
@@ -79,6 +82,7 @@ const content = document.querySelector('[data-content]');
 const statesBox = document.querySelector('[data-states]');
 const stationsBox = document.querySelector('[data-stations]');
 const ticketsBox = document.querySelector('[data-tickets]');
+const swapsBox = document.querySelector('[data-swaps]');
 const vehiclesBox = document.querySelector('[data-vehicles]');
 const stationTemplate = document.querySelector('[data-station-template]');
 
@@ -245,6 +249,18 @@ function ticketRow(ticket, generatedAt) {
     return tr;
 }
 
+/** BR15: a vehicle in use has no station; its battery is swapped after the trip. */
+function swapRow(task) {
+    const tr = document.createElement('tr');
+    tr.append(
+        cell(formatDate(task.createdAt)),
+        cell(element('span', task.vehicleCode, 'mono')),
+        cell(VEHICLE_STATES[task.vehicleStatus] ?? task.vehicleStatus),
+        cell(task.station ?? EMPTY_VALUE),
+        cell(`${task.batteryLevel}%`));
+    return tr;
+}
+
 /** BR15: a low battery is shown with words and colour, never colour alone. */
 function batteryCell(vehicle) {
     if (vehicle.batteryLevel === null || vehicle.batteryLevel === undefined) {
@@ -319,12 +335,14 @@ function render(dashboard) {
     renderStations(dashboard.stations);
     renderTable(ticketsBox, dashboard.openTickets, MESSAGES.noTickets, MESSAGES.ticketsCaption,
             TICKET_COLUMNS, (ticket) => ticketRow(ticket, dashboard.generatedAt));
+    renderTable(swapsBox, dashboard.openSwapTasks, MESSAGES.noSwaps, MESSAGES.swapsCaption,
+            SWAP_COLUMNS, swapRow);
     renderTable(vehiclesBox, dashboard.vehicles, MESSAGES.noVehicles,
             MESSAGES.vehiclesCaption, VEHICLE_COLUMNS, vehicleRow);
 }
 
 function setLoading(loading) {
-    [statesBox, stationsBox, ticketsBox, vehiclesBox].forEach((box) => {
+    [statesBox, stationsBox, ticketsBox, swapsBox, vehiclesBox].forEach((box) => {
         box.setAttribute('aria-busy', String(loading));
     });
     setBusy(refreshButton, loading);

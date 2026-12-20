@@ -12,8 +12,9 @@
     <section class="page-hero container operator-hero">
         <p class="eyebrow" data-animate="enter">Operations</p>
         <h1 class="page-hero__title" data-animate="enter">Operator dashboard</h1>
-        <p class="lead" data-animate="enter">Fleet status, station occupancy and open
-            maintenance tickets, with an alert when a ticket's deadline is at risk.</p>
+        <p class="lead" data-animate="enter">Fleet status, station occupancy, open
+            maintenance tickets and battery swaps, with an alert when a ticket's deadline is at
+            risk.</p>
         <div class="operator-hero__meta" data-animate="enter">
             <span class="operator-updated" aria-live="polite" data-updated></span>
             <button type="button" class="btn btn--ghost btn--sm" data-refresh>Refresh</button>
@@ -59,7 +60,15 @@
                     <div class="skeleton operator-skeleton"></div>
                 </div>
             </section>
-
+            
+            <section class="operator__section" aria-labelledby="swaps-title">
+                <h2 id="swaps-title">Battery-swap tasks</h2>
+                <p class="operator-note">Waiting the longest at the top.</p>
+                <div class="operator-table" aria-busy="true" data-swaps>
+                    <div class="skeleton operator-skeleton"></div>
+                </div>
+            </section>
+            
             <section class="operator__section" aria-labelledby="vehicles-title">
                 <h2 id="vehicles-title">Vehicles</h2>
                 <p class="operator-note">Battery and position from each vehicle's latest

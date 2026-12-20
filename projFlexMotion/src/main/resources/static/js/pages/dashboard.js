@@ -1,9 +1,13 @@
 import { ApiError, api } from '../core/api.js';
 import { auth } from '../core/auth.js';
-import { setBusy } from '../core/ui.js';
+import { closeDialog, initDialog, openDialog } from '../core/dialog.js';
+import { checkRequired, clearErrorsOnInput, clearFieldError } from '../core/forms.js';
+import { setBusy, toast } from '../core/ui.js';
 
 /** While a trip is in progress the page asks the API again this often (display only). */
 const REFRESH_INTERVAL_MS = 30000;
+/** BR12: when the report button is offered (display only, the API checks the real limit). */
+const DAMAGE_REPORT_WINDOW_MS = 5 * 60 * 1000;
 /** The API returns amounts in euros, the currency of the payment sandbox. */
 const CURRENCY = 'EUR';
 const LOCALE = 'en-GB';
@@ -69,6 +73,15 @@ const MESSAGES = {
     refunded: 'Refunded',
     refundPending: 'Refund pending',
     notCharged: 'Not charged',
+    heldUntil: (time) => `Held for you until ${time}`,
+    unlock: 'Unlock',
+    unlockLabel: (code) => `Unlock ${code}`,
+    unlockSent: (code) => `Unlock sent to ${code}. Your trip starts when the lock opens.`,
+    actionFailed: 'Something went wrong. Please try again.',
+    reportDamage: 'Report damage',
+    reportLabel: (code) => `Report damage on ${code}`,
+    describeDamage: 'Describe what is damaged.',
+    reported: (code) => `Thank you. Your damage report on ${code} was sent to the workshop.`,
 };
 
 const loadError = document.querySelector('[data-load-error]');
@@ -82,7 +95,17 @@ const reservationsBox = document.querySelector('[data-reservations]');
 const bookingsBox = document.querySelector('[data-bookings]');
 const activeTemplate = document.querySelector('[data-active-template]');
 
+const damageDialog = document.querySelector('[data-damage-dialog]');
+const damageForm = document.querySelector('[data-damage-form]');
+const damageCode = document.querySelector('[data-damage-code]');
+const damageError = document.querySelector('[data-damage-error]');
+const damageConfirm = document.querySelector('[data-damage-confirm]');
+const damageDescription = damageForm.elements.description;
+
+/** Trips reported from this page, so the same damage is not sent twice. */
+const reportedTrips = new Set();
 let refreshTimer = null;
+let damagedTrip = null;
 
 /* ---------- Formatting ---------- */
 
@@ -114,6 +137,79 @@ function pendingBadge(amount) {
     return element('span', MESSAGES.pending(formatMoney(amount)), 'badge badge--danger');
 }
 
+function rowButton(text, label, onClick) {
+    const button = element('button', text, 'btn btn--ghost btn--sm dashboard-row-action');
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', () => onClick(button));
+    return button;
+}
+
+/* ---------- Damage report (US-20) ---------- */
+
+/** BR12: up to 5 minutes after the given moment (the unlock or the end of the trip). */
+function canReportDamage(trip, since) {
+    return Boolean(since) && !reportedTrips.has(trip.id)
+            && Date.now() - Date.parse(since) <= DAMAGE_REPORT_WINDOW_MS;
+}
+
+function openDamageReport(trip) {
+    damagedTrip = trip;
+    damageCode.textContent = trip.vehicleCode;
+    damageForm.reset();
+    clearFieldError(damageDescription);
+    damageError.hidden = true;
+    openDialog(damageDialog);
+}
+
+async function sendDamageReport(event) {
+    event.preventDefault();
+    if (checkRequired(damageForm, { description: MESSAGES.describeDamage }).length) {
+        damageDescription.focus();
+        return;
+    }
+    damageError.hidden = true;
+    setBusy(damageConfirm, true);
+    try {
+        await api.post(`/trips/${damagedTrip.id}/damage-reports`,
+                { description: damageDescription.value.trim() });
+        reportedTrips.add(damagedTrip.id);
+        closeDialog(damageDialog);
+        toast(MESSAGES.reported(damagedTrip.vehicleCode), { tone: 'success' });
+        loadDashboard();
+    } catch (error) {
+        if (error instanceof ApiError && error.isUnauthorized) {
+            auth.redirectToLogin('expired');
+            return;
+        }
+        // 409: the 5 minutes have passed (BR12).
+        damageError.textContent = error instanceof ApiError ? error.message
+            : MESSAGES.actionFailed;
+        damageError.hidden = false;
+    } finally {
+        setBusy(damageConfirm, false);
+    }
+}
+
+/* ---------- Unlock of a reserved e-bike (US-11) ---------- */
+
+async function unlockReserved(reservation, button) {
+    setBusy(button, true);
+    try {
+        await api.post('/trips', { vehicleCode: reservation.vehicleCode });
+        toast(MESSAGES.unlockSent(reservation.vehicleCode), { tone: 'success' });
+    } catch (error) {
+        if (error instanceof ApiError && error.isUnauthorized) {
+            auth.redirectToLogin('expired');
+            return;
+        }
+        toast(error instanceof ApiError ? error.message : MESSAGES.actionFailed,
+                { tone: 'error' });
+    }
+    // Redraws the row: the reservation was used, or it ended in the meantime (BR5).
+    loadDashboard();
+}
+
 /* ---------- Trip in progress ---------- */
 
 function renderActive(trip) {
@@ -137,6 +233,9 @@ function renderActive(trip) {
     const fined = Number(trip.fines) > 0;
     setField(card, 'fine', fined ? MESSAGES.fined(formatMoney(trip.fines)) : '');
     card.querySelector('[data-field="fine"]').hidden = !fined;
+    const report = card.querySelector('[data-report]');
+    report.hidden = !canReportDamage(trip, trip.startedAt);
+    report.addEventListener('click', () => openDamageReport(trip));
     activeBox.replaceChildren(card);
 }
 
@@ -179,8 +278,12 @@ function tripRow(trip) {
         ? `${formatMoney(trip.depositAmount)} · ${DEPOSIT_STATUS[trip.depositStatus]
                 ?? trip.depositStatus}`
         : EMPTY_VALUE;
+    const ended = formatDate(trip.endedAt);
     return row([
-        formatDate(trip.endedAt),
+        canReportDamage(trip, trip.endedAt)
+            ? [ended, rowButton(MESSAGES.reportDamage, MESSAGES.reportLabel(trip.vehicleCode),
+                    () => openDamageReport(trip))]
+            : ended,
         trip.vehicleCode,
         trip.endedInOverflow ? MESSAGES.overflowZone(trip.endStationName) : trip.endStationName,
         String(cost.billedMinutes),
@@ -216,6 +319,18 @@ function markChanged(tr, item) {
     return tr;
 }
 
+/** BR5: an e-bike on hold shows until when, and is unlocked from here. */
+function reservationStatus(reservation) {
+    const status = RESERVATION_STATUS[reservation.status] ?? reservation.status;
+    if (reservation.status !== 'ACTIVE') {
+        return withNote(status, cancelledNote(reservation));
+    }
+    const until = timeOnly.format(new Date(reservation.expiresAt));
+    return [withNote(status, MESSAGES.heldUntil(until)),
+        rowButton(MESSAGES.unlock, MESSAGES.unlockLabel(reservation.vehicleCode),
+                (button) => unlockReserved(reservation, button))].flat();
+}
+
 function reservationRow(reservation) {
     // BR23: a cancelled reservation's fee is never charged (BR6 is for expired ones only).
     const fee = reservation.status === 'CANCELLED'
@@ -224,8 +339,7 @@ function reservationRow(reservation) {
     return markChanged(row([
         formatDate(reservation.createdAt),
         withNote(reservation.vehicleCode, movedNote(reservation)),
-        withNote(RESERVATION_STATUS[reservation.status] ?? reservation.status,
-                cancelledNote(reservation)),
+        reservationStatus(reservation),
         fee,
     ], reservation.pending ? reservation.pendingAmount : null), reservation);
 }
@@ -321,6 +435,9 @@ async function loadDashboard() {
     }
 }
 
+initDialog(damageDialog);
+clearErrorsOnInput(damageForm);
+damageForm.addEventListener('submit', sendDamageReport);    
 refreshButton.addEventListener('click', loadDashboard);
 retryButton.addEventListener('click', loadDashboard);
 document.addEventListener('visibilitychange', () => {

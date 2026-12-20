@@ -1,5 +1,6 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -265,6 +266,8 @@ class WebUiControllerTest {
                 .andExpect(view().name("operator"))
                 .andExpect(content().string(containsString("Operator dashboard")))
                 .andExpect(content().string(containsString("data-sla-alert")))
+                .andExpect(content().string(containsString(
+                        "<h2 id=\"swaps-title\">Battery-swap tasks</h2>")))
                 .andExpect(content().string(containsString("href=\"/css/pages/operator.css\"")))
                 .andExpect(content().string(containsString(
                         "<script type=\"module\" src=\"/js/pages/operator.js\">")));
@@ -321,6 +324,19 @@ class WebUiControllerTest {
                 .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
     }
 
+        @Test
+    @Requirement("FM-20")
+    void riderLinksAreMarkedSoThatStaffDoNotSeeThem() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        for (String page : List.of("/stations", "/accessible", "/dashboard")) {
+            assertThat(home).containsPattern("<li data-rider-only>"
+                    + "<a class=\"site-nav__link\"\\s+href=\"" + page + "\"");
+        }
+    }
+
     /** US-19: the agenda offers the no-show behind a confirmation that states BR22. */
     @Test
     @Requirement("FM-37")
@@ -331,5 +347,30 @@ class WebUiControllerTest {
                 .andExpect(content().string(containsString("data-no-show hidden")))
                 .andExpect(content().string(containsString(
                         "the fixed price is not refunded")));
+    }
+
+    @Test
+    @Requirement("FM-29")
+    void findAnEbikePageOffersToReserveOrUnlockEachEbike() throws Exception {
+        mockMvc.perform(get("/stations"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-action=\"reserve\">Reserve<")))
+                .andExpect(content().string(containsString("data-action=\"unlock\">Unlock<")))
+                .andExpect(content().string(containsString("data-ebike-dialog")));
+    }
+
+    /** US-20: the report has a labelled, required description with its error tied to it. */
+    @Test
+    @Requirement("FM-38")
+    void dashboardPageHasALabelledDamageReportForm() throws Exception {
+        String html = mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-damage-dialog", "for=\"damage-description\"",
+                        "id=\"damage-description-error\"")
+                .containsPattern("(?s)<textarea[^>]*id=\"damage-description\"[^>]*required")
+                .contains("data-report hidden>Report damage</button>");
     }
 }

@@ -10,12 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
 import pt.ua.tqs.flexmotion_cycles.domain.Reservation;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.TripCost;
 import pt.ua.tqs.flexmotion_cycles.domain.TripStatus;
@@ -26,6 +28,7 @@ import pt.ua.tqs.flexmotion_cycles.ports.LockClosedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.LockOpenedEvent;
 import pt.ua.tqs.flexmotion_cycles.ports.TelemetryPort;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.TripNotFoundException;
+
 
 @Service
 public class TripService {
@@ -44,6 +47,7 @@ public class TripService {
     private final PendingPaymentService pendingPayments;
     private final RulesOfUseService rulesOfUse;
     private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final MaintenanceTicketRepository maintenanceTicketRepository;
     private final ParkingFineService parkingFines;
     private final VehicleLifecycle lifecycle = new VehicleLifecycle();
 
@@ -54,6 +58,7 @@ public class TripService {
             DepositService depositService, AccountService accountService,
             TripPaymentService tripPayments, PendingPaymentService pendingPayments,
             RulesOfUseService rulesOfUse, BatterySwapTaskRepository batterySwapTaskRepository,
+            MaintenanceTicketRepository maintenanceTicketRepository,
             ParkingFineService parkingFines) {
         this.vehicleRepository = vehicleRepository;
         this.eligibility = eligibility;
@@ -69,6 +74,7 @@ public class TripService {
         this.pendingPayments = pendingPayments;
         this.rulesOfUse = rulesOfUse;
         this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.maintenanceTicketRepository = maintenanceTicketRepository;
         this.parkingFines = parkingFines;
     }
 
@@ -153,10 +159,15 @@ public class TripService {
         }
         Vehicle vehicle = trip.getVehicle();
         vehicle.endUse(station);
-        // BR15: a vehicle whose battery dropped below the critical level during the trip.
-        if (batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN)) {
+        if (needsMaintenance(vehicle)) {
             lifecycle.apply(vehicle, VehicleState.MAINTENANCE);
         }
         tripPayments.chargeTrip(trip);
+    }
+
+    /** Opened during the trip: a ticket (report, staff or fault) or a battery swap (BR15). */
+    private boolean needsMaintenance(Vehicle vehicle) {
+        return maintenanceTicketRepository.existsByVehicleAndStatus(vehicle, TicketStatus.OPEN)
+                || batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN);
     }
 }

@@ -24,6 +24,19 @@ Feature: Maintenance tickets
       When Inês reports damage on that trip
       Then the damage report is refused
 
+    Scenario: A vehicle reported during the trip goes to maintenance when the trip ends
+      Given Inês is logged in
+      And Inês has a linked card ending in "4242" that the payment sandbox accepts
+      And Inês unlocks "EB-01"
+      And the telemetry reports the lock of "EB-01" open at "2026-11-30T10:00:00Z"
+      And the time is "2026-11-30T10:05:00Z"
+      When Inês reports damage on her current trip on "EB-01"
+      Then a ticket for "EB-01" is open with deadline "2026-12-02T10:05:00Z"
+      And "EB-01" is "IN_USE"
+      When the telemetry reports the lock of "EB-01" closed at "Central" at "2026-11-30T10:20:00Z"
+      Then Inês's trip on "EB-01" is "ENDED"
+      And "EB-01" is "MAINTENANCE"
+
   Rule: Only the assigned technician closes the ticket, which releases the vehicle
 
     Background:

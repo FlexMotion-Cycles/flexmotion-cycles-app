@@ -82,6 +82,29 @@ Feature: Hub operations
       Then the return is accepted
       And "HB-01" is "MAINTENANCE"
       And a staff ticket for "HB-01" is open with the deadline "2026-12-16T11:00:00Z" and the note "Brake cable loose"
+      
+  Rule: A vehicle that got a ticket or a battery-swap task while in use goes to maintenance when it is returned
+
+    Scenario Outline: The technician finds nothing wrong, but the vehicle still needs maintenance
+      Given an available "HANDBIKE" "HB-01" at "Riverside Hub"
+      And Rui booked "HB-01" on "2026-12-14" from "10:00" to "11:00" returning at "Riverside Hub"
+      And Rui booked "HB-01" on "2026-12-14" from "14:00" to "15:30" returning at "Riverside Hub"
+      And an available "HANDBIKE" "HB-02" at "Riverside Hub"
+      And the time is "2026-12-14T10:00:00Z"
+      And Sofia is logged in as an operator
+      And Bruno recorded the start of the booking of "HB-01" at "10:00"
+      And <event>
+      And "HB-01" is "IN_USE"
+      And the time is "2026-12-14T11:00:00Z"
+      When Bruno records the return of the booking of "HB-01" at "10:00" in condition "OK"
+      Then the return is accepted
+      And "HB-01" is "MAINTENANCE"
+      And the booking of "HB-01" at "14:00" is "CONFIRMED" on "HB-02"
+
+      Examples:
+        | event                                                                    |
+        | Sofia opened a ticket for "HB-01" at "2026-12-14T10:30:00Z"              |
+        | the telemetry reports "HB-01" locked at "Riverside Hub" with battery 19% |
 
   Rule: A late return that reaches the next booking of the vehicle applies BR23
 

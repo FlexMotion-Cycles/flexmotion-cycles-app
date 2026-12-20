@@ -35,6 +35,8 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
@@ -42,6 +44,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
@@ -78,6 +82,15 @@ class HubOperationsServiceTest {
     @Mock
     private BookingReallocationService reallocation;
 
+    @Mock
+    private MaintenanceTicketRepository maintenanceTicketRepository;
+
+    @Mock
+    private BatterySwapTaskRepository batterySwapTaskRepository;
+
+    @Mock
+    private VehicleUnavailability unavailability;
+
     private Station riverside;
     private Vehicle handbike;
     private Vehicle wheelchairBike;
@@ -96,7 +109,8 @@ class HubOperationsServiceTest {
 
     private HubOperationsService serviceAt(Instant now, ZoneId zone, Duration noShowWait) {
         return new HubOperationsService(bookingRepository, vehicleRepository, maintenanceTickets,
-                reallocation, new AccessibleBookingProperties(PRICE, zone, noShowWait),
+                reallocation, maintenanceTicketRepository, batterySwapTaskRepository,
+                unavailability, new AccessibleBookingProperties(PRICE, zone, noShowWait),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -384,6 +398,49 @@ class HubOperationsServiceTest {
                 note);
 
         verify(maintenanceTickets).openByStaff("HB-01", "Faulty at the return of booking 7");
+    }
+
+    /** The late-return rule comes first, as for a faulty vehicle. */
+    @Test
+    @Requirement("FM-36")
+    void aVehicleWithATicketOpenedDuringTheUseGoesToMaintenanceAtItsReturn() {
+        AccessibleBooking booking = bookingOutToHarbour();
+        lockReturnsTheVehicle();
+        when(maintenanceTicketRepository.existsByVehicleAndStatus(handbike, TicketStatus.OPEN))
+                .thenReturn(true);
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.COMPLETED);
+        InOrder order = inOrder(reallocation, unavailability);
+        order.verify(reallocation).reallocateAfterLateReturn(booking);
+        order.verify(unavailability).moveToMaintenance(handbike);
+        verify(maintenanceTickets, never()).openByStaff(anyString(), anyString());
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aVehicleWithABatterySwapTaskOpenedDuringTheUseGoesToMaintenanceAtItsReturn() {
+        bookingOutToHarbour();
+        lockReturnsTheVehicle();
+        when(batterySwapTaskRepository.existsByVehicleAndStatus(handbike, TaskStatus.OPEN))
+                .thenReturn(true);
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null);
+
+        verify(unavailability).moveToMaintenance(handbike);
+    }
+
+    @Test
+    @Requirement("FM-36")
+    void aVehicleWithNothingOpenStaysInServiceAtItsReturn() {
+        bookingOutToHarbour();
+        lockReturnsTheVehicle();
+
+        serviceAt(NINE, VALE_CLARO).recordReturn(BRUNO, BOOKING_ID, ReturnCondition.OK, null);
+
+        assertThat(handbike.getState()).isEqualTo(VehicleState.AVAILABLE);
+        verify(unavailability, never()).moveToMaintenance(any());
     }
 
     @Test

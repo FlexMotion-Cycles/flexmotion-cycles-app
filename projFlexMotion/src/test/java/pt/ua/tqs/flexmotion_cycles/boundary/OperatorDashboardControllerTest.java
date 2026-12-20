@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.SecurityConfig;
+import pt.ua.tqs.flexmotion_cycles.domain.BatterySwapTask;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
@@ -75,7 +76,7 @@ class OperatorDashboardControllerTest {
         dashboardReturns(new OperatorDashboard(NOW, counts(VehicleStatus.AVAILABLE, 1L),
                 List.of(new StationOccupancy(central, counts(VehicleStatus.AVAILABLE, 1L))),
                 List.of(new FleetVehicle(ebike, 19, true)),
-                List.of(new OpenTicketSummary(ticket, true))));
+                List.of(new OpenTicketSummary(ticket, true)), List.of()));
 
         mockMvc.perform(get(DASHBOARD_URL))
                 .andExpect(status().isOk())
@@ -104,7 +105,32 @@ class OperatorDashboardControllerTest {
                 .andExpect(jsonPath("$.openTickets[0].openedAt").value("2026-12-05T16:25:00Z"))
                 .andExpect(jsonPath("$.openTickets[0].deadline").value("2026-12-07T16:25:00Z"))
                 .andExpect(jsonPath("$.openTickets[0].technician").value(nullValue()))
-                .andExpect(jsonPath("$.openTickets[0].slaAlert").value(true));
+                .andExpect(jsonPath("$.openTickets[0].slaAlert").value(true))
+                .andExpect(jsonPath("$.openSwapTasks").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = "sofia", roles = "OPERATOR")
+    @Requirement("FM-23")
+    void openBatterySwapTasksShowWhereTheVehicleIs() throws Exception {
+        Vehicle docked = new Vehicle("EB-01", VehicleType.E_BIKE, 19, station());
+        Vehicle riding = new Vehicle("EB-02", VehicleType.E_BIKE, 18, station());
+        riding.startUse();
+        dashboardReturns(new OperatorDashboard(NOW, counts(VehicleStatus.IN_USE, 1L),
+                List.of(), List.of(), List.of(),
+                List.of(swapTask(7L, docked, OPENED_AT), swapTask(8L, riding, NOW))));
+
+        mockMvc.perform(get(DASHBOARD_URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openSwapTasks[0].id").value(7))
+                .andExpect(jsonPath("$.openSwapTasks[0].vehicleCode").value("EB-01"))
+                .andExpect(jsonPath("$.openSwapTasks[0].vehicleStatus").value("AVAILABLE"))
+                .andExpect(jsonPath("$.openSwapTasks[0].station").value("Central Station"))
+                .andExpect(jsonPath("$.openSwapTasks[0].batteryLevel").value(19))
+                .andExpect(jsonPath("$.openSwapTasks[0].createdAt")
+                        .value("2026-12-05T16:25:00Z"))
+                .andExpect(jsonPath("$.openSwapTasks[1].vehicleStatus").value("IN_USE"))
+                .andExpect(jsonPath("$.openSwapTasks[1].station").value(nullValue()));
     }
 
     @Test
@@ -114,7 +140,8 @@ class OperatorDashboardControllerTest {
         Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, station());
         ebike.startUse();
         dashboardReturns(new OperatorDashboard(NOW, counts(VehicleStatus.IN_USE, 1L),
-                List.of(), List.of(new FleetVehicle(ebike, null, false)), List.of()));
+                List.of(), List.of(new FleetVehicle(ebike, null, false)), List.of(),
+                List.of()));
 
         mockMvc.perform(get(DASHBOARD_URL))
                 .andExpect(status().isOk())
@@ -135,7 +162,8 @@ class OperatorDashboardControllerTest {
         ticket.assignTo(new User("Carlos", "carlos@valeclaro.test", "hash",
                 LocalDate.of(1990, 1, 1)));
         dashboardReturns(new OperatorDashboard(NOW, counts(VehicleStatus.MAINTENANCE, 1L),
-                List.of(), List.of(), List.of(new OpenTicketSummary(ticket, false))));
+                List.of(), List.of(), List.of(new OpenTicketSummary(ticket, false)),
+                List.of()));
 
         mockMvc.perform(get(DASHBOARD_URL))
                 .andExpect(status().isOk())
@@ -178,6 +206,12 @@ class OperatorDashboardControllerTest {
                 new Station("Central Station", 40.6405, -8.6538, 10, StationType.CONVENTIONAL);
         ReflectionTestUtils.setField(station, "id", 2L);
         return station;
+    }
+
+    private static BatterySwapTask swapTask(long id, Vehicle vehicle, Instant createdAt) {
+        BatterySwapTask task = new BatterySwapTask(vehicle, createdAt);
+        ReflectionTestUtils.setField(task, "id", id);
+        return task;
     }
 
     private static MaintenanceTicket ticket(Vehicle vehicle) {

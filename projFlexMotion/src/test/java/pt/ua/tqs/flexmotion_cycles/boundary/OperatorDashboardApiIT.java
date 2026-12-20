@@ -148,7 +148,12 @@ class OperatorDashboardApiIT {
                 .body("openTickets[0].vehicleCode", equalTo("EB-02"))
                 .body("openTickets[0].origin", equalTo("STAFF"))
                 .body("openTickets[0].technician", nullValue())
-                .body("openTickets[0].slaAlert", equalTo(false));
+                .body("openTickets[0].slaAlert", equalTo(false))
+                .body("openSwapTasks.size()", equalTo(1))
+                .body("openSwapTasks[0].vehicleCode", equalTo("EB-01"))
+                .body("openSwapTasks[0].vehicleStatus", equalTo("MAINTENANCE"))
+                .body("openSwapTasks[0].station", equalTo("Town Hall Square"))
+                .body("openSwapTasks[0].batteryLevel", equalTo(15));
     }
 
     @Test
