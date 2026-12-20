@@ -207,7 +207,26 @@
     color: var(--color-text-muted);
 }
 
-/* ---------- Unlock dialog ---------- */
+.ebike__actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+@media (max-width: 40rem) {
+    .ebike {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .ebike__actions {
+        grid-column: 1 / -1;
+    }
+
+    .ebike__actions .btn {
+        flex: 1;
+    }
+}
+
+/* ---------- Unlock or reserve dialog ---------- */
 .stations-dialog__details {
     margin-top: var(--space-2);
     font-weight: 600;

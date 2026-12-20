@@ -95,6 +95,22 @@
     margin-top: var(--space-4);
 }
 
+.dashboard-active__report {
+    margin-top: var(--space-4);
+}
+
+/* ---------- Damage report dialog (US-20) ---------- */
+.dashboard-dialog__text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.dashboard-dialog__description {
+    padding-block: var(--space-3);
+    resize: vertical;
+}
+
 /* ---------- Past trips and reservations: tables scroll sideways on small screens ---------- */
 .dashboard-table {
     overflow-x: auto;
@@ -135,6 +151,13 @@
 /* BR23: a booking or reservation that was moved or cancelled stands out; its note says why. */
 .dashboard-table__table tr.is-changed td:first-child {
     box-shadow: inset 4px 0 0 var(--color-warning);
+}
+
+/* Unlock a held e-bike or report damage, under the text of its cell. */
+.dashboard-row-action {
+    display: flex;
+    width: fit-content;
+    margin-top: var(--space-2);
 }
 
 .dashboard-note {
