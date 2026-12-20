@@ -45,6 +45,7 @@ public class OperatorDashboardSteps {
     private static final String UNUSED_PASSWORD_HASH = "not-a-password-hash";
     private static final LocalDate ADULT_BIRTH_DATE = LocalDate.of(1990, 6, 1);
     private static final double COORDINATE_TOLERANCE = 1e-9;
+    private static final GeoPoint DOCK = new GeoPoint(40.6405, -8.6538);
 
     /** JSON paths of the dashboard entry named by the step (station name or vehicle code). */
     private static final String STATION = "stations.find { it.name == '%s' }";
@@ -95,7 +96,20 @@ public class OperatorDashboardSteps {
                 new GeoPoint(latitude, longitude), true, null));
     }
 
-    @Given("Sofia opened a ticket for {string} at {string}")
+    /** The vehicle reports from its dock at this time, which is when the task opens (BR15). */
+    @Given("the battery of {string} drops to {int}% at {string}")
+    public void theBatteryDropsTo(String code, int battery, String at) {
+        clock.setInstant(Instant.parse(at));
+        telemetry.reportReading(new TelemetryReading(code, Instant.parse(at), battery,
+                DOCK, true, null));
+    }
+
+    @Given("Sofia recorded the battery swap of {string}")
+    public void sofiaRecordedTheBatterySwap(String code) {
+        as(sofiaToken).when().post("/api/vehicles/{code}/battery-swap", code)
+                .then().statusCode(HttpStatus.OK.value());
+    }
+
     public void sofiaOpenedATicket(String code, String openedAt) {
         clock.setInstant(Instant.parse(openedAt));
         openTicketFor(code);
@@ -163,7 +177,11 @@ public class OperatorDashboardSteps {
         dashboard().body("openTickets.vehicleCode", contains(first, second));
     }
 
-    @Then("the ticket for {string} has an SLA alert")
+    @Then("the open battery-swap tasks are {string}, {string} in this order")
+    public void theOpenBatterySwapTasksAre(String first, String second) {
+        dashboard().body("openSwapTasks.vehicleCode", contains(first, second));
+    }
+
     public void theTicketHasAnSlaAlert(String code) {
         dashboard().body(TICKET + ".slaAlert", withArgs(code), equalTo(true));
     }

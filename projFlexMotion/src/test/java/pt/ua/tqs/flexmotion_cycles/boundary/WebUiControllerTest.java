@@ -266,6 +266,8 @@ class WebUiControllerTest {
                 .andExpect(view().name("operator"))
                 .andExpect(content().string(containsString("Operator dashboard")))
                 .andExpect(content().string(containsString("data-sla-alert")))
+                .andExpect(content().string(containsString(
+                        "<h2 id=\"swaps-title\">Battery-swap tasks</h2>")))
                 .andExpect(content().string(containsString("href=\"/css/pages/operator.css\"")))
                 .andExpect(content().string(containsString(
                         "<script type=\"module\" src=\"/js/pages/operator.js\">")));

@@ -14,15 +14,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleStatus;
 
-/** US-05: fleet status and open maintenance tickets for the operations manager. */
+/** US-05: fleet status, open tickets and battery-swap tasks for the operations manager. */
 @Service
 public class OperatorDashboardService {
 
@@ -36,21 +38,24 @@ public class OperatorDashboardService {
     private final VehicleRepository vehicleRepository;
     private final StationRepository stationRepository;
     private final MaintenanceTicketRepository maintenanceTicketRepository;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
     private final MaintenanceProperties maintenanceProperties;
     private final Clock clock;
 
     public OperatorDashboardService(VehicleRepository vehicleRepository,
             StationRepository stationRepository,
             MaintenanceTicketRepository maintenanceTicketRepository,
+            BatterySwapTaskRepository batterySwapTaskRepository,
             MaintenanceProperties maintenanceProperties, Clock clock) {
         this.vehicleRepository = vehicleRepository;
         this.stationRepository = stationRepository;
         this.maintenanceTicketRepository = maintenanceTicketRepository;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
         this.maintenanceProperties = maintenanceProperties;
         this.clock = clock;
     }
 
-    /** One snapshot of the fleet and the open tickets, read in a single transaction. */
+    /** One snapshot of the fleet, the open tickets and the open tasks, in one transaction. */
     @Transactional(readOnly = true)
     public OperatorDashboard dashboard() {
         Instant now = clock.instant();
@@ -74,7 +79,8 @@ public class OperatorDashboardService {
         return new OperatorDashboard(now,
                 countByState(fleet, EnumSet.allOf(VehicleStatus.class)), stations,
                 fleet.stream().map(OperatorDashboardService::fleetVehicleOf).toList(),
-                openTickets);
+                openTickets,
+                batterySwapTaskRepository.findByStatusOrderByCreatedAtAscIdAsc(TaskStatus.OPEN));
     }
 
     /**

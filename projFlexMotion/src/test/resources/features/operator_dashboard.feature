@@ -43,6 +43,19 @@ Feature: Operator dashboard
       And a closed ticket for "EB-03"
       When Sofia opens the operator dashboard
       Then the open tickets are "EB-02", "EB-01" in this order
+      
+  Rule: Open battery-swap tasks are shown, the oldest first
+
+    Scenario: The vehicle waiting the longest comes first and recorded swaps are not shown
+      Given an available "E_BIKE" "EB-01" at "Central Station" with battery 80%
+      And an available "E_BIKE" "EB-02" at "Central Station" with battery 80%
+      And an available "E_BIKE" "EB-03" at "Central Station" with battery 80%
+      And the battery of "EB-02" drops to 19% at "2026-12-07T08:00:00Z"
+      And the battery of "EB-01" drops to 15% at "2026-12-07T09:00:00Z"
+      And the battery of "EB-03" drops to 10% at "2026-12-07T07:00:00Z"
+      And Sofia recorded the battery swap of "EB-03"
+      When Sofia opens the operator dashboard
+      Then the open battery-swap tasks are "EB-02", "EB-01" in this order
 
   Rule: A ticket without a technician raises an alert 8 hours before its deadline (BR24)
 

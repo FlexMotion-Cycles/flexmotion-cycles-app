@@ -21,13 +21,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.MaintenanceProperties;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
+import pt.ua.tqs.flexmotion_cycles.domain.BatterySwapTask;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.StationType;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.TelemetryReading;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketOrigin;
 import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
@@ -56,6 +59,10 @@ class OperatorDashboardServiceTest {
 
     @Mock
     private MaintenanceTicketRepository maintenanceTicketRepository;
+
+    @Mock
+    private BatterySwapTaskRepository batterySwapTaskRepository;
+
 
     private Station townHall;
     private Station central;
@@ -197,9 +204,22 @@ class OperatorDashboardServiceTest {
                 .extracting(OpenTicketSummary::slaAlert).isEqualTo(false);
     }
 
+    @Test
+    @Requirement("FM-23")
+    void listsTheOpenBatterySwapTasksTheOldestFirst() {
+        BatterySwapTask oldest = new BatterySwapTask(
+                vehicle("EB-02", central, VehicleState.MAINTENANCE), OPENED_AT);
+        BatterySwapTask newest = new BatterySwapTask(inUse("EB-01", townHall), NOW);
+        when(batterySwapTaskRepository.findByStatusOrderByCreatedAtAscIdAsc(TaskStatus.OPEN))
+                .thenReturn(List.of(oldest, newest));
+
+        assertThat(serviceAt(NOW).dashboard().openSwapTasks()).containsExactly(oldest, newest);
+    }
+
     private OperatorDashboardService serviceAt(Instant now) {
         return new OperatorDashboardService(vehicleRepository, stationRepository,
-                maintenanceTicketRepository, MAINTENANCE, Clock.fixed(now, ZoneOffset.UTC));
+                maintenanceTicketRepository, batterySwapTaskRepository, MAINTENANCE,
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private void fleet(Vehicle... vehicles) {
