@@ -44,6 +44,12 @@ public class WebUiController {
         return "dashboard";
     }
 
+    /** Payments (US-14, US-15): the linked cards and the payments the user still owes. */
+    @GetMapping("/payments")
+    public String payments() {
+        return "payments";
+    }
+
     /** Book an accessible vehicle (US-16): types, hubs with a technician and the booking form. */
     @GetMapping("/accessible")
     public String accessible() {

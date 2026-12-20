@@ -324,14 +324,14 @@ class WebUiControllerTest {
                 .doesNotContainPattern("href=\"/operator\"\\s+aria-current");
     }
 
-        @Test
+    @Test
     @Requirement("FM-20")
     void riderLinksAreMarkedSoThatStaffDoNotSeeThem() throws Exception {
         String home = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        for (String page : List.of("/stations", "/accessible", "/dashboard")) {
+        for (String page : List.of("/stations", "/accessible", "/dashboard", "/payments")) {
             assertThat(home).containsPattern("<li data-rider-only>"
                     + "<a class=\"site-nav__link\"\\s+href=\"" + page + "\"");
         }
@@ -347,6 +347,31 @@ class WebUiControllerTest {
                 .andExpect(content().string(containsString("data-no-show hidden")))
                 .andExpect(content().string(containsString(
                         "the fixed price is not refunded")));
+    }
+
+    @Test
+    @Requirement("FM-32")
+    void paymentsPageIsPublicAndLoadsItsOwnScript() throws Exception {
+        mockMvc.perform(get("/payments"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("payments"))
+                .andExpect(content().string(containsString("<h2 id=\"cards-title\">")))
+                .andExpect(content().string(containsString(
+                        "<script type=\"module\" src=\"/js/pages/payments.js\">")));
+    }
+
+    /** BR2: the card comes from the sandbox's test cards; no card number is asked for. */
+    @Test
+    @Requirement("FM-32")
+    void paymentsPageLinksASandboxTestCard() throws Exception {
+        String html = mockMvc.perform(get("/payments"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-card-form", "for=\"card-token\"", "value=\"pm_card_visa\"")
+                .containsPattern("href=\"/payments\"\\s+aria-current=\"page\"")
+                .doesNotContain("type=\"number\"");
     }
 
     @Test

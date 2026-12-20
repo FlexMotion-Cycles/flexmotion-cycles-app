@@ -73,6 +73,8 @@
                        th:aria-current="${active == 'accessible'} ? 'page'">Accessible vehicles</a></li>
                 <li data-rider-only><a class="site-nav__link" th:href="@{/dashboard}"
                        th:aria-current="${active == 'dashboard'} ? 'page'">My dashboard</a></li>
+                <li data-rider-only><a class="site-nav__link" th:href="@{/payments}"
+                       th:aria-current="${active == 'payments'} ? 'page'">Payments</a></li>
                 <!--/* Shown by js/core/ui.js only to users with this role; the API checks it. */-->
                 <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
                        th:href="@{/operator}"

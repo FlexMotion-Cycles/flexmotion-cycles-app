@@ -703,3 +703,134 @@
     color: var(--fm-mint-strong);
     font-size: var(--text-xs);
 }
+
+/* ---------- Workspace pages (payments and staff pages): sections, forms and tables ---------- */
+.workspace-hero {
+    padding-bottom: var(--space-6);
+}
+
+.workspace {
+    display: grid;
+    gap: var(--space-6);
+    padding-bottom: var(--space-9);
+}
+
+.workspace__content {
+    display: grid;
+    gap: var(--space-7);
+}
+
+.workspace__section {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.workspace-note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.workspace-muted {
+    color: var(--color-text-muted);
+}
+
+.workspace-error {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.workspace-skeleton {
+    height: 7rem;
+    border-radius: var(--radius-lg);
+}
+
+.workspace-empty {
+    margin: 0;
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+/* A form laid out in columns that wrap; its actions take a whole row. */
+.workspace-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+}
+
+.workspace-form__title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--text-md);
+}
+
+.workspace-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    grid-column: 1 / -1;
+}
+
+.workspace-form .alert {
+    grid-column: 1 / -1;
+}
+
+/* Tables scroll sideways on small screens. */
+.data-table {
+    overflow-x: auto;
+}
+
+.data-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+}
+
+.data-table th,
+.data-table td {
+    padding: var(--space-3);
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.data-table th {
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.data-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The monospace font looks larger than the text font at the same size. */
+.data-table .mono {
+    font-size: var(--text-xs);
+}
+
+.data-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A select and its button inside a table cell. */
+.data-table__inline {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.data-table__inline .field__input {
+    width: auto;
+    min-height: 2.5rem;
+}
