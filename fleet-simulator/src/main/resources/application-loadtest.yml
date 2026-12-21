@@ -1,8 +1,9 @@
 # Load tests (FM-793), see load-tests/README.md. Replaces the demo fleet of application.yml
-# (Spring Boot replaces a whole list, it does not merge it) with the e-bikes of the SLO7 slots,
-# LT-0451 to LT-0500. Each one stands exactly where the backend's LoadTestDataSeeder docks it:
-# e-bike n at "LT Station" (n - 1) % 20 + 1, on a grid from (40.6300, -8.6650) with 5 columns
-# and steps of 0.005 degrees, so the platform keeps it at that station.
+# (Spring Boot replaces a whole list, it does not merge it) with the e-bikes of the SLO7 and
+# SLO4 slots, LT-0451 to LT-0650. Each one stands exactly where the backend's
+# LoadTestDataSeeder docks it: e-bike n at "LT Station" (n - 1) % 20 + 1, on a grid from
+# (40.6300, -8.6650) with 5 columns and steps of 0.005 degrees, so the platform keeps it at
+# that station.
 simulator:
   fleet:
     - {code: LT-0451, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}  # LT Station 11
@@ -55,3 +56,153 @@ simulator:
     - {code: LT-0498, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}  # LT Station 18
     - {code: LT-0499, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}  # LT Station 19
     - {code: LT-0500, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}  # LT Station 20
+    - {code: LT-0501, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0502, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0503, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0504, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0505, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0506, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0507, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0508, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0509, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0510, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0511, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0512, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0513, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0514, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0515, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0516, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0517, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0518, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0519, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0520, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0521, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0522, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0523, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0524, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0525, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0526, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0527, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0528, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0529, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0530, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0531, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0532, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0533, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0534, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0535, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0536, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0537, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0538, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0539, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0540, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0541, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0542, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0543, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0544, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0545, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0546, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0547, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0548, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0549, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0550, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0551, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0552, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0553, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0554, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0555, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0556, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0557, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0558, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0559, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0560, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0561, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0562, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0563, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0564, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0565, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0566, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0567, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0568, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0569, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0570, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0571, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0572, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0573, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0574, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0575, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0576, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0577, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0578, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0579, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0580, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0581, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0582, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0583, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0584, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0585, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0586, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0587, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0588, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0589, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0590, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0591, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0592, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0593, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0594, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0595, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0596, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0597, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0598, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0599, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0600, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0601, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0602, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0603, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0604, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0605, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0606, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0607, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0608, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0609, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0610, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0611, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0612, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0613, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0614, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0615, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0616, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0617, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0618, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0619, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0620, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0621, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0622, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0623, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0624, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0625, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0626, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0627, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0628, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0629, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0630, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}
+    - {code: LT-0631, battery-percent: 100, latitude: 40.6400, longitude: -8.6650}
+    - {code: LT-0632, battery-percent: 100, latitude: 40.6400, longitude: -8.6600}
+    - {code: LT-0633, battery-percent: 100, latitude: 40.6400, longitude: -8.6550}
+    - {code: LT-0634, battery-percent: 100, latitude: 40.6400, longitude: -8.6500}
+    - {code: LT-0635, battery-percent: 100, latitude: 40.6400, longitude: -8.6450}
+    - {code: LT-0636, battery-percent: 100, latitude: 40.6450, longitude: -8.6650}
+    - {code: LT-0637, battery-percent: 100, latitude: 40.6450, longitude: -8.6600}
+    - {code: LT-0638, battery-percent: 100, latitude: 40.6450, longitude: -8.6550}
+    - {code: LT-0639, battery-percent: 100, latitude: 40.6450, longitude: -8.6500}
+    - {code: LT-0640, battery-percent: 100, latitude: 40.6450, longitude: -8.6450}
+    - {code: LT-0641, battery-percent: 100, latitude: 40.6300, longitude: -8.6650}
+    - {code: LT-0642, battery-percent: 100, latitude: 40.6300, longitude: -8.6600}
+    - {code: LT-0643, battery-percent: 100, latitude: 40.6300, longitude: -8.6550}
+    - {code: LT-0644, battery-percent: 100, latitude: 40.6300, longitude: -8.6500}
+    - {code: LT-0645, battery-percent: 100, latitude: 40.6300, longitude: -8.6450}
+    - {code: LT-0646, battery-percent: 100, latitude: 40.6350, longitude: -8.6650}
+    - {code: LT-0647, battery-percent: 100, latitude: 40.6350, longitude: -8.6600}
+    - {code: LT-0648, battery-percent: 100, latitude: 40.6350, longitude: -8.6550}
+    - {code: LT-0649, battery-percent: 100, latitude: 40.6350, longitude: -8.6500}
+    - {code: LT-0650, battery-percent: 100, latitude: 40.6350, longitude: -8.6450}

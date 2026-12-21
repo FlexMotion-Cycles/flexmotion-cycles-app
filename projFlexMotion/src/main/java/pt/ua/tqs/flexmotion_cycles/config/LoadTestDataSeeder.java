@@ -21,6 +21,7 @@ import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.PaymentMethod;
+import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -40,6 +41,8 @@ public class LoadTestDataSeeder implements ApplicationRunner {
     static final String VEHICLE_CODE_FORMAT = "LT-%04d";
     static final String RIDER_EMAIL_FORMAT = "rider-%04d@loadtest.flexmotion.test";
     static final String RIDER_NAME_FORMAT = "Load Test Rider %04d";
+    static final String CLIENT_MANAGER_EMAIL = "client-manager@loadtest.flexmotion.test";
+    static final String CLIENT_MANAGER_NAME = "Load Test Client Manager";
 
     static final LocalDate RIDER_BIRTH_DATE = LocalDate.of(1990, 1, 1);
     static final int FULL_BATTERY = 100;
@@ -90,6 +93,7 @@ public class LoadTestDataSeeder implements ApplicationRunner {
         vehicleRepository.saveAll(vehicles(stations));
         String passwordHash = passwordEncoder.encode(properties.password());
         userRepository.saveAll(riders(passwordHash));
+        userRepository.save(clientManager(passwordHash));
         paymentMethodRepository.saveAll(cards());
         log.info("Seeded {} stations and {} riders with one e-bike each for the load tests",
                 properties.stations(), properties.riders());
@@ -146,6 +150,14 @@ public class LoadTestDataSeeder implements ApplicationRunner {
                     return rider;
                 })
                 .toList();
+    }
+
+    private static User clientManager(String passwordHash) {
+        User clientManager = new User(CLIENT_MANAGER_NAME, CLIENT_MANAGER_EMAIL, passwordHash,
+                RIDER_BIRTH_DATE);
+        clientManager.confirmEmail();
+        clientManager.changeRole(Role.CLIENT_MANAGER);
+        return clientManager;
     }
 
     private List<PaymentMethod> cards() {

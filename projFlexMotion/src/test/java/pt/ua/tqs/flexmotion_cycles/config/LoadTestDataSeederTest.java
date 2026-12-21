@@ -22,6 +22,8 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import pt.ua.tqs.flexmotion_cycles.adapters.payment.FakePaymentAdapter;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentMethodRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
@@ -122,6 +124,22 @@ class LoadTestDataSeederTest {
                 .extracting(User::getEmail)
                 .containsExactly(RIDER_EMAILS);
         verify(passwordEncoder).encode(RIDER_CREDENTIAL);
+    }
+
+    @Test
+    @Requirement("FM-1559")
+    void seedsAClientManagerWhoCanReadTheIndicators() {
+        when(passwordEncoder.encode(RIDER_CREDENTIAL)).thenReturn(CREDENTIAL_HASH);
+
+        seeder(SMALL_POOL, FAKE).run(NO_ARGS);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getEmail())
+                .isEqualTo("client-manager@loadtest.flexmotion.test");
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.CLIENT_MANAGER);
+        assertThat(saved.getValue().isEmailVerified()).isTrue();
+        assertThat(saved.getValue().getPasswordHash()).isEqualTo(CREDENTIAL_HASH);
     }
 
     @Test
