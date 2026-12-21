@@ -79,4 +79,10 @@ public class WebUiController {
     public String fleet() {
         return "fleet";
     }
+
+    /** Client back office (US-17, US-23, US-24): indicators, rules of use and support needs. */
+    @GetMapping("/client")
+    public String client() {
+        return "client";
+    }
 }

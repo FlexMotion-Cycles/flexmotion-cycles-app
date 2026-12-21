@@ -24,7 +24,7 @@ const AFTER_LOGIN_PAGE = '/stations';
 /** Pages of each staff role; the first one opens after logging in. */
 const STAFF_PAGES = {
     OPERATOR: ['/operator', '/hub', '/maintenance', '/fleet'],
-    CLIENT_MANAGER: ['/'],
+    CLIENT_MANAGER: ['/client'],
     ADMIN: ['/'],
 };
 

@@ -1,27 +1,27 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.time.Instant;
-import java.util.EnumSet;
-import java.util.Set;
-
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.SecurityConfig;
@@ -101,6 +101,20 @@ class ClientRulesControllerTest {
                         .content("{}"))
                 .andExpect(status().isBadRequest());
         verify(rulesOfUseService, never()).changeMaxTripMinutes(anyInt());
+    }
+
+    /** Until the client manager sets them, a station allows every type of its service. */
+    @Test
+    @Requirement("FM-41")
+    void clientManagerListsTheStationsWithTheirRules() throws Exception {
+        when(rulesOfUseService.stations()).thenReturn(List.of(townHall(15)));
+
+        mockMvc.perform(get("/api/client/stations").with(clientManager()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Town Hall Square"))
+                .andExpect(jsonPath("$[0].type").value("CONVENTIONAL"))
+                .andExpect(jsonPath("$[0].dockCapacity").value(15))
+                .andExpect(jsonPath("$[0].allowedTypes.length()").value(2));
     }
 
     @Test

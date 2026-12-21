@@ -1,26 +1,26 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -66,6 +66,14 @@ class RulesOfUseServiceTest {
                 vehicleRepository, PRICING, Clock.fixed(NOW, ZoneOffset.UTC));
         townHall = Station.conventional("Town Hall Square", new GeoPoint(40.6405, -8.6538), 15,
                 10.0);
+    }
+
+    @Test
+    @Requirement("FM-41")
+    void listsTheStationsByName() {
+        when(stationRepository.findAllByOrderByNameAsc()).thenReturn(List.of(townHall));
+
+        assertThat(service.stations()).containsExactly(townHall);
     }
 
     @ParameterizedTest(name = "{0} min is refused")

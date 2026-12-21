@@ -409,6 +409,36 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-41")
+    void clientPageIsPublicAndHasTheIndicatorsAndRulesOfUse() throws Exception {
+        String html = mockMvc.perform(get("/client"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("client"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-period-form", "for=\"period-from\"", "for=\"period-to\"")
+                .contains("data-trip-form", "for=\"max-trip\"", "min=\"15\"", "max=\"240\"")
+                .contains("data-station-rules", "data-needs", "data-need-form", "for=\"need-name\"")
+                .contains("<script type=\"module\" src=\"/js/pages/client.js\">")
+                .containsPattern("href=\"/client\"\\s+aria-current=\"page\"");
+    }
+
+    /** The link is shown by js/core/ui.js to the client manager only; the API checks it. */
+    @Test
+    @Requirement("FM-41")
+    void clientLinkIsForTheClientManagerOnly() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"CLIENT_MANAGER\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/client\"")
+                .doesNotContainPattern("href=\"/client\"\\s+aria-current");
+    }
+
+    @Test
     @Requirement("FM-32")
     void paymentsPageIsPublicAndLoadsItsOwnScript() throws Exception {
         mockMvc.perform(get("/payments"))

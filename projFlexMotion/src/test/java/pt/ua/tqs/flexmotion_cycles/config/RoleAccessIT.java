@@ -62,6 +62,7 @@ class RoleAccessIT {
         VIEW_ACCESSIBLE_BOOKING(HttpMethod.GET, "/api/accessible-bookings/" + ANY_ID,
                 Role.END_USER),
         VIEW_RULES_OF_USE(HttpMethod.GET, "/api/client/rules-of-use", Role.CLIENT_MANAGER),
+        LIST_STATION_RULES(HttpMethod.GET, "/api/client/stations", Role.CLIENT_MANAGER),
         CHANGE_MAX_TRIP_DURATION(HttpMethod.PUT, "/api/client/rules-of-use",
                 Role.CLIENT_MANAGER),
         CHANGE_STATION_RULES(HttpMethod.PUT, "/api/client/stations/" + ANY_ID + "/rules",
