@@ -200,6 +200,9 @@ public class DemoShowcaseSeeder implements ApplicationRunner {
     private static final LocalTime DONE_SWAP_TASK_OPENS = LocalTime.of(14, 0);
     private static final Duration SWAP_DURATION = Duration.ofHours(2);
 
+    // A vehicle applies only readings later than its last one: the history reads a minute early.
+    private static final Duration HISTORY_READING_LEAD = Duration.ofMinutes(1);
+
     private static final String FAKE_PAYMENT_ADAPTER = "fake";
 
     private static final Logger log = LoggerFactory.getLogger(DemoShowcaseSeeder.class);
@@ -349,8 +352,9 @@ public class DemoShowcaseSeeder implements ApplicationRunner {
 
         List<Vehicle> fleet = new ArrayList<>(conventional);
         fleet.addAll(accessible);
+        Instant readAt = now.minus(HISTORY_READING_LEAD);
         fleet.forEach(vehicle -> report(vehicle, vehicle.getBatteryLevel(),
-                vehicle.getStation().getLocation(), now));
+                vehicle.getStation().getLocation(), readAt));
         log.info("Seeded the demo showcase history: {} stations, {} vehicles, {} riders",
                 stations.size() + hubs.size(), fleet.size(), BACKGROUND_RIDERS);
     }
