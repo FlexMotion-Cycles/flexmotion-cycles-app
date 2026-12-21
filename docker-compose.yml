@@ -21,7 +21,7 @@ services:
       - flexmotion
 
   rabbitmq:
-    image: rabbitmq:4.1-management-alpine
+    image: rabbitmq:4.2-management-alpine
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
@@ -44,7 +44,7 @@ services:
 
   # Fake mail server (US-01): catches every email; its web UI is on MAILPIT_UI_HOST_PORT.
   mailpit:
-    image: axllent/mailpit:v1.34
+    image: axllent/mailpit:v1.35
     restart: unless-stopped
     ports:
       - "${MAILPIT_UI_HOST_PORT}:8025"
