@@ -15,6 +15,10 @@ public interface StationRepository extends JpaRepository<Station, Long> {
 
     List<Station> findAllByOrderByNameAsc();
 
+    /** The stations of this type by name, with their technicians loaded (US-17). */
+    @EntityGraph(attributePaths = "technicians")
+    List<Station> findWithTechniciansByTypeOrderByNameAsc(StationType type);
+
     /** A station with its technicians loaded, to show or change them (US-17). */
     @EntityGraph(attributePaths = "technicians")
     Optional<Station> findWithTechniciansById(Long id);

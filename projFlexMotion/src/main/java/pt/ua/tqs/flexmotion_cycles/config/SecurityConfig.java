@@ -30,7 +30,8 @@ public class SecurityConfig {
 
     /** Web UI pages: public shells, their data comes from the (protected) REST API. */
     private static final String[] PUBLIC_PAGES = {"/", "/login", "/signup", "/confirm-email",
-            "/stations", "/dashboard", "/accessible", "/operator", "/hub"};
+            "/stations", "/dashboard", "/payments", "/accessible", "/operator", "/hub",
+            "/maintenance", "/fleet", "/client", "/admin"};
 
     /** Account endpoints called before having a token. */
     private static final String[] PUBLIC_ACCOUNT_ENDPOINTS =

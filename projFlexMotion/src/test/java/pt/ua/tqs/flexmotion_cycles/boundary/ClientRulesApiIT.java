@@ -1,14 +1,8 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.util.stream.IntStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,9 +11,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
@@ -39,6 +38,8 @@ class ClientRulesApiIT {
 
     private static final String RULES_URL = "/api/client/rules-of-use";
     private static final int DOCKED_VEHICLES = 12;
+    /** Other tests may leave stations: the list is filtered to the one saved here. */
+    private static final String TOWN_HALL = "$[?(@.name == 'Rules IT Town Hall')]";
 
     @Autowired
     private MockMvc mockMvc;
@@ -101,6 +102,18 @@ class ClientRulesApiIT {
         Station saved = stationRepository.findById(townHall.getId()).orElseThrow();
         assertThat(saved.getDockCapacity()).isEqualTo(20);
         assertThat(saved.getAllowedTypes()).containsExactly(VehicleType.E_BIKE);
+    }
+
+    /** The allowed types are read outside the transaction (open-in-view is off). */
+    @Test
+    @Requirement("FM-41")
+    void stationListShowsTheRulesSaved() throws Exception {
+        setStationRules(20).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/client/stations").with(clientManager()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(TOWN_HALL + ".dockCapacity").value(20))
+                .andExpect(jsonPath(TOWN_HALL + ".allowedTypes[0]").value("E_BIKE"));
     }
 
     @Test

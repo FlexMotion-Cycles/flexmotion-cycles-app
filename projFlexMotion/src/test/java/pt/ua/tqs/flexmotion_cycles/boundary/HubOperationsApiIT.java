@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,7 @@ import io.restassured.specification.RequestSpecification;
 import pt.ua.tqs.flexmotion_cycles.TestAccounts;
 import pt.ua.tqs.flexmotion_cycles.TestPassengers;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
+import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
 import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.PaymentRepository;
@@ -69,6 +71,9 @@ class HubOperationsApiIT {
     private static final Duration TICKET_SLA = Duration.ofHours(48);
     private static final String UNUSED_PASSWORD_HASH = "not-a-password-hash";
     private static final LocalDate ADULT_BIRTH_DATE = LocalDate.of(1990, 6, 1);
+    private static final Duration BOOKING_DURATION = Duration.ofHours(1);
+    /** The agenda shows the returns due before the next day starts: end just before it. */
+    private static final Duration BEFORE_MIDNIGHT = Duration.ofSeconds(1);
 
     private final AccessibleBookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
@@ -79,6 +84,7 @@ class HubOperationsApiIT {
     private final StationRepository stationRepository;
     private final SupportNeedRepository supportNeedRepository;
     private final UserRepository userRepository;
+    private final AccessibleBookingProperties bookingProperties;
     private final TokenService tokenService;
     private final TestAccounts accounts;
     private final TransactionTemplate transaction;
@@ -96,7 +102,8 @@ class HubOperationsApiIT {
             MaintenanceTicketRepository maintenanceTicketRepository,
             VehicleRepository vehicleRepository, StationRepository stationRepository,
             SupportNeedRepository supportNeedRepository, UserRepository userRepository,
-            TokenService tokenService, TransactionTemplate transaction, Clock clock,
+            AccessibleBookingProperties bookingProperties, TokenService tokenService,
+            TransactionTemplate transaction, Clock clock,
             @Value("${local.server.port}") int port) {
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
@@ -107,6 +114,7 @@ class HubOperationsApiIT {
         this.stationRepository = stationRepository;
         this.supportNeedRepository = supportNeedRepository;
         this.userRepository = userRepository;
+        this.bookingProperties = bookingProperties;
         this.tokenService = tokenService;
         this.accounts = new TestAccounts(userRepository, tokenService);
         this.transaction = transaction;
@@ -128,13 +136,26 @@ class HubOperationsApiIT {
         bookingId = saveBookingStartingAt(clock.instant().truncatedTo(ChronoUnit.MINUTES));
     }
 
-    /** Rui's one-hour handbike booking from Riverside, saved directly (synthetic data). */
+    /**
+     * Rui's handbike booking from Riverside, saved directly (synthetic data). It lasts an hour
+     * but ends on the day it starts, so late in the evening its return is still on that day's
+     * agenda instead of the next day's.
+     */
     private Long saveBookingStartingAt(Instant startsAt) {
         AccessibleBooking booking = new AccessibleBooking("rui", handbike, riverside, riverside,
-                startsAt, startsAt.plus(Duration.ofHours(1)), new BigDecimal("5.00"),
+                startsAt, endOnTheSameDay(startsAt), new BigDecimal("5.00"),
                 startsAt.minus(Duration.ofDays(1)), TestPassengers.passengerWith(
                         TestPassengers.savedNeedFor(supportNeedRepository, VehicleType.HANDBIKE)));
         return bookingRepository.save(booking).getId();
+    }
+
+    /** One hour after the start, or just before midnight in the bookings' time zone. */
+    private Instant endOnTheSameDay(Instant startsAt) {
+        ZoneId zone = bookingProperties.timeZone();
+        Instant lastMomentOfTheDay = LocalDate.ofInstant(startsAt, zone).plusDays(1)
+                .atStartOfDay(zone).toInstant().minus(BEFORE_MIDNIGHT);
+        Instant oneHourLater = startsAt.plus(BOOKING_DURATION);
+        return oneHourLater.isBefore(lastMomentOfTheDay) ? oneHourLater : lastMomentOfTheDay;
     }
 
     /**

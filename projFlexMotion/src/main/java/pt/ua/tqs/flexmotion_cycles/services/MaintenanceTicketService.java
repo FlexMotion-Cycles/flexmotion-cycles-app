@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Trip;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
@@ -81,6 +83,18 @@ public class MaintenanceTicketService {
                         maintenanceProperties.ticketSla()));
         unavailability.moveToMaintenance(vehicle);
         return ticket;
+    }
+
+    /** The open tickets, the one due first at the top (US-20). */
+    @Transactional(readOnly = true)
+    public List<MaintenanceTicket> openTickets() {
+        return maintenanceTicketRepository.findByStatusOrderByDeadlineAscIdAsc(TicketStatus.OPEN);
+    }
+
+    /** The operators a ticket can be assigned to, by name. */
+    @Transactional(readOnly = true)
+    public List<User> technicians() {
+        return userRepository.findByRoleOrderByNameAscEmailAsc(Role.OPERATOR);
     }
 
     @Transactional

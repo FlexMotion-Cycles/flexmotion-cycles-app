@@ -1,25 +1,26 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.config.SecurityConfig;
@@ -60,6 +61,28 @@ class AdminStationControllerTest {
         User operator = new User(name, email, "hash", LocalDate.of(1994, 3, 2));
         operator.changeRole(Role.OPERATOR);
         return operator;
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void listsTheHubsWithTheirTechniciansByName() throws Exception {
+        Station hub = marginal();
+        hub.addTechnician(operator("Marta Silva", "marta@valeclaro.test"));
+        hub.addTechnician(operator("Bruno Lopes", "bruno@valeclaro.test"));
+        when(stationService.hubsWithTechnicians()).thenReturn(List.of(hub));
+
+        mockMvc.perform(get("/api/admin/hubs").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].stationName").value("Marginal"))
+                .andExpect(jsonPath("$[0].technicians[*].name",
+                        contains("Bruno Lopes", "Marta Silva")));
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void operatorCannotListTheHubs() throws Exception {
+        mockMvc.perform(get("/api/admin/hubs").with(user("sofia").roles("OPERATOR")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

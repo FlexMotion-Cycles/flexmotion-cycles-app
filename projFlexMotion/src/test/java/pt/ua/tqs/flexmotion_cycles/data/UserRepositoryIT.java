@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -108,6 +109,45 @@ class UserRepositoryIT {
 
         assertThat(userRepository.existsByEmail(INES_EMAIL)).isTrue();
         assertThat(userRepository.existsByEmail("nobody@valeclaro.test")).isFalse();
+    }
+
+    /** Other tests may have left accounts: only the ones saved here are checked. */
+    @Test
+    @Requirement("FM-38")
+    void findsTheAccountsOfARoleByName() {
+        List<String> emails = List.of("ze.list@valeclaro.test", "ana.list@valeclaro.test",
+                "carla.list@valeclaro.test");
+        userRepository.save(withRole("Zé", emails.get(0), Role.OPERATOR));
+        userRepository.save(withRole("Ana", emails.get(1), Role.OPERATOR));
+        userRepository.save(withRole("Carla", emails.get(2), Role.END_USER));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.findByRoleOrderByNameAscEmailAsc(Role.OPERATOR))
+                .extracting(User::getEmail)
+                .filteredOn(emails::contains)
+                .containsExactly("ana.list@valeclaro.test", "ze.list@valeclaro.test");
+    }
+
+    @Test
+    @Requirement("FM-20")
+    void findsEveryAccountByName() {
+        List<String> emails = List.of("zara.all@valeclaro.test", "abel.all@valeclaro.test");
+        userRepository.save(withRole("Zara", emails.get(0), Role.CLIENT_MANAGER));
+        userRepository.save(withRole("Abel", emails.get(1), Role.END_USER));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.findAllByOrderByNameAscEmailAsc())
+                .extracting(User::getEmail)
+                .filteredOn(emails::contains)
+                .containsExactly("abel.all@valeclaro.test", "zara.all@valeclaro.test");
+    }
+
+    private static User withRole(String name, String email, Role role) {
+        User user = new User(name, email, "hashed-password", ADULT_BIRTH_DATE);
+        user.changeRole(role);
+        return user;
     }
 
     private static User newUser(String email) {

@@ -1,6 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -22,6 +23,12 @@ public class UserRoleService {
 
     public UserRoleService(UserRepository userRepository) {
         this.userRepository = userRepository;
+    }
+
+    /** Every account by name, for the admin to give or remove staff roles. */
+    @Transactional(readOnly = true)
+    public List<User> users() {
+        return userRepository.findAllByOrderByNameAscEmailAsc();
     }
 
     /**

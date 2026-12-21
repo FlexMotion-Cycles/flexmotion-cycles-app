@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +139,7 @@ class OperatorDashboardApiIT {
                 .body("stations[1].dockedByState.AVAILABLE", equalTo(0))
                 .body("stations[1].dockedByState.MAINTENANCE", equalTo(2))
                 .body("vehicles.code", equalTo(List.of("EB-01", "EB-02", "EB-03")))
+                .body("vehicles[0].id", notNullValue())
                 .body("vehicles[0].station", equalTo("Town Hall Square"))
                 .body("vehicles[0].batteryLevel", equalTo(15))
                 .body("vehicles[0].lowBattery", equalTo(true))

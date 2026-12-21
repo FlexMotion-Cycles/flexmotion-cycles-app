@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -146,6 +147,28 @@ class MaintenanceTicketServiceTest {
 
         assertThat(ticket.getOrigin()).isEqualTo(TicketOrigin.STAFF);
         assertThat(vehicle.getState()).isEqualTo(VehicleState.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("FM-38")
+    void listsTheOpenTicketsDueFirst() {
+        MaintenanceTicket dueFirst = MaintenanceTicket.forStaff(vehicle, DESCRIPTION,
+                STARTED_AT, Duration.ofHours(48));
+        when(maintenanceTicketRepository.findByStatusOrderByDeadlineAscIdAsc(TicketStatus.OPEN))
+                .thenReturn(List.of(dueFirst));
+
+        assertThat(serviceAt(STARTED_AT).openTickets()).containsExactly(dueFirst);
+    }
+
+    /** Only operators can be assigned a ticket, so only they are offered. */
+    @Test
+    @Requirement("FM-38")
+    void offersTheOperatorsAsTechnicians() {
+        User bruno = user("bruno@flexmotion.test", Role.OPERATOR);
+        when(userRepository.findByRoleOrderByNameAscEmailAsc(Role.OPERATOR))
+                .thenReturn(List.of(bruno));
+
+        assertThat(serviceAt(STARTED_AT).technicians()).containsExactly(bruno);
     }
 
     @Test
