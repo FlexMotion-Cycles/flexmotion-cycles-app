@@ -60,12 +60,16 @@ abstract class PageE2ESupport {
         }
     }
 
+    /** Opens the path with nobody logged in, as a visitor arrives. */
+    protected void openAnonymously(int port, String path) {
+        newContext(port);
+        page = context.newPage();
+        page.navigate(path);
+    }
+
     /** Opens the path with the user logged in: the token is stored as the login page does. */
     protected void openAs(int port, User user, AccessToken token, String path) {
-        context = browser.newContext(new Browser.NewContextOptions()
-                .setBaseURL("http://localhost:" + port)
-                .setReducedMotion(ReducedMotion.REDUCE));
-        context.route(CDN, Route::abort);
+        newContext(port);
         String session = """
                 {"token":"%s","expiresAt":"%s","user":{"name":"%s","email":"%s","role":"%s"}}"""
                 .formatted(token.value(), token.expiresAt(), user.getName(), user.getEmail(),
@@ -74,6 +78,13 @@ abstract class PageE2ESupport {
                 "window.sessionStorage.setItem('%s', '%s');".formatted(SESSION_KEY, session));
         page = context.newPage();
         page.navigate(path);
+    }
+
+    private void newContext(int port) {
+        context = browser.newContext(new Browser.NewContextOptions()
+                .setBaseURL("http://localhost:" + port)
+                .setReducedMotion(ReducedMotion.REDUCE));
+        context.route(CDN, Route::abort);
     }
 
     protected void assertNoViolations(String pageName) {

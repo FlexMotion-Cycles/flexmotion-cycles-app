@@ -134,7 +134,8 @@
     background: var(--color-danger-soft);
 }
 
-.operator-tile--warning .operator-tile__value {
+.operator-tile--warning .operator-tile__value,
+.operator-tile--warning .operator-tile__label {
     color: var(--color-danger);
 }
 
