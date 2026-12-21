@@ -73,4 +73,10 @@ public class WebUiController {
     public String maintenance() {
         return "maintenance";
     }
+
+    /** Fleet management (US-03, US-04, US-22): register, change state, swap and remove. */
+    @GetMapping("/fleet")
+    public String fleet() {
+        return "fleet";
+    }
 }

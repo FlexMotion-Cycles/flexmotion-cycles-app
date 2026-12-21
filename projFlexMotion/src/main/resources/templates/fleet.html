@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Fleet management · FlexMotion Cycles</title>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='fleet')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container workspace-hero">
+        <p class="eyebrow" data-animate="enter">Operations</p>
+        <h1 class="page-hero__title" data-animate="enter">Fleet management</h1>
+        <p class="lead" data-animate="enter">Take vehicles out of service and back, record
+            battery swaps and remove vehicles for good. Only valid state changes are
+            accepted.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/fleet.js from the REST API (US-03, US-04, US-22). */-->
+    <div class="container workspace">
+        <div class="alert alert--error workspace-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="workspace__content" data-content>
+            <section class="workspace__section" aria-labelledby="vehicles-title">
+                <div class="workspace__heading">
+                    <h2 id="vehicles-title">Vehicles</h2>
+                    <button type="button" class="btn btn--ghost btn--sm"
+                            data-refresh>Refresh</button>
+                </div>
+                <p class="workspace-note">A vehicle in use or reserved cannot be changed here. A
+                    vehicle in maintenance with an open ticket goes back into service when its
+                    ticket is closed.</p>
+                <div class="data-table" aria-busy="true" data-vehicles>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!--/* US-04: REMOVED is final; the vehicle's bookings are reallocated (BR23). */-->
+    <dialog class="dialog" aria-labelledby="remove-title" aria-describedby="remove-text"
+            data-remove-dialog>
+        <form class="stack" method="dialog" novalidate data-remove-form>
+            <h2 id="remove-title" class="dialog__title">Remove <span class="mono"
+                    data-remove-code></span> for good?</h2>
+            <p id="remove-text">A removed vehicle never comes back into service. Its bookings
+                move to another vehicle of the same type, or are cancelled and refunded.</p>
+            <p class="alert alert--error" role="alert" data-remove-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Keep it</button>
+                <button type="submit" class="btn btn--primary" data-remove-confirm>Remove
+                    vehicle</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/fleet.js}"></script>
+</body>
+</html>

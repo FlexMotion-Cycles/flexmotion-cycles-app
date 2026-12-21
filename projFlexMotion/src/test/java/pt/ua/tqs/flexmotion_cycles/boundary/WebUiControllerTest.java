@@ -379,6 +379,34 @@ class WebUiControllerTest {
     }
 
     @Test
+    @Requirement("FM-22")
+    void fleetPageIsPublicAndAsksBeforeRemovingAVehicle() throws Exception {
+        String html = mockMvc.perform(get("/fleet"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("fleet"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-vehicles", "data-remove-dialog", "for good?")
+                .contains("<script type=\"module\" src=\"/js/pages/fleet.js\">")
+                .containsPattern("href=\"/fleet\"\\s+aria-current=\"page\"");
+    }
+
+    /** The link is shown by js/core/ui.js to operators only; the API checks the role. */
+    @Test
+    @Requirement("FM-22")
+    void fleetLinkIsForOperatorsOnly() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"OPERATOR\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/fleet\"")
+                .doesNotContainPattern("href=\"/fleet\"\\s+aria-current");
+    }
+
+    @Test
     @Requirement("FM-32")
     void paymentsPageIsPublicAndLoadsItsOwnScript() throws Exception {
         mockMvc.perform(get("/payments"))
