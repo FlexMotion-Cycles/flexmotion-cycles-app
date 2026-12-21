@@ -388,6 +388,8 @@ class WebUiControllerTest {
 
         assertThat(html)
                 .contains("data-vehicles", "data-remove-dialog", "for good?")
+                .contains("data-vehicle-form", "for=\"vehicle-code\"", "for=\"vehicle-station\"")
+                .contains("data-station-form", "for=\"station-name\"", "for=\"station-capacity\"")
                 .contains("<script type=\"module\" src=\"/js/pages/fleet.js\">")
                 .containsPattern("href=\"/fleet\"\\s+aria-current=\"page\"");
     }

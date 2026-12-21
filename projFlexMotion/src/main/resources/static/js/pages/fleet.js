@@ -1,5 +1,6 @@
 import { api } from '../core/api.js';
 import { closeDialog, initDialog, openDialog } from '../core/dialog.js';
+import { checkRequired, clearErrorsOnInput } from '../core/forms.js';
 import { toast } from '../core/ui.js';
 import { actionButton, badge, cell, createLoader, element, renderTable, row, submitWith }
     from '../core/workspace.js';
@@ -22,6 +23,7 @@ const VEHICLE_TYPES = {
 };
 /** US-04: only an AVAILABLE or MAINTENANCE vehicle can be removed. */
 const REMOVABLE = ['AVAILABLE', 'MAINTENANCE'];
+const ACCESSIBLE = 'ACCESSIBLE';
 
 const MESSAGES = {
     loadFailed: 'We could not load the fleet.',
@@ -41,6 +43,13 @@ const MESSAGES = {
     remove: 'Remove',
     removed: (code) => `${code} removed.`,
     actionLabel: (action, code) => `${action}: ${code}`,
+    registerFailed: 'We could not register it.',
+    noStations: 'Register a station first',
+    vehicleRegistered: (code, station) => `${code} registered at ${station}.`,
+    stationRegistered: (name) => `Station ${name} registered.`,
+    codeRequired: 'Enter the vehicle code.',
+    nameRequired: 'Enter the station name.',
+    capacityRequired: 'Enter at least 1 dock.',
 };
 
 const content = document.querySelector('[data-content]');
@@ -51,6 +60,14 @@ const removeForm = document.querySelector('[data-remove-form]');
 const removeCode = document.querySelector('[data-remove-code]');
 const removeError = document.querySelector('[data-remove-error]');
 const removeConfirm = document.querySelector('[data-remove-confirm]');
+const vehicleForm = document.querySelector('[data-vehicle-form]');
+const vehicleError = document.querySelector('[data-vehicle-error]');
+const vehicleSubmit = document.querySelector('[data-vehicle-submit]');
+const stationSelect = vehicleForm.elements.stationId;
+const stationForm = document.querySelector('[data-station-form]');
+const stationError = document.querySelector('[data-station-error]');
+const stationSubmit = document.querySelector('[data-station-submit]');
+const hubFields = document.querySelector('[data-hub-fields]');
 
 let removing = null;
 
@@ -118,6 +135,7 @@ async function loadFleet() {
     vehiclesBox.setAttribute('aria-busy', 'true');
     const dashboard = await api.get('/operator/dashboard');
     const swapCodes = new Set(dashboard.openSwapTasks.map((task) => task.vehicleCode));
+    renderStationOptions(dashboard.stations);
     renderTable(vehiclesBox, dashboard.vehicles, {
         empty: MESSAGES.noVehicles,
         caption: MESSAGES.vehiclesCaption,
@@ -155,6 +173,88 @@ function removeVehicle(event) {
             MESSAGES.actionFailed);
 }
 
+/* ---------- Register a vehicle or a station (US-03) ---------- */
+
+/** Keeps the station chosen before a reload, when it still exists. */
+function renderStationOptions(stations) {
+    const chosen = stationSelect.value;
+    stationSelect.replaceChildren(...(stations.length
+        ? stations.map((station) => new Option(station.name, String(station.id), false,
+                String(station.id) === chosen))
+        : [new Option(MESSAGES.noStations, '')]));
+}
+
+/** Returns false, focusing the first invalid field, when a required field is empty. */
+function formIsComplete(form, messages) {
+    const invalid = checkRequired(form, messages);
+    invalid[0]?.focus();
+    return invalid.length === 0;
+}
+
+function registerVehicle(event) {
+    event.preventDefault();
+    if (!formIsComplete(vehicleForm, { code: MESSAGES.codeRequired })) {
+        return;
+    }
+    const station = stationSelect.selectedOptions[0].textContent;
+    submitWith(vehicleSubmit, vehicleError,
+            () => api.post('/vehicles', {
+                code: vehicleForm.elements.code.value.trim(),
+                type: vehicleForm.elements.type.value,
+                stationId: Number(stationSelect.value),
+            }),
+            async (vehicle) => {
+                vehicleForm.elements.code.value = '';
+                toast(MESSAGES.vehicleRegistered(vehicle.code, station), { tone: 'success' });
+                await load();
+            },
+            MESSAGES.registerFailed);
+}
+
+/** Technician hours and step-free access only apply to accessible hubs. */
+function stationRequest() {
+    const fields = stationForm.elements;
+    const hub = fields.type.value === ACCESSIBLE;
+    return {
+        name: fields.name.value.trim(),
+        latitude: Number(fields.latitude.value),
+        longitude: Number(fields.longitude.value),
+        type: fields.type.value,
+        dockCapacity: Number(fields.dockCapacity.value),
+        stepFreeAccess: hub ? fields.stepFreeAccess.checked : null,
+        technicianFrom: hub ? fields.technicianFrom.value || null : null,
+        technicianTo: hub ? fields.technicianTo.value || null : null,
+    };
+}
+
+function registerStation(event) {
+    event.preventDefault();
+    if (!formIsComplete(stationForm, {
+        name: MESSAGES.nameRequired,
+        dockCapacity: MESSAGES.capacityRequired,
+    })) {
+        return;
+    }
+    submitWith(stationSubmit, stationError,
+            () => api.post('/stations', stationRequest()),
+            async (station) => {
+                stationForm.reset();
+                hubFields.hidden = true;
+                toast(MESSAGES.stationRegistered(station.name), { tone: 'success' });
+                await load();
+            },
+            MESSAGES.registerFailed);
+}
+
+clearErrorsOnInput(vehicleForm);
+vehicleForm.addEventListener('submit', registerVehicle);
+clearErrorsOnInput(stationForm);
+stationForm.addEventListener('change', (event) => {
+    if (event.target.name === 'type') {
+        hubFields.hidden = event.target.value !== ACCESSIBLE;
+    }
+});
+stationForm.addEventListener('submit', registerStation);
 initDialog(removeDialog);
 removeForm.addEventListener('submit', removeVehicle);
 refreshButton.addEventListener('click', load);

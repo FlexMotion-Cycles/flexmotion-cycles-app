@@ -854,3 +854,38 @@
     padding-block: var(--space-3);
     resize: vertical;
 }
+
+.workspace-fieldset {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.workspace-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+}
+
+.workspace-check input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--fm-ink);
+}
+
+/* Fields that only apply to one choice of the form, shown together on their own row. */
+.workspace-form__group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-4);
+    align-items: end;
+    grid-column: 1 / -1;
+}
+
+.workspace-form__group[hidden] {
+    display: none;
+}
