@@ -25,7 +25,7 @@ const AFTER_LOGIN_PAGE = '/stations';
 const STAFF_PAGES = {
     OPERATOR: ['/operator', '/hub', '/maintenance', '/fleet'],
     CLIENT_MANAGER: ['/client'],
-    ADMIN: ['/'],
+    ADMIN: ['/admin'],
 };
 
 /** Messages for ?reason= (set by auth.redirectToLogin). Unknown reasons show nothing. */

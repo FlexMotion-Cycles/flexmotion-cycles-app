@@ -1,5 +1,7 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,12 @@ public class StationService {
     public StationService(StationRepository stationRepository, UserRepository userRepository) {
         this.stationRepository = stationRepository;
         this.userRepository = userRepository;
+    }
+
+    /** The accessible hubs by name, each with its technicians (US-17). */
+    @Transactional(readOnly = true)
+    public List<Station> hubsWithTechnicians() {
+        return stationRepository.findWithTechniciansByTypeOrderByNameAsc(StationType.ACCESSIBLE);
     }
 
     /**

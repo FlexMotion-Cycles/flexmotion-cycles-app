@@ -85,4 +85,10 @@ public class WebUiController {
     public String client() {
         return "client";
     }
+
+    /** Platform admin (US-02, US-17): staff roles and the technicians of each hub. */
+    @GetMapping("/admin")
+    public String admin() {
+        return "admin";
+    }
 }

@@ -129,6 +129,21 @@ class UserRepositoryIT {
                 .containsExactly("ana.list@valeclaro.test", "ze.list@valeclaro.test");
     }
 
+    @Test
+    @Requirement("FM-20")
+    void findsEveryAccountByName() {
+        List<String> emails = List.of("zara.all@valeclaro.test", "abel.all@valeclaro.test");
+        userRepository.save(withRole("Zara", emails.get(0), Role.CLIENT_MANAGER));
+        userRepository.save(withRole("Abel", emails.get(1), Role.END_USER));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.findAllByOrderByNameAscEmailAsc())
+                .extracting(User::getEmail)
+                .filteredOn(emails::contains)
+                .containsExactly("abel.all@valeclaro.test", "zara.all@valeclaro.test");
+    }
+
     private static User withRole(String name, String email, Role role) {
         User user = new User(name, email, "hashed-password", ADULT_BIRTH_DATE);
         user.changeRole(role);

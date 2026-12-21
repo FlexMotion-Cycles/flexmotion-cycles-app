@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -167,6 +168,16 @@ class StationServiceTest {
     private static Station marginalHub() {
         return Station.accessible("Marginal", new GeoPoint(40.64, -8.65), 4, true, NINE_AM,
                 SIX_PM);
+    }
+
+    @Test
+    @Requirement("FM-35")
+    void listsTheAccessibleHubsWithTheirTechnicians() {
+        Station hub = marginalHub();
+        when(stationRepository.findWithTechniciansByTypeOrderByNameAsc(StationType.ACCESSIBLE))
+                .thenReturn(List.of(hub));
+
+        assertThat(stationService.hubsWithTechnicians()).containsExactly(hub);
     }
 
     @Test

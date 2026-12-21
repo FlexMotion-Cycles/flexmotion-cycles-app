@@ -91,6 +91,9 @@
                 <li data-requires-role="CLIENT_MANAGER" hidden><a class="site-nav__link"
                        th:href="@{/client}"
                        th:aria-current="${active == 'client'} ? 'page'">Back office</a></li>
+                <li data-requires-role="ADMIN" hidden><a class="site-nav__link"
+                       th:href="@{/admin}"
+                       th:aria-current="${active == 'admin'} ? 'page'">Admin</a></li>
             </ul>
             <div class="account" data-account>
                 <a class="btn btn--ghost btn--sm" th:href="@{/login}" data-account-anonymous>Log in</a>

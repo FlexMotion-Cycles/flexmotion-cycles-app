@@ -75,6 +75,8 @@ class RoleAccessIT {
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
         REMOVE_HUB_TECHNICIAN(HttpMethod.DELETE,
                 "/api/admin/stations/" + ANY_ID + "/technicians/" + ANY_ID, Role.ADMIN),
+        LIST_USERS(HttpMethod.GET, "/api/admin/users", Role.ADMIN),
+        LIST_HUBS(HttpMethod.GET, "/api/admin/hubs", Role.ADMIN),
         LIST_MAINTENANCE_TICKETS(HttpMethod.GET, "/api/maintenance-tickets", Role.OPERATOR),
         LIST_TICKET_TECHNICIANS(HttpMethod.GET, "/api/maintenance-tickets/technicians",
                 Role.OPERATOR),

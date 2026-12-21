@@ -1,7 +1,9 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
 import java.security.Principal;
+import java.util.List;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,6 +24,12 @@ public class AdminUserController {
 
     public AdminUserController(UserRoleService userRoleService) {
         this.userRoleService = userRoleService;
+    }
+
+    /** Every account by name, with its role. */
+    @GetMapping
+    public List<UserResponse> users() {
+        return userRoleService.users().stream().map(UserResponse::from).toList();
     }
 
     /** Gives the user a staff role, or END_USER to remove it. */

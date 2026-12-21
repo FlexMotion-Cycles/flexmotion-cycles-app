@@ -17,4 +17,7 @@ public interface UserRepository extends JpaRepository<User, Long>{
 
     /** The accounts with this role, by name (then email, for equal names). */
     List<User> findByRoleOrderByNameAscEmailAsc(Role role);
+
+    /** Every account, by name (then email, for equal names). */
+    List<User> findAllByOrderByNameAscEmailAsc();
 }

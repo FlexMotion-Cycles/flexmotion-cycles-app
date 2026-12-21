@@ -147,9 +147,10 @@ class WebUiControllerTest {
                 .andExpect(content().string(containsString("href=\"/signup\"")));
     }
 
+    /** /admin is now a page shell; any path that is not a page still needs a login. */
     @Test
     void otherPathsStillRequireAuthentication() throws Exception {
-        mockMvc.perform(get("/admin"))
+        mockMvc.perform(get("/settings"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -436,6 +437,34 @@ class WebUiControllerTest {
                 .containsPattern("<li data-requires-role=\"CLIENT_MANAGER\" hidden>"
                         + "<a class=\"site-nav__link\"\\s+href=\"/client\"")
                 .doesNotContainPattern("href=\"/client\"\\s+aria-current");
+    }
+
+    @Test
+    @Requirement("FM-20")
+    void adminPageIsPublicAndListsTheAccounts() throws Exception {
+        String html = mockMvc.perform(get("/admin"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-accounts", "for=\"account-search\"", "data-hubs")
+                .contains("<script type=\"module\" src=\"/js/pages/admin.js\">")
+                .containsPattern("href=\"/admin\"\\s+aria-current=\"page\"");
+    }
+
+    /** The link is shown by js/core/ui.js to the admin only; the API checks the role. */
+    @Test
+    @Requirement("FM-20")
+    void adminLinkIsForTheAdminOnly() throws Exception {
+        String home = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(home)
+                .containsPattern("<li data-requires-role=\"ADMIN\" hidden>"
+                        + "<a class=\"site-nav__link\"\\s+href=\"/admin\"")
+                .doesNotContainPattern("href=\"/admin\"\\s+aria-current");
     }
 
     @Test

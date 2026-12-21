@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Platform admin · FlexMotion Cycles</title>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='admin')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container workspace-hero">
+        <p class="eyebrow" data-animate="enter">Platform admin</p>
+        <h1 class="page-hero__title" data-animate="enter">Accounts and hubs</h1>
+        <p class="lead" data-animate="enter">Give an account a staff role or take it back, and
+            choose the technicians of each accessible hub. Each role only reaches its own pages
+            and API.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/admin.js from the REST API (US-02, US-17). */-->
+    <div class="container workspace">
+        <div class="alert alert--error workspace-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="workspace__content" data-content>
+            <!--/* US-02: END_USER, OPERATOR or CLIENT_MANAGER; an admin's role is fixed. */-->
+            <section class="workspace__section" aria-labelledby="accounts-title">
+                <div class="workspace__heading">
+                    <h2 id="accounts-title">Accounts</h2>
+                    <div class="field workspace-search">
+                        <label class="field__label" for="account-search">Find an account</label>
+                        <input class="field__input" id="account-search" type="search"
+                               autocomplete="off" aria-describedby="account-search-hint"
+                               data-account-search>
+                        <p class="field__hint" id="account-search-hint">By name or email.</p>
+                    </div>
+                </div>
+                <p class="workspace-note">A new role applies the next time the person logs in.
+                    Riders keep their trips and payments when they become staff.</p>
+                <div class="data-table" aria-busy="true" aria-live="polite" data-accounts>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+
+            <!--/* US-17: only a hub's technicians see the passenger data of its bookings. */-->
+            <section class="workspace__section" aria-labelledby="hubs-title">
+                <h2 id="hubs-title">Hub technicians</h2>
+                <p class="workspace-note">Only operators can be technicians. A hub's
+                    technicians are the only staff who see its passengers' support needs.</p>
+                <div class="data-table" aria-busy="true" data-hubs>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/admin.js}"></script>
+</body>
+</html>
