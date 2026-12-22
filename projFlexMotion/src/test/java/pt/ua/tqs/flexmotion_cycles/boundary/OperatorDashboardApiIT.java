@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +139,7 @@ class OperatorDashboardApiIT {
                 .body("stations[1].dockedByState.AVAILABLE", equalTo(0))
                 .body("stations[1].dockedByState.MAINTENANCE", equalTo(2))
                 .body("vehicles.code", equalTo(List.of("EB-01", "EB-02", "EB-03")))
+                .body("vehicles[0].id", notNullValue())
                 .body("vehicles[0].station", equalTo("Town Hall Square"))
                 .body("vehicles[0].batteryLevel", equalTo(15))
                 .body("vehicles[0].lowBattery", equalTo(true))
@@ -148,7 +150,12 @@ class OperatorDashboardApiIT {
                 .body("openTickets[0].vehicleCode", equalTo("EB-02"))
                 .body("openTickets[0].origin", equalTo("STAFF"))
                 .body("openTickets[0].technician", nullValue())
-                .body("openTickets[0].slaAlert", equalTo(false));
+                .body("openTickets[0].slaAlert", equalTo(false))
+                .body("openSwapTasks.size()", equalTo(1))
+                .body("openSwapTasks[0].vehicleCode", equalTo("EB-01"))
+                .body("openSwapTasks[0].vehicleStatus", equalTo("MAINTENANCE"))
+                .body("openSwapTasks[0].station", equalTo("Town Hall Square"))
+                .body("openSwapTasks[0].batteryLevel", equalTo(15));
     }
 
     @Test

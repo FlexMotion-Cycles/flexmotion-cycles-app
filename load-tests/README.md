@@ -1,8 +1,7 @@
 # Load tests (k6)
 
 k6 load tests of the Service Level Objectives of the Product Specs report (section 4.1),
-Jira task FM-793: SLO1–SLO3 and SLO5–SLO7. SLO4 (telemetry lag) is not a k6 scenario: it is
-verified by a fleet simulator run with the lag measured by the backend. The tests run against
+Jira tasks FM-793 and FM-1559: SLO1–SLO7. The tests run against
 the Docker Compose stack with the fake payment adapter, so they measure the platform and not
 the Stripe sandbox.
 
@@ -11,7 +10,7 @@ the Stripe sandbox.
 1. Make sure `.env` has the `LOADTEST_*` variables of `.env.example`
    (`LOADTEST_UID`/`LOADTEST_GID` must match `id -u` and `id -g`).
 2. Start a **fresh** stack in the `loadtest` profile: the backend seeds the data below and
-   the fleet simulator simulates e-bikes `LT-0451`–`LT-0500` instead of its demo fleet.
+   the fleet simulator simulates e-bikes `LT-0451`–`LT-0650` instead of its demo fleet.
    Reservations and unlocks use up the seeded riders and e-bikes, so every run starts from an
    empty database:
 
@@ -30,14 +29,17 @@ the Stripe sandbox.
 
 ## Run
 
+Keep `SPRING_PROFILES_ACTIVE=loadtest` in the shell: without it, Compose recreates the
+backend with the profile of `.env`.
+
 ```bash
-docker compose --profile loadtest run --rm k6
+SPRING_PROFILES_ACTIVE=loadtest docker compose --profile loadtest run --rm k6
 ```
 
 To run only some scenarios, list their keys:
 
 ```bash
-SCENARIOS=slo3 docker compose --profile loadtest run --rm k6
+SPRING_PROFILES_ACTIVE=loadtest SCENARIOS=slo3 docker compose --profile loadtest run --rm k6
 ```
 
 ## Scenarios
@@ -54,8 +56,8 @@ non-zero code when a threshold fails.
 | `slo2` | SLO2 Unlocking a vehicle is fast | `scenarios/slo2-unlock.js` | 50 VUs × 4 unlocks for immediate use, 1 s think time | p95 of `POST /api/trips` < 500 ms, and every unlock answered 202 |
 | `slo5` | SLO5 No vehicle is reserved twice | `scenarios/slo5-double-reservation.js` | 50 VUs, one reservation each, all for the same e-bike at once | `double_reservation_created` = 1 and `double_reservation_conflicts` = 49 (409); `double_reservation_version_conflicts` shows how many lost the optimistic lock |
 | `slo7` | SLO7 An unlock is confirmed promptly | `scenarios/slo7-unlock-confirmation.js` | 50 VUs, one unlock each at once, then `GET /api/trips/{id}` every 250 ms | p95 of `unlock_confirmation_time` (from `POST /api/trips` until the trip is ACTIVE) < 5 s; every unlock answered 202 and confirmed within 15 s (`unlock_confirmation_timeouts` = 0) |
+| `slo4` | SLO4 Telemetry is processed promptly | `scenarios/slo4-telemetry-lag.js` | 200 simulated e-bikes, one reading each every 5 s (40/s); 1 VU reads the client indicators before and after 60 s | `telemetry_readings_per_second` ≥ 36 and `telemetry_mean_lag_seconds` < 5 (mean of the window); `telemetry_max_lag_seconds` (maximum of the day) is shown only |
 | — | SLO6 The API is reliable | `lib/metrics.js` | every request of the run | `server_errors` (5xx, and timeouts after 10 s) < 1 % |
-| — | SLO4 Telemetry is processed promptly | — | not measured by k6 | fleet simulator run at full fleet size, with the lag measured by the backend (outside FM-793) |
 
 Scenarios that reserve or unlock use up their pool slots, so a second run needs a fresh
 database (see *Before a run*):
@@ -63,9 +65,10 @@ database (see *Before a run*):
 | Scenario | Riders and e-bikes |
 |---|---|
 | `slo1` | slots 1–200: rider *n* reserves e-bike *n* |
-| `slo2` | slots 201–400: rider *n* unlocks e-bike *n*; the trips stay waiting for the lock, as the simulator only knows e-bikes 451–500 |
+| `slo2` | slots 201–400: rider *n* unlocks e-bike *n*; the trips stay waiting for the lock, as the simulator only knows e-bikes 451–650 |
 | `slo5` | riders 401–450 all reserve e-bike 401 |
 | `slo7` | slots 451–500: rider *n* unlocks e-bike *n*; the fleet simulator opens the lock and the trip becomes ACTIVE |
+| `slo4` | slots 451–650 are simulated; 501–650 are used by no other scenario, so their telemetry never conflicts with a reservation or an unlock |
 
 ## Test data (`loadtest` profile)
 
@@ -74,10 +77,11 @@ one e-bike; the scripts derive the same codes:
 
 | Data | Value |
 |---|---|
-| Stations | `LT Station 01`–`LT Station 20`, conventional, 30 docks each |
-| E-bikes | `LT-0001`–`LT-0500`, AVAILABLE, 100 % battery (every 10th is a cargo e-bike) |
-| Riders | `rider-0001@loadtest.flexmotion.test`–`rider-0500@…`, verified email, default sandbox card, password `LOADTEST_PASSWORD` |
-| Simulated e-bikes | `LT-0451`–`LT-0500` (`fleet-simulator/src/main/resources/application-loadtest.yml`), at the coordinates of their stations, so their locks really open |
+| Stations | `LT Station 01`–`LT Station 20`, conventional, 35 docks each |
+| E-bikes | `LT-0001`–`LT-0650`, AVAILABLE, 100 % battery (every 10th is a cargo e-bike) |
+| Riders | `rider-0001@loadtest.flexmotion.test`–`rider-0650@…`, verified email, default sandbox card, password `LOADTEST_PASSWORD` |
+| Client manager | `client-manager@loadtest.flexmotion.test`, password `LOADTEST_PASSWORD` |
+| Simulated e-bikes | `LT-0451`–`LT-0650` (`fleet-simulator/src/main/resources/application-loadtest.yml`), at the coordinates of their stations, so their locks really open |
 
 ## Results
 

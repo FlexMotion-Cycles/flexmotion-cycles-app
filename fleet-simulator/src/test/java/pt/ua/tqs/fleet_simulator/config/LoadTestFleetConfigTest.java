@@ -15,6 +15,8 @@ import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import pt.ua.tqs.fleet_simulator.config.SimulatorProperties.VehicleSeed;
 
 /**
@@ -25,7 +27,7 @@ class LoadTestFleetConfigTest {
 
     private static final String LOADTEST_CONFIG = "application-loadtest.yml";
     private static final int FIRST_SLOT = 451;
-    private static final int LAST_SLOT = 500;
+    private static final int LAST_SLOT = 650;
     private static final int FULL_BATTERY = 100;
 
     private static List<VehicleSeed> fleet;
@@ -41,6 +43,7 @@ class LoadTestFleetConfigTest {
     }
 
     @Test
+    @Requirement("FM-1559")
     void simulatesTheLoadTestEbikesInOrder() {
         assertThat(fleet)
                 .extracting(VehicleSeed::code)
@@ -55,6 +58,7 @@ class LoadTestFleetConfigTest {
     }
 
     @Test
+    @Requirement("FM-1559")
     void ebikesStandAtTheStationsTheSeederDocksThemAt() {
         // The seeder docks e-bike n at station (n - 1) % 20, on a grid of 5 columns.
         assertThat(fleet)
@@ -63,6 +67,8 @@ class LoadTestFleetConfigTest {
                         tuple("LT-0451", 40.6400, -8.6650),
                         tuple("LT-0460", 40.6450, -8.6450),
                         tuple("LT-0461", 40.6300, -8.6650),
-                        tuple("LT-0500", 40.6450, -8.6450));
+                        tuple("LT-0500", 40.6450, -8.6450),
+                        tuple("LT-0501", 40.6300, -8.6650),
+                        tuple("LT-0650", 40.6350, -8.6450));
     }
 }

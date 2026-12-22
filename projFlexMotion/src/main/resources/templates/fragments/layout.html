@@ -67,12 +67,14 @@
             <ul class="site-nav__list">
                 <li><a class="site-nav__link" th:href="@{/}"
                        th:aria-current="${active == 'home'} ? 'page'">Home</a></li>
-                <li><a class="site-nav__link" th:href="@{/stations}"
+                <li data-rider-only><a class="site-nav__link" th:href="@{/stations}"
                        th:aria-current="${active == 'stations'} ? 'page'">Find an e-bike</a></li>
-                <li><a class="site-nav__link" th:href="@{/accessible}"
+                <li data-rider-only><a class="site-nav__link" th:href="@{/accessible}"
                        th:aria-current="${active == 'accessible'} ? 'page'">Accessible vehicles</a></li>
-                <li><a class="site-nav__link" th:href="@{/dashboard}"
+                <li data-rider-only><a class="site-nav__link" th:href="@{/dashboard}"
                        th:aria-current="${active == 'dashboard'} ? 'page'">My dashboard</a></li>
+                <li data-rider-only><a class="site-nav__link" th:href="@{/payments}"
+                       th:aria-current="${active == 'payments'} ? 'page'">Payments</a></li>
                 <!--/* Shown by js/core/ui.js only to users with this role; the API checks it. */-->
                 <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
                        th:href="@{/operator}"
@@ -80,6 +82,18 @@
                 <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
                        th:href="@{/hub}"
                        th:aria-current="${active == 'hub'} ? 'page'">Hub agenda</a></li>
+                <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
+                       th:href="@{/maintenance}"
+                       th:aria-current="${active == 'maintenance'} ? 'page'">Maintenance</a></li>
+                <li data-requires-role="OPERATOR" hidden><a class="site-nav__link"
+                       th:href="@{/fleet}"
+                       th:aria-current="${active == 'fleet'} ? 'page'">Fleet</a></li>
+                <li data-requires-role="CLIENT_MANAGER" hidden><a class="site-nav__link"
+                       th:href="@{/client}"
+                       th:aria-current="${active == 'client'} ? 'page'">Back office</a></li>
+                <li data-requires-role="ADMIN" hidden><a class="site-nav__link"
+                       th:href="@{/admin}"
+                       th:aria-current="${active == 'admin'} ? 'page'">Admin</a></li>
             </ul>
             <div class="account" data-account>
                 <a class="btn btn--ghost btn--sm" th:href="@{/login}" data-account-anonymous>Log in</a>

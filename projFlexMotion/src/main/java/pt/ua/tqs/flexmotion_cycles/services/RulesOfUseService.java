@@ -2,6 +2,7 @@ package pt.ua.tqs.flexmotion_cycles.services;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -47,6 +48,12 @@ public class RulesOfUseService {
         this.vehicleRepository = vehicleRepository;
         this.pricing = pricing;
         this.clock = clock;
+    }
+
+    /** Every station by name, with the rules of use the client manager can change. */
+    @Transactional(readOnly = true)
+    public List<Station> stations() {
+        return stationRepository.findAllByOrderByNameAsc();
     }
 
     /** The rules in force now; the configured maximum until the client manager sets one. */

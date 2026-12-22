@@ -14,11 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pt.ua.tqs.flexmotion_cycles.config.AccessibleBookingProperties;
 import pt.ua.tqs.flexmotion_cycles.data.AccessibleBookingRepository;
+import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.AccessibleBooking;
 import pt.ua.tqs.flexmotion_cycles.domain.BookingStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.ReturnCondition;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
+import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.AccessibleBookingNotFoundException;
@@ -36,17 +40,26 @@ public class HubOperationsService {
     private final VehicleRepository vehicleRepository;
     private final MaintenanceTicketService maintenanceTickets;
     private final BookingReallocationService reallocation;
+    private final MaintenanceTicketRepository maintenanceTicketRepository;
+    private final BatterySwapTaskRepository batterySwapTaskRepository;
+    private final VehicleUnavailability unavailability;
     private final AccessibleBookingProperties properties;
     private final Clock clock;
 
     public HubOperationsService(AccessibleBookingRepository bookingRepository,
             VehicleRepository vehicleRepository, MaintenanceTicketService maintenanceTickets,
-            BookingReallocationService reallocation, AccessibleBookingProperties properties,
+            BookingReallocationService reallocation,
+            MaintenanceTicketRepository maintenanceTicketRepository,
+            BatterySwapTaskRepository batterySwapTaskRepository,
+            VehicleUnavailability unavailability, AccessibleBookingProperties properties,
             Clock clock) {
         this.bookingRepository = bookingRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceTickets = maintenanceTickets;
         this.reallocation = reallocation;
+        this.maintenanceTicketRepository = maintenanceTicketRepository;
+        this.batterySwapTaskRepository = batterySwapTaskRepository;
+        this.unavailability = unavailability;
         this.properties = properties;
         this.clock = clock;
     }
@@ -114,7 +127,7 @@ public class HubOperationsService {
      * AVAILABLE) in the same transaction, with optimistic locking. BR23: a late return moves or
      * cancels the next bookings that should have started while the vehicle was out. A FAULTY
      * vehicle then gets a staff ticket, which moves it to MAINTENANCE and reallocates its later
-     * bookings too.
+     * bookings too. So does a ticket or a battery-swap task opened while it was in use.
      *
      * @param note what the technician found, for the ticket of a faulty vehicle; optional
      */
@@ -135,8 +148,16 @@ public class HubOperationsService {
         reallocation.reallocateAfterLateReturn(booking);
         if (condition == ReturnCondition.FAULTY) {
             maintenanceTickets.openByStaff(vehicle.getCode(), faultDescription(bookingId, note));
+        } else if (needsMaintenance(vehicle)) {
+            unavailability.moveToMaintenance(vehicle);
         }
         return booking;
+    }
+
+    /** Opened while the vehicle was in use: a maintenance ticket or a battery swap (BR15). */
+    private boolean needsMaintenance(Vehicle vehicle) {
+        return maintenanceTicketRepository.existsByVehicleAndStatus(vehicle, TicketStatus.OPEN)
+                || batterySwapTaskRepository.existsByVehicleAndStatus(vehicle, TaskStatus.OPEN);
     }
 
     /**

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Payments · FlexMotion Cycles</title>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='payments')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container workspace-hero">
+        <p class="eyebrow" data-animate="enter">My account</p>
+        <h1 class="page-hero__title" data-animate="enter">Payments</h1>
+        <p class="lead" data-animate="enter">The cards you pay with and any payment you still
+            owe. Reservations and trips need a linked card.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/payments.js from the REST API (US-14, US-15). */-->
+    <div class="container workspace">
+        <div class="alert alert--error workspace-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="workspace__content" data-content>
+            <!--/* BR8: a declined charge stays pending until the user pays it. */-->
+            <section class="workspace__section" aria-labelledby="owed-title">
+                <h2 id="owed-title">Payments you owe</h2>
+                <p class="workspace-note">A charge the sandbox declined stays pending. Until it
+                    is paid, new reservations and trips are refused.</p>
+                <div class="data-table" aria-busy="true" data-pending>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+
+            <section class="workspace__section" aria-labelledby="cards-title">
+                <h2 id="cards-title">Your cards</h2>
+                <p class="workspace-note">Your first card is the default one: deposits and trips
+                    are charged to it.</p>
+                <div class="data-table" aria-busy="true" data-cards>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+
+                <!--/* BR2: the sandbox checks the card; a declined card is not linked. */-->
+                <form class="workspace-form" novalidate data-card-form>
+                    <h3 class="workspace-form__title">Link a card</h3>
+                    <div class="field">
+                        <label class="field__label" for="card-token">Test card</label>
+                        <select class="field__input" id="card-token" name="cardToken"
+                                aria-describedby="card-token-hint">
+                            <option value="pm_card_visa">Visa ending in 4242</option>
+                            <option value="pm_card_chargeDeclined">Visa ending in 0002, declined
+                                by the sandbox</option>
+                        </select>
+                        <p class="field__hint" id="card-token-hint">The payment sandbox uses test
+                            cards: no real card number is asked for or kept.</p>
+                    </div>
+                    <p class="alert alert--error" role="alert" data-card-error hidden></p>
+                    <div class="workspace-form__actions">
+                        <button type="submit" class="btn btn--primary" data-card-submit>Link
+                            card</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/payments.js}"></script>
+</body>
+</html>

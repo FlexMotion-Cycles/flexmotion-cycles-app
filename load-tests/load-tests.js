@@ -8,6 +8,7 @@ import { SERVER_ERRORS_THRESHOLD } from './lib/metrics.js';
 import { slo1 } from './scenarios/slo1-reserve.js';
 import { slo2 } from './scenarios/slo2-unlock.js';
 import { slo3 } from './scenarios/slo3-stations.js';
+import { slo4 } from './scenarios/slo4-telemetry-lag.js';
 import { slo5 } from './scenarios/slo5-double-reservation.js';
 import { slo7 } from './scenarios/slo7-unlock-confirmation.js';
 
@@ -15,15 +16,17 @@ import { slo7 } from './scenarios/slo7-unlock-confirmation.js';
 export { slo1Reserve } from './scenarios/slo1-reserve.js';
 export { slo2Unlock } from './scenarios/slo2-unlock.js';
 export { slo3Stations } from './scenarios/slo3-stations.js';
+export { slo4TelemetryLag } from './scenarios/slo4-telemetry-lag.js';
 export { slo5DoubleReservation } from './scenarios/slo5-double-reservation.js';
 export { slo7UnlockConfirmation } from './scenarios/slo7-unlock-confirmation.js';
 
 /**
  * Every scenario, in the order they run. SLO3 goes first, while the search still sees the
- * whole fleet: the scenarios after it reserve and unlock e-bikes. SLO7 goes last, as its
- * trips start for real and leave their e-bikes in use.
+ * whole fleet: the scenarios after it reserve and unlock e-bikes. SLO7 comes after them, as
+ * its trips start for real and leave their e-bikes in use. SLO4 goes last, so the maximum
+ * telemetry lag it reads covers the whole run.
  */
-const ALL_SCENARIOS = [slo3, slo1, slo2, slo5, slo7];
+const ALL_SCENARIOS = [slo3, slo1, slo2, slo5, slo7, slo4];
 /** Pause between two scenarios, so the backend settles before the next measurement. */
 const PAUSE_BETWEEN_SECONDS = 10;
 /** Logging in hundreds of riders (one BCrypt check each) takes a while. */

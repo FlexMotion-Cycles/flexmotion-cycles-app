@@ -1,25 +1,24 @@
 package pt.ua.tqs.flexmotion_cycles.acceptance;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-
 import pt.ua.tqs.flexmotion_cycles.data.TripRepository;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
@@ -73,10 +72,22 @@ public class MaintenanceTicketSteps {
         tripId = tripRepository.save(trip).getId();
     }
 
+    @When("Inês reports damage on her current trip on {string}")
+    public void inesReportsDamageOnHerCurrentTrip(String code) throws Exception {
+        Trip trip = tripRepository.findByVehicleCodeAndStatus(code, TripStatus.ACTIVE)
+                .orElseThrow();
+        tripId = trip.getId();
+        reportDamageAs(trip.getUsername());
+    }
+
     @When("Inês reports damage on that trip")
     public void inesReportsDamage() throws Exception {
+        reportDamageAs(INES);
+    }
+
+    private void reportDamageAs(String username) throws Exception {
         response = mockMvc.perform(post("/api/trips/{tripId}/damage-reports", tripId)
-                .with(user(INES).roles(Role.END_USER.name()))
+                .with(user(username).roles(Role.END_USER.name()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"description\": \"" + DESCRIPTION + "\"}"));
     }

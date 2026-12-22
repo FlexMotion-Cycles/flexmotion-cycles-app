@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common}"/>
+    <title>Client back office · FlexMotion Cycles</title>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: site-header(active='client')}"/>
+
+<main id="main" tabindex="-1">
+    <section class="page-hero container workspace-hero">
+        <p class="eyebrow" data-animate="enter">Vale Claro municipality</p>
+        <h1 class="page-hero__title" data-animate="enter">Client back office</h1>
+        <p class="lead" data-animate="enter">Follow the contract indicators and set the rules of
+            use: the longest trip allowed, what each station takes and the support needs riders
+            can book accessible vehicles for.</p>
+    </section>
+
+    <!--/* Filled in by js/pages/client.js from the REST API (US-17, US-23, US-24). */-->
+    <div class="container workspace">
+        <div class="alert alert--error workspace-error" role="alert" data-load-error hidden>
+            <span data-load-error-text></span>
+            <button type="button" class="btn btn--ghost btn--sm" data-retry>Try again</button>
+        </div>
+
+        <div class="workspace__content" data-content>
+            <!--/* US-24: business and technical indicators of the contract, by period. */-->
+            <section class="workspace__section" aria-labelledby="indicators-title">
+                <h2 id="indicators-title">Contract indicators</h2>
+                <form class="workspace-form" novalidate data-period-form>
+                    <div class="field">
+                        <label class="field__label" for="period-from">From</label>
+                        <input class="field__input" id="period-from" name="from" type="date"
+                               required>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="period-to">To</label>
+                        <input class="field__input" id="period-to" name="to" type="date"
+                               required>
+                    </div>
+                    <p class="alert alert--error" role="alert" data-period-error hidden></p>
+                    <div class="workspace-form__actions">
+                        <button type="submit" class="btn btn--primary" data-period-submit>Show
+                            indicators</button>
+                    </div>
+                </form>
+                <h3 class="workspace__subtitle">Service</h3>
+                <ul class="workspace-tiles" aria-busy="true" aria-live="polite" data-business>
+                    <li class="skeleton workspace-skeleton"></li>
+                </ul>
+                <h3 class="workspace__subtitle">Platform</h3>
+                <ul class="workspace-tiles" aria-busy="true" aria-live="polite" data-technical>
+                    <li class="skeleton workspace-skeleton"></li>
+                </ul>
+            </section>
+
+            <!--/* US-23 (BR18): 15 to 240 minutes, for trips started from now on. */-->
+            <section class="workspace__section" aria-labelledby="trip-title">
+                <h2 id="trip-title">Longest trip</h2>
+                <p class="workspace-note" data-rules-notice></p>
+                <form class="workspace-form" novalidate data-trip-form>
+                    <div class="field">
+                        <label class="field__label" for="max-trip">Maximum trip duration
+                            (minutes)</label>
+                        <input class="field__input" id="max-trip" name="maxTripMinutes"
+                               type="number" min="15" max="240" step="1" required
+                               aria-describedby="max-trip-hint max-trip-error">
+                        <p class="field__hint" id="max-trip-hint" data-trip-since>From 15 to
+                            240 minutes.</p>
+                        <p class="field__error" id="max-trip-error" hidden></p>
+                    </div>
+                    <p class="alert alert--error" role="alert" data-trip-error hidden></p>
+                    <div class="workspace-form__actions">
+                        <button type="submit" class="btn btn--primary" data-trip-submit>Save
+                            duration</button>
+                    </div>
+                </form>
+            </section>
+
+            <!--/* US-23 (BR18, BR19): docks and the vehicle types of the station's service. */-->
+            <section class="workspace__section" aria-labelledby="station-rules-title">
+                <h2 id="station-rules-title">Station rules</h2>
+                <p class="workspace-note">The docks cannot be fewer than the vehicles docked
+                    there now. Accessible hubs only take accessible vehicles.</p>
+                <div class="data-table" aria-busy="true" data-station-rules>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+            </section>
+
+            <!--/* US-17 (BR19): each need gives access to one or more accessible types. */-->
+            <section class="workspace__section" aria-labelledby="needs-title">
+                <h2 id="needs-title">Support needs</h2>
+                <p class="workspace-note">A rider booking an accessible vehicle names at least one
+                    need; only the vehicle types of those needs can be booked.</p>
+                <div class="data-table" aria-busy="true" data-needs>
+                    <div class="skeleton workspace-skeleton"></div>
+                </div>
+
+                <form class="workspace-form" novalidate data-need-form>
+                    <h3 class="workspace-form__title">Add a support need</h3>
+                    <div class="field">
+                        <label class="field__label" for="need-name">Name</label>
+                        <input class="field__input" id="need-name" name="name" type="text"
+                               maxlength="100" autocomplete="off" required
+                               aria-describedby="need-name-error">
+                        <p class="field__error" id="need-name-error" hidden></p>
+                    </div>
+                    <fieldset class="workspace-fieldset">
+                        <legend class="field__label">Vehicle types it gives access to</legend>
+                        <label class="workspace-check">
+                            <input type="checkbox" name="eligibleTypes" value="WHEELCHAIR_BIKE">
+                            Wheelchair bike
+                        </label>
+                        <label class="workspace-check">
+                            <input type="checkbox" name="eligibleTypes" value="HANDBIKE">
+                            Handbike
+                        </label>
+                        <label class="workspace-check">
+                            <input type="checkbox" name="eligibleTypes" value="ADAPTED_TRICYCLE">
+                            Adapted tricycle
+                        </label>
+                    </fieldset>
+                    <p class="alert alert--error" role="alert" data-need-error hidden></p>
+                    <div class="workspace-form__actions">
+                        <button type="submit" class="btn btn--primary" data-need-submit>Add
+                            need</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: site-footer}"/>
+<th:block th:replace="~{fragments/layout :: scripts}"/>
+<script type="module" th:src="@{/js/pages/client.js}"></script>
+</body>
+</html>

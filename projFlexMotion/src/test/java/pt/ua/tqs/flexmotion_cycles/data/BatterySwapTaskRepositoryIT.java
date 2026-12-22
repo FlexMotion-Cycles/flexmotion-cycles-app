@@ -1,12 +1,12 @@
 package pt.ua.tqs.flexmotion_cycles.data;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -136,5 +136,29 @@ class BatterySwapTaskRepositoryIT {
         List<BatterySwapTask> found = batterySwapTaskRepository.findOverlapping(start, end);
 
         assertThat(found).extracting(BatterySwapTask::getId).containsExactly(open.getId());
+    }
+
+    @Test
+    @Requirement("FM-23")
+    void findsTheOpenTasksOldestFirstWithTheirVehicleAndStation() {
+        BatterySwapTask newest =
+                entityManager.persist(new BatterySwapTask(vehicle, SWAPPED_AT));
+        BatterySwapTask oldest =
+                entityManager.persist(new BatterySwapTask(otherVehicle, CREATED_AT));
+        BatterySwapTask done = new BatterySwapTask(vehicle, CREATED_AT);
+        done.complete(bruno, SWAPPED_AT);
+        entityManager.persist(done);
+        entityManager.flush();
+        entityManager.clear();
+
+        List<BatterySwapTask> open =
+                batterySwapTaskRepository.findByStatusOrderByCreatedAtAscIdAsc(TaskStatus.OPEN);
+
+        assertThat(open).extracting(BatterySwapTask::getId)
+                .containsExactly(oldest.getId(), newest.getId());
+        assertThat(open).allSatisfy(task -> {
+            assertThat(Hibernate.isInitialized(task.getVehicle())).isTrue();
+            assertThat(Hibernate.isInitialized(task.getVehicle().getStation())).isTrue();
+        });
     }
 }

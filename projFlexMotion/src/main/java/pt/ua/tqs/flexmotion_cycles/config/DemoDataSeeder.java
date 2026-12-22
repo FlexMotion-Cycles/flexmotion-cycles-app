@@ -11,6 +11,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,8 @@ import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
 
 @Component
 @Profile(DemoProperties.PROFILE)
+// First, so the showcase data (DemoShowcaseSeeder) finds the demo accounts and hub.
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class DemoDataSeeder implements ApplicationRunner {
 
     static final String ADMIN_EMAIL = "admin@demo.flexmotion.test";

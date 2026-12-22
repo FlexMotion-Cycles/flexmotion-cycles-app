@@ -70,8 +70,37 @@
                 <div><dt>Running cost</dt><dd class="dashboard-active__cost" data-field="cost"></dd></div>
             </dl>
             <p class="alert alert--error dashboard-active__fine" data-field="fine" hidden></p>
+            <button type="button" class="btn btn--ghost btn--sm dashboard-active__report"
+                    data-report hidden>Report damage</button>
         </article>
     </template>
+
+    <!--/* US-20: a damage report opens a maintenance ticket (BR12). */-->
+    <dialog class="dialog" aria-labelledby="damage-title" aria-describedby="damage-text"
+            data-damage-dialog>
+        <form class="stack" method="dialog" novalidate data-damage-form>
+            <h2 id="damage-title" class="dialog__title">Report damage on <span class="mono"
+                    data-damage-code></span></h2>
+            <p id="damage-text" class="dashboard-dialog__text">You can report damage up to 5
+                minutes after unlocking or ending the trip. The e-bike goes to the workshop.</p>
+            <div class="field">
+                <label class="field__label" for="damage-description">What is damaged?</label>
+                <textarea class="field__input dashboard-dialog__description"
+                          id="damage-description" name="description" rows="3" maxlength="200"
+                          required
+                          aria-describedby="damage-description-hint damage-description-error"
+                          ></textarea>
+                <p class="field__hint" id="damage-description-hint">Up to 200 characters.</p>
+                <p class="field__error" id="damage-description-error" hidden></p>
+            </div>
+            <p class="alert alert--error" role="alert" data-damage-error hidden></p>
+            <div class="dialog__actions">
+                <button type="button" class="btn btn--ghost" data-dialog-close>Cancel</button>
+                <button type="submit" class="btn btn--primary" data-damage-confirm>Send
+                    report</button>
+            </div>
+        </form>
+    </dialog>
 </main>
 
 <th:block th:replace="~{fragments/layout :: site-footer}"/>

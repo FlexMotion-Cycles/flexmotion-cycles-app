@@ -36,13 +36,37 @@ const MARKER_RADIUS = 14;
 const MAP_MARGIN_DEGREES = 0.002;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+const clockTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
+
 const MESSAGES = {
     loadFailed: 'We could not load the stations.',
     empty: 'There are no stations to show right now.',
-    unlockFailed: 'We could not unlock this e-bike. Please try again.',
-    unlockSent: (code) => `Unlock sent to ${code}. Your trip starts when the lock opens.`,
-    tripStarted: (code) =>
-        `Your trip on ${code} has started. Lock it at an official dock to end it.`,
+};
+
+/** What a rider can do with an e-bike: the dialog texts and the request each one sends. */
+const ACTIONS = {
+    unlock: {
+        label: 'Unlock',
+        loggedOutLabel: 'Log in to unlock',
+        path: '/trips',
+        text: 'Your trip starts when the lock opens. You pay an unlock fee and a rate per minute '
+                + 'until you lock the e-bike at an official dock.',
+        failed: 'We could not unlock this e-bike. Please try again.',
+        success: (trip) => (trip.status === 'ACTIVE'
+            ? `Your trip on ${trip.vehicleCode} has started. Lock it at an official dock to end it.`
+            : `Unlock sent to ${trip.vehicleCode}. Your trip starts when the lock opens.`),
+    },
+    reserve: {
+        label: 'Reserve',
+        loggedOutLabel: 'Log in to reserve',
+        path: '/reservations',
+        text: 'The e-bike is held only for you for 15 minutes. You pay a fixed reservation fee, '
+                + 'even if you do not use it.',
+        failed: 'We could not reserve this e-bike. Please try again.',
+        success: (reservation) => `${reservation.vehicleCode} is yours until `
+                + `${clockTime.format(new Date(reservation.expiresAt))}. Unlock it from My `
+                + 'dashboard when you get there.',
+    },
 };
 
 const list = document.querySelector('[data-list]');
@@ -56,17 +80,20 @@ const templates = {
     station: document.querySelector('[data-station-template]'),
     ebike: document.querySelector('[data-ebike-template]'),
 };
-const dialog = document.querySelector('[data-unlock-dialog]');
+const dialog = document.querySelector('[data-ebike-dialog]');
 const dialogParts = {
-    station: dialog.querySelector('[data-unlock-station]'),
-    code: dialog.querySelector('[data-unlock-code]'),
-    details: dialog.querySelector('[data-unlock-details]'),
-    error: dialog.querySelector('[data-unlock-error]'),
-    success: dialog.querySelector('[data-unlock-success]'),
-    successText: dialog.querySelector('[data-unlock-success-text]'),
-    check: dialog.querySelector('[data-unlock-check]'),
-    cancel: dialog.querySelector('[data-unlock-cancel]'),
-    confirm: dialog.querySelector('[data-unlock-confirm]'),
+    station: dialog.querySelector('[data-dialog-station]'),
+    action: dialog.querySelector('[data-dialog-action]'),
+    code: dialog.querySelector('[data-dialog-code]'),
+    details: dialog.querySelector('[data-dialog-details]'),
+    text: dialog.querySelector('[data-dialog-text]'),
+    error: dialog.querySelector('[data-dialog-error]'),
+    success: dialog.querySelector('[data-dialog-success]'),
+    successText: dialog.querySelector('[data-dialog-success-text]'),
+    check: dialog.querySelector('[data-dialog-check]'),
+    cancel: dialog.querySelector('[data-dialog-cancel]'),
+    confirm: dialog.querySelector('[data-dialog-confirm]'),
+    dashboard: dialog.querySelector('[data-dialog-dashboard]'),
 };
 
 const state = { stations: [], type: ALL_TYPES, choice: null, loaded: false };
@@ -120,7 +147,10 @@ function createEbikeRow(ebike) {
     setField(row, 'code', ebike.code);
     setField(row, 'type', typeInfo(ebike.type).label);
     setField(row, 'battery', `${ebike.batteryLevel}%`);
-    row.querySelector('[data-unlock]').setAttribute('aria-label', `Unlock ${ebike.code}`);
+    row.querySelectorAll('[data-action]').forEach((button) => {
+        const { label } = ACTIONS[button.dataset.action];
+        button.setAttribute('aria-label', `${label} ${ebike.code}`);
+    });
     const battery = row.querySelector('[data-battery]');
     battery.style.setProperty('--level', ebike.batteryLevel);
     const band = batteryBand(ebike.batteryLevel);
@@ -320,9 +350,9 @@ function showStationCard(event) {
             { once: true });
 }
 
-/* ---------- Unlock dialog ---------- */
+/* ---------- Unlock or reserve dialog ---------- */
 
-function openUnlock(button) {
+function openAction(button) {
     const code = button.closest('[data-ebike]').dataset.code;
     const station = state.stations
             .find((candidate) => candidate.availableEbikes.some((ebike) => ebike.code === code));
@@ -330,51 +360,54 @@ function openUnlock(button) {
     if (!ebike) {
         return;
     }
-    state.choice = { station, ebike };
+    const action = ACTIONS[button.dataset.action];
+    state.choice = { action, ebike };
     dialogParts.station.textContent = station.name;
+    dialogParts.action.textContent = action.label;
     dialogParts.code.textContent = ebike.code;
+    dialogParts.text.textContent = action.text;
     dialogParts.details.textContent =
             `${typeInfo(ebike.type).label} · battery ${ebike.batteryLevel}%`;
     dialogParts.error.hidden = true;
     dialogParts.success.hidden = true;
     dialogParts.confirm.hidden = false;
-    dialogParts.confirm.textContent = auth.isLoggedIn() ? 'Unlock' : 'Log in to unlock';
+    dialogParts.confirm.textContent = auth.isLoggedIn() ? action.label : action.loggedOutLabel;
+    dialogParts.dashboard.hidden = true;
     dialogParts.cancel.textContent = 'Cancel';
     openDialog(dialog);
 }
 
-function showUnlockSuccess(trip) {
-    dialogParts.successText.textContent = trip.status === 'ACTIVE'
-        ? MESSAGES.tripStarted(trip.vehicleCode)
-        : MESSAGES.unlockSent(trip.vehicleCode);
+function showSuccess(message) {
+    dialogParts.successText.textContent = message;
     dialogParts.success.hidden = false;
     pop(dialogParts.check);
     dialogParts.confirm.hidden = true;
+    dialogParts.dashboard.hidden = false;
     dialogParts.cancel.textContent = 'Done';
     dialogParts.cancel.focus();
 }
 
-async function confirmUnlock() {
+async function confirmAction() {
     if (!auth.isLoggedIn()) {
         auth.redirectToLogin('required');
         return;
     }
-    const { ebike } = state.choice;
+    const { action, ebike } = state.choice;
     dialogParts.error.hidden = true;
     setBusy(dialogParts.confirm, true);
     try {
-        showUnlockSuccess(await api.post('/trips', { vehicleCode: ebike.code }));
+        showSuccess(action.success(await api.post(action.path, { vehicleCode: ebike.code })));
         loadStations({ flip: true });
     } catch (error) {
         if (!(error instanceof ApiError)) {
-            showAlert(dialogParts.error, MESSAGES.unlockFailed);
+            showAlert(dialogParts.error, action.failed);
             return;
         }
         if (error.isUnauthorized) {
             auth.redirectToLogin('expired');
             return;
         }
-        // 409 (already riding, e-bike taken) and 404 carry a message written for the user.
+        // 409 (already riding or reserving, e-bike taken, no card) and 404 explain themselves.
         showAlert(dialogParts.error, error.message);
         shake(dialogParts.error);
         if (error.isConflict || error.isNotFound) {
@@ -397,9 +430,9 @@ chips.forEach((chip) => chip.addEventListener('click', () => {
 }));
 
 list.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-unlock]');
+    const button = event.target.closest('[data-action]');
     if (button) {
-        openUnlock(button);
+        openAction(button);
     }
 });
 
@@ -419,7 +452,7 @@ markerLayer.addEventListener('click', showStationCard);
 
 refreshButton.addEventListener('click', () => loadStations({ flip: true }));
 loadError.querySelector('[data-retry]').addEventListener('click', () => loadStations());
-dialogParts.confirm.addEventListener('click', confirmUnlock);
+dialogParts.confirm.addEventListener('click', confirmAction);
 initDialog(dialog);
 
 loadStations();

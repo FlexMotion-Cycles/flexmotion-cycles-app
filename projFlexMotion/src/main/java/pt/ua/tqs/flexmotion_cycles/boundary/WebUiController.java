@@ -44,6 +44,12 @@ public class WebUiController {
         return "dashboard";
     }
 
+    /** Payments (US-14, US-15): the linked cards and the payments the user still owes. */
+    @GetMapping("/payments")
+    public String payments() {
+        return "payments";
+    }
+
     /** Book an accessible vehicle (US-16): types, hubs with a technician and the booking form. */
     @GetMapping("/accessible")
     public String accessible() {
@@ -60,5 +66,29 @@ public class WebUiController {
     @GetMapping("/hub")
     public String hub() {
         return "hub";
+    }
+
+    /** Maintenance tickets (US-20, US-21): open, assign, close and confirm damage. */
+    @GetMapping("/maintenance")
+    public String maintenance() {
+        return "maintenance";
+    }
+
+    /** Fleet management (US-03, US-04, US-22): register, change state, swap and remove. */
+    @GetMapping("/fleet")
+    public String fleet() {
+        return "fleet";
+    }
+
+    /** Client back office (US-17, US-23, US-24): indicators, rules of use and support needs. */
+    @GetMapping("/client")
+    public String client() {
+        return "client";
+    }
+
+    /** Platform admin (US-02, US-17): staff roles and the technicians of each hub. */
+    @GetMapping("/admin")
+    public String admin() {
+        return "admin";
     }
 }

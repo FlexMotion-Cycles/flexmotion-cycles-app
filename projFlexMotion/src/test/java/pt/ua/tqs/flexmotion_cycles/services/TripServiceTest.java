@@ -585,6 +585,23 @@ class TripServiceTest {
     }
 
     @Test
+    @Requirement("FM-38")
+    void vehicleWithAnOpenTicketMovesToMaintenanceWhenTheTripEnds() {
+        Vehicle ebike = new Vehicle("EB-01", VehicleType.E_BIKE, 80, central);
+        Trip trip = activeTripOn(ebike);
+        conventionalStations(central);
+        when(maintenanceTicketRepository.existsByVehicleAndStatus(ebike, TicketStatus.OPEN))
+                .thenReturn(true);
+
+        service.onLockClosed(new LockClosedEvent("EB-01", CLOSED_AT, CENTRAL_DOCK));
+
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+        assertThat(ebike.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(ebike.getStation()).isSameAs(central);
+        verify(tripPayments).chargeTrip(trip);
+    }
+
+    @Test
     @Requirement("FM-30")
     void lockClosingInTheOverflowZoneOfAFullStationEndsTheTripThere() {
         Station full = Station.conventional("Full", CENTRAL_DOCK, 20, 10.0);
@@ -666,7 +683,7 @@ class TripServiceTest {
                 telemetryPort, new TripCostCalculator(PRICING),
                 Clock.fixed(NOW, ZoneOffset.UTC), depositService, accountService,
                 tripPayments, pendingPayments, rulesOfUse, batterySwapTaskRepository,
-                parkingFines);
+                maintenanceTicketRepository, parkingFines);
     }
 
     /** Inês's reservation of the given vehicle, made five minutes before NOW. */

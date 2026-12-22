@@ -1,26 +1,28 @@
 package pt.ua.tqs.flexmotion_cycles.services;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.AdditionalAnswers.returnsFirstArg;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import java.time.LocalDate;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.data.UserRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.Role;
 import pt.ua.tqs.flexmotion_cycles.domain.User;
@@ -49,6 +51,14 @@ class UserRoleServiceTest {
     @BeforeEach
     void setUp() {
         target = new User("Ines", "ines@valeclaro.test", "hashed-password", ADULT_BIRTH_DATE);
+    }
+
+    @Test
+    @Requirement("FM-20")
+    void listsEveryAccountByName() {
+        when(userRepository.findAllByOrderByNameAscEmailAsc()).thenReturn(List.of(target));
+
+        assertThat(userRoleService.users()).containsExactly(target);
     }
 
     @ParameterizedTest

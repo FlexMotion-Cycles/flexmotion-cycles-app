@@ -21,6 +21,13 @@ import { setBusy } from '../core/ui.js';
 /** Page opened after logging in when the URL has no ?next= page. */
 const AFTER_LOGIN_PAGE = '/stations';
 
+/** Pages of each staff role; the first one opens after logging in. */
+const STAFF_PAGES = {
+    OPERATOR: ['/operator', '/hub', '/maintenance', '/fleet'],
+    CLIENT_MANAGER: ['/client'],
+    ADMIN: ['/admin'],
+};
+
 /** Messages for ?reason= (set by auth.redirectToLogin). Unknown reasons show nothing. */
 const REASON_MESSAGES = {
     required: 'Please log in to continue.',
@@ -84,6 +91,17 @@ function errorMessage(error) {
     return LOGIN_FAILED_MESSAGE;
 }
 
+/** Riders go back to the page they came from; staff only when it is a page of their role. */
+function pageAfterLogin(user) {
+    const staffPages = STAFF_PAGES[user.role];
+    if (!staffPages) {
+        return auth.nextPage(AFTER_LOGIN_PAGE);
+    }
+    const next = auth.nextPage(staffPages[0]);
+    const { pathname } = new URL(next, window.location.origin);
+    return staffPages.includes(pathname) ? next : staffPages[0];
+}
+
 async function logIn(event) {
     event.preventDefault();
     hideAlert(errorAlert);
@@ -95,8 +113,9 @@ async function logIn(event) {
     }
     setBusy(submitButton, true);
     try {
-        await auth.login(form.elements.email.value.trim(), form.elements.password.value);
-        leavePage(auth.nextPage(AFTER_LOGIN_PAGE));
+        const user = await auth.login(form.elements.email.value.trim(),
+                form.elements.password.value);
+        leavePage(pageAfterLogin(user));
     } catch (error) {
         setBusy(submitButton, false);
         showAlert(errorAlert, errorMessage(error));

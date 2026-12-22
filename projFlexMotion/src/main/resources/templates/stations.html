@@ -90,33 +90,39 @@
                 </span>
                 <span data-field="battery"></span>
             </span>
-            <!--/* aria-label "Unlock <code>" is set by stations.js, so every button gets its own
-                   name. */-->
-            <button type="button" class="btn btn--primary btn--sm" data-unlock>Unlock</button>
+            <!--/* aria-label "Reserve <code>" / "Unlock <code>" is set by stations.js, so every
+                   button gets its own name. */-->
+            <div class="ebike__actions">
+                <button type="button" class="btn btn--ghost btn--sm"
+                        data-action="reserve">Reserve</button>
+                <button type="button" class="btn btn--primary btn--sm"
+                        data-action="unlock">Unlock</button>
+            </div>
         </li>
     </template>
 
-    <dialog class="dialog" aria-labelledby="unlock-title" aria-describedby="unlock-text"
-            data-unlock-dialog>
-        <p class="eyebrow" data-unlock-station></p>
-        <h2 id="unlock-title" class="dialog__title">Unlock <span class="mono"
-                data-unlock-code></span></h2>
-        <p class="stations-dialog__details" data-unlock-details></p>
-        <p id="unlock-text" class="stations-dialog__text">Your trip starts when the lock opens. You
-            pay an unlock fee and a rate per minute until you lock the e-bike at an official
-            dock.</p>
-        <p class="alert alert--error" role="alert" data-unlock-error hidden></p>
-        <div class="alert alert--success" role="status" data-unlock-success hidden>
+    <!--/* One dialog for both actions: stations.js fills in the texts (US-09, US-11). */-->
+    <dialog class="dialog" aria-labelledby="ebike-dialog-title"
+            aria-describedby="ebike-dialog-text" data-ebike-dialog>
+        <p class="eyebrow" data-dialog-station></p>
+        <h2 id="ebike-dialog-title" class="dialog__title"><span data-dialog-action></span>
+            <span class="mono" data-dialog-code></span></h2>
+        <p class="stations-dialog__details" data-dialog-details></p>
+        <p id="ebike-dialog-text" class="stations-dialog__text" data-dialog-text></p>
+        <p class="alert alert--error" role="alert" data-dialog-error hidden></p>
+        <div class="alert alert--success" role="status" data-dialog-success hidden>
             <svg class="stations-dialog__check" viewBox="0 0 24 24" aria-hidden="true"
-                 focusable="false" data-unlock-check>
+                 focusable="false" data-dialog-check>
                 <path d="M5 12.5 10 17 19 7"/>
             </svg>
-            <span data-unlock-success-text></span>
+            <span data-dialog-success-text></span>
         </div>
         <div class="dialog__actions">
             <button type="button" class="btn btn--ghost" data-dialog-close
-                    data-unlock-cancel>Cancel</button>
-            <button type="button" class="btn btn--primary" data-unlock-confirm>Unlock</button>
+                    data-dialog-cancel>Cancel</button>
+            <button type="button" class="btn btn--primary" data-dialog-confirm></button>
+            <a class="btn btn--primary" th:href="@{/dashboard}" data-dialog-dashboard
+               hidden>My dashboard</a>
         </div>
     </dialog>
 </main>

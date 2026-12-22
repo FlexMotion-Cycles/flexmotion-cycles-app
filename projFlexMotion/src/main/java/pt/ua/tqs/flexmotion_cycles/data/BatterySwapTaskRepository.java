@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +20,10 @@ public interface BatterySwapTaskRepository extends JpaRepository<BatterySwapTask
     Optional<BatterySwapTask> findByVehicleAndStatus(Vehicle vehicle, TaskStatus status);
 
     long countByVehicleCodeAndStatus(String vehicleCode, TaskStatus status);
+    
+    /** Tasks in the given status, the oldest first, with their vehicle and its station. */
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.station"})
+    List<BatterySwapTask> findByStatusOrderByCreatedAtAscIdAsc(TaskStatus status);
 
     @Query("""
             SELECT t FROM BatterySwapTask t

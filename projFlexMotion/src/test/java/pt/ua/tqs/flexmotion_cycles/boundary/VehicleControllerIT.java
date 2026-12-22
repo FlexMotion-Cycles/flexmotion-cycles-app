@@ -1,5 +1,8 @@
 package pt.ua.tqs.flexmotion_cycles.boundary;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,9 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.TestcontainersConfiguration;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
+import pt.ua.tqs.flexmotion_cycles.domain.MaintenanceTicket;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
@@ -43,13 +48,20 @@ class VehicleControllerIT {
     @Autowired
     private StationRepository stationRepository;
 
+    private static final Duration TICKET_SLA = Duration.ofHours(48);
+
     @Autowired
     private VehicleRepository vehicleRepository;
+
+    @Autowired
+    private MaintenanceTicketRepository maintenanceTicketRepository;
 
     private Station centralSquare;
 
     @BeforeEach
     void setUp() {
+        // Tickets point to vehicles: delete them first.
+        maintenanceTicketRepository.deleteAll();
         vehicleRepository.deleteAll();
         stationRepository.deleteAll();
         centralSquare = stationRepository.save(
@@ -186,6 +198,24 @@ class VehicleControllerIT {
         mockMvc.perform(patch(VEHICLES_URL + "/{id}/activate", vehicle.getId()).with(csrf())).andExpect(status().isConflict());
 
         assertEquals(VehicleState.AVAILABLE, stateInDatabase(vehicle.getId()));
+    }
+
+    @Test
+    @Requirement("FM-22")
+    @WithMockUser(roles = "OPERATOR")
+    @DisplayName("Activating a vehicle with an open ticket returns 409 and it stays in MAINTENANCE")
+    void activateVehicleWithOpenTicketReturnsConflict() throws Exception {
+        Vehicle vehicle = savedVehicleIn(VehicleState.MAINTENANCE);
+        maintenanceTicketRepository.save(MaintenanceTicket.forStaff(vehicle,
+                "Brake lever loose", Instant.now(), TICKET_SLA));
+
+        mockMvc.perform(patch(VEHICLES_URL + "/{id}/activate", vehicle.getId()).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Vehicle " + vehicle.getCode()
+                                + " stays in maintenance until its open ticket is closed"));
+
+        assertEquals(VehicleState.MAINTENANCE, stateInDatabase(vehicle.getId()));
     }
 
     @Test

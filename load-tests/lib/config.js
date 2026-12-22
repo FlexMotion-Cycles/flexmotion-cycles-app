@@ -10,6 +10,8 @@ export const BASE_URL = required('BASE_URL');
 /** Password of every seeded rider (LoadTestDataSeeder, loadtest profile). */
 export const RIDER_PASSWORD = required('LOADTEST_PASSWORD');
 
+export const CLIENT_MANAGER_EMAIL = 'client-manager@loadtest.flexmotion.test';
+
 /** Scenario keys to run, from SCENARIOS="slo1,slo3"; empty runs them all. */
 export const SELECTED_SCENARIOS = (__ENV.SCENARIOS || '')
         .split(',')
