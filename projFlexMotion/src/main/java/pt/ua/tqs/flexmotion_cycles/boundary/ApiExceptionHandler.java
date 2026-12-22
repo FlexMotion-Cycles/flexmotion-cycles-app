@@ -34,6 +34,7 @@ import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaintenanceTicketNotFound
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.MaxTripDurationOutOfRangeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NoOpenBatterySwapTaskException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.NotificationFailedException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.OpenMaintenanceTicketException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PassengerDataForbiddenException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentDeclinedException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.PaymentGatewayException;
@@ -126,7 +127,8 @@ public class ApiExceptionHandler {
             EmailNotVerifiedException.class, PendingPaymentException.class,
             AccessibleBookingRefusedException.class, DockCapacityBelowDockedException.class,
             NoOpenBatterySwapTaskException.class, BatterySwapPendingException.class,
-            DuplicateSupportNeedException.class, HubOperationRefusedException.class})
+            OpenMaintenanceTicketException.class, DuplicateSupportNeedException.class,
+            HubOperationRefusedException.class})
     ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

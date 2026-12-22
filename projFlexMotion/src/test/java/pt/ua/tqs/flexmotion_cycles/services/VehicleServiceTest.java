@@ -25,11 +25,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import pt.ua.tqs.flexmotion_cycles.data.BatterySwapTaskRepository;
+import pt.ua.tqs.flexmotion_cycles.data.MaintenanceTicketRepository;
 import pt.ua.tqs.flexmotion_cycles.data.StationRepository;
 import pt.ua.tqs.flexmotion_cycles.data.VehicleRepository;
 import pt.ua.tqs.flexmotion_cycles.domain.GeoPoint;
 import pt.ua.tqs.flexmotion_cycles.domain.Station;
 import pt.ua.tqs.flexmotion_cycles.domain.TaskStatus;
+import pt.ua.tqs.flexmotion_cycles.domain.TicketStatus;
 import pt.ua.tqs.flexmotion_cycles.domain.Vehicle;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleState;
 import pt.ua.tqs.flexmotion_cycles.domain.VehicleType;
@@ -37,6 +39,7 @@ import pt.ua.tqs.flexmotion_cycles.dto.VehicleRequest;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.BatterySwapPendingException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.DuplicateVehicleCodeException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.InvalidStateTransitionException;
+import pt.ua.tqs.flexmotion_cycles.services.exceptions.OpenMaintenanceTicketException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationFullException;
 import pt.ua.tqs.flexmotion_cycles.services.exceptions.StationNotFoundException;
 
@@ -56,6 +59,9 @@ class VehicleServiceTest {
 
     @Mock
     private BatterySwapTaskRepository batterySwapTaskRepository;
+
+    @Mock
+    private MaintenanceTicketRepository maintenanceTicketRepository;
 
     @Mock
     private VehicleUnavailability unavailability;
@@ -326,6 +332,50 @@ class VehicleServiceTest {
     @Requirement("FM-40")
     @DisplayName("A vehicle waiting for a battery swap can still be removed")
     void vehicleWaitingForBatterySwapCanBeRemoved() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
+
+        Vehicle result = vehicleService.changeState(VEHICLE_ID, VehicleState.REMOVED);
+
+        assertEquals(VehicleState.REMOVED, result.getState());
+    }
+
+    // ---------- US-04: open maintenance tickets ----------
+
+    @Test
+    @Requirement("FM-22")
+    @DisplayName("Activating a vehicle with an open ticket is rejected and nothing is saved")
+    void activateVehicleWithOpenTicketIsNotSaved() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(maintenanceTicketRepository.existsByVehicleAndStatus(vehicle, TicketStatus.OPEN))
+                .thenReturn(true);
+
+        assertThrows(OpenMaintenanceTicketException.class,
+                () -> vehicleService.activate(VEHICLE_ID));
+        assertEquals(VehicleState.MAINTENANCE, vehicle.getState());
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-22")
+    @DisplayName("Changing a vehicle with an open ticket to AVAILABLE is rejected")
+    void changeStateToAvailableWithOpenTicketIsRejected() {
+        Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
+        when(maintenanceTicketRepository.existsByVehicleAndStatus(vehicle, TicketStatus.OPEN))
+                .thenReturn(true);
+
+        assertThrows(OpenMaintenanceTicketException.class,
+                () -> vehicleService.changeState(VEHICLE_ID, VehicleState.AVAILABLE));
+        assertEquals(VehicleState.MAINTENANCE, vehicle.getState());
+
+        verify(vehicleRepository, never()).save(any());
+    }
+
+    @Test
+    @Requirement("FM-22")
+    @DisplayName("A vehicle with an open ticket can still be removed")
+    void vehicleWithOpenTicketCanBeRemoved() {
         Vehicle vehicle = givenVehicleIn(VehicleState.MAINTENANCE);
         when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
 
