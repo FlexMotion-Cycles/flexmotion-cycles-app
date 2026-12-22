@@ -34,6 +34,7 @@ const MESSAGES = {
     noReading: 'No reading yet',
     lowBattery: 'Low battery',
     swapWaiting: 'Battery swap due',
+    ticketOpen: 'Ticket open',
     deactivate: 'Take out of service',
     deactivated: (code) => `${code} is out of service.`,
     activate: 'Put back in service',
@@ -97,7 +98,8 @@ function batteryCell(vehicle, swapDue) {
         : cell(level);
 }
 
-function actionsCell(vehicle, swapDue) {
+/** Back in service only once the battery swap is recorded and the tickets are closed. */
+function actionsCell(vehicle, swapDue, ticketOpen) {
     const actions = element('div', undefined, 'data-table__actions');
     const patch = (action, success) => (button) => rowAction(button,
             () => api.patch(`/vehicles/${vehicle.id}/${action}`), success);
@@ -109,7 +111,7 @@ function actionsCell(vehicle, swapDue) {
     if (vehicle.status === 'AVAILABLE') {
         actions.append(vehicleButton(MESSAGES.deactivate, vehicle,
                 patch('deactivate', MESSAGES.deactivated(vehicle.code))));
-    } else if (vehicle.status === 'MAINTENANCE' && !swapDue) {
+    } else if (vehicle.status === 'MAINTENANCE' && !swapDue && !ticketOpen) {
         actions.append(vehicleButton(MESSAGES.activate, vehicle,
                 patch('activate', MESSAGES.activated(vehicle.code))));
     }
@@ -119,15 +121,21 @@ function actionsCell(vehicle, swapDue) {
     return cell(actions);
 }
 
-function vehicleRow(vehicle, swapCodes) {
+function stateCell(vehicle, ticketOpen) {
+    const state = VEHICLE_STATES[vehicle.status] ?? vehicle.status;
+    return ticketOpen ? cell(state, ' ', badge(MESSAGES.ticketOpen, 'sand')) : cell(state);
+}
+
+function vehicleRow(vehicle, swapCodes, ticketCodes) {
     const swapDue = swapCodes.has(vehicle.code);
+    const ticketOpen = ticketCodes.has(vehicle.code);
     return row(
         cell(element('span', vehicle.code, 'mono')),
         cell(VEHICLE_TYPES[vehicle.type] ?? vehicle.type),
-        cell(VEHICLE_STATES[vehicle.status] ?? vehicle.status),
+        stateCell(vehicle, ticketOpen),
         cell(vehicle.station ?? EMPTY_VALUE),
         batteryCell(vehicle, swapDue),
-        actionsCell(vehicle, swapDue));
+        actionsCell(vehicle, swapDue, ticketOpen));
 }
 
 /** The operator dashboard has the whole fleet and the open battery-swap tasks (US-05). */
@@ -135,12 +143,13 @@ async function loadFleet() {
     vehiclesBox.setAttribute('aria-busy', 'true');
     const dashboard = await api.get('/operator/dashboard');
     const swapCodes = new Set(dashboard.openSwapTasks.map((task) => task.vehicleCode));
+    const ticketCodes = new Set(dashboard.openTickets.map((ticket) => ticket.vehicleCode));
     renderStationOptions(dashboard.stations);
     renderTable(vehiclesBox, dashboard.vehicles, {
         empty: MESSAGES.noVehicles,
         caption: MESSAGES.vehiclesCaption,
         columns: VEHICLE_COLUMNS,
-        toRow: (vehicle) => vehicleRow(vehicle, swapCodes),
+        toRow: (vehicle) => vehicleRow(vehicle, swapCodes, ticketCodes),
     });
     return dashboard;
 }
