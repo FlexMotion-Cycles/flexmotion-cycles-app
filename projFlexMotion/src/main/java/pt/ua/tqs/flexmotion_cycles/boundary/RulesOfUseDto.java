@@ -13,10 +13,10 @@ import pt.ua.tqs.flexmotion_cycles.services.RulesOfUse;
  */
 public record RulesOfUseDto(int maxTripMinutes, Instant validFrom, String notice) {
 
-    static final String NOTICE =
+    static final String CHANGES_APPLY_NOTICE =
             "Changes apply only to trips and bookings started after the change";
 
     static RulesOfUseDto from(RulesOfUse rules) {
-        return new RulesOfUseDto(rules.maxTripMinutes(), rules.validFrom(), NOTICE);
+        return new RulesOfUseDto(rules.maxTripMinutes(), rules.validFrom(), CHANGES_APPLY_NOTICE);
     }
 }
