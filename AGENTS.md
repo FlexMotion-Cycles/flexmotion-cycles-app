@@ -22,10 +22,12 @@ Tomás Lopes (QA Engineer), Murilo Francisco (DevOps Master). Everyone develops.
 
 Sources of truth (read them before guessing):
 - Business rules BR1–BR24, personas, scenarios, user stories US-01..US-24:
-  `docs/TQS26- Product Specs report.pdf`
+  `docs/TQS26- Product Specs report.pdf`. BR14 (geofencing) is out of the MVP; what was planned
+  but not built is in its section 1.2 (Known limitations)
 - Practices, policies, AI rules: `docs/TQS26- Quality Manual report.pdf`
-- Course guidelines: `docs/guidelines/` · Diagrams: `docs/architecture.jpeg`,
-  `docs/umlflexmotion.drawio.png`, `docs/bicycle_lifecycle.jpeg`
+- Course guidelines: `docs/guidelines/` · Diagrams: `docs/archicteture.png` (architecture),
+  `docs/sequence_diagram.png`, `docs/umlflexmotion.jpeg` (domain model),
+  `docs/bicycle_lifecycle.jpeg`
 - Personas, user stories and acceptance criteria: `docs/user_stories.md`
 - Backlog, epics, story keys, Xray tests: Jira project **FM**
   (https://flexmotion-cycles.atlassian.net/jira/software/projects/FM/boards/1/backlog).
@@ -44,7 +46,7 @@ Web UI (Thymeleaf, responsive) ──HTTP──► REST API (controllers, JWT + 
                                     │ ports (interfaces)   │ repositories
                                     ▼                      ▼
                      Adapters / Fakes              PostgreSQL (JPA)
-        MQTT telemetry · Stripe sandbox · OpenStreetMap · Notifications · BicycleRack
+        MQTT telemetry · Stripe sandbox · SMTP notifications
 ```
 
 Rules every change must respect:
@@ -56,35 +58,44 @@ Rules every change must respect:
 - **Repositories** (`data`) are Spring Data JPA interfaces over PostgreSQL.
 - **Domain** (`domain`) holds JPA entities. Entities are **never** exposed in the REST API:
   requests and responses use DTOs.
-- **Ports**: Telemetry (+ vehicle commands), Payment (hold, charge, release, refund),
-  Geolocation, Notification, BicycleRack. Each port has a real adapter **and** a fake for tests.
+- **Ports** (`ports`): Telemetry (+ unlock commands), Payment (link card, hold, capture, charge,
+  release, refund) and Notification (e-mail confirmation). Each port has a real adapter **and** a
+  fake (`adapters`), chosen by `TELEMETRY_ADAPTER` (`mqtt`/`fake`), `PAYMENT_ADAPTER`
+  (`stripe`/`fake`) and `NOTIFICATION_ADAPTER` (`smtp`/`fake`). The Geolocation (OpenStreetMap)
+  and BicycleRack ports were planned but not built.
 - Telemetry is event-driven: the fleet simulator (own container) publishes to RabbitMQ with
-  the MQTT plugin; one `MqttTelemetryAdapter` subscribes. The simulator must be replaceable
-  by changing only the adapter.
+  the MQTT plugin; one `MqttTelemetryAdapter` subscribes and also publishes the unlock commands.
+  The simulator must be replaceable by changing only the adapter.
 - Every vehicle state change (from a user or from telemetry) runs in one transaction with
   **optimistic locking** on the vehicle and follows the lifecycle below.
 - Time-dependent rules read time from an **injected `java.time.Clock`** (never `now()`
   directly), so boundaries such as 14:59 vs 15:00 are testable.
 - Money uses `BigDecimal`. No card data is stored, only sandbox tokens. Support needs are
-  health data: visible only to the booking's technicians. All data is synthetic.
+  health data: visible only to the technicians of the booking's stations. All data is synthetic.
 
 Vehicle lifecycle (`docs/bicycle_lifecycle.jpeg`): `AVAILABLE → RESERVED | IN_USE |
 MAINTENANCE | REMOVED`; `RESERVED → IN_USE | AVAILABLE`; `IN_USE → AVAILABLE`
 (maintenance after the trip if needed); `MAINTENANCE → AVAILABLE | REMOVED`; `REMOVED` is final.
-Invalid transitions are rejected.
+A vehicle leaves `MAINTENANCE` for `AVAILABLE` only with no open ticket and no open battery-swap
+task. Invalid transitions are rejected.
 
 Code layout:
 - Backend: `projFlexMotion/` — Spring Boot 4, Java 21, Maven.
   Base package `pt.ua.tqs.flexmotion_cycles`, organised **by technical layer**
-  (`boundary`, `services`, `domain`, `data`; ports and adapters get their own packages).
+  (`boundary`, `dto`, `services`, `domain`, `data`, `ports`, `adapters`, `config`). The web UI is
+  in `src/main/resources` (`templates`, `static`).
 - Fleet simulator: `fleet-simulator/` — separate Spring Boot 4 service (US-07), Java 21,
   Maven. Base package `pt.ua.tqs.fleet_simulator`, same layering (`domain`, `services`,
-  `ports`, `config`; adapters in their own package). It reaches the platform only through
-  the MQTT broker.
-- Infrastructure: `docker-compose.yml` (PostgreSQL 18, RabbitMQ 4.1 + MQTT, backend,
-  fleet simulator), variables in `.env.example`. CI: `.github/workflows/ci.yml`.
+  `ports`, `adapters`, `config`). It reaches the platform only through the MQTT broker.
+- Load tests: `load-tests/` — k6 scenarios, one per SLO (instructions in `load-tests/README.md`).
+- Infrastructure: `docker-compose.yml` (PostgreSQL 18, RabbitMQ 4.1 + MQTT, Mailpit, backend,
+  fleet simulator, and k6 in the `loadtest` profile), variables in `.env.example`.
   Production: `docker-compose.prod.yml` (images from GHCR, database and broker ports closed),
-  deployed by `.github/workflows/cd.yml` to the VM `deti-tqs-08.ua.pt` (self-hosted runner).
+  on the VM `deti-tqs-08.ua.pt` (self-hosted runner).
+- Workflows (`.github/workflows/`): `ci.yml` (Compose stack check, tests, SonarQube Cloud quality
+  gate, Xray import on `develop` and `main`, dependency review on pull requests), `cd.yml`
+  (deploys `main`), `load-tests.yml` (k6, on demand and every Monday). Dependabot
+  (`.github/dependabot.yml`) opens weekly update pull requests to `develop`.
 
 ## 3. Build, run and test commands
 
@@ -92,9 +103,14 @@ Code layout:
 cp .env.example .env                 # once, from the repository root
 docker compose up -d --build         # full stack; health: http://localhost:8000/actuator/health
 cd projFlexMotion && mvn test        # unit tests (*Test, Surefire) + JaCoCo report
-cd projFlexMotion && mvn verify      # unit + integration tests (*IT, Failsafe, Testcontainers)
-cd fleet-simulator && mvn verify     # fleet simulator: unit + integration tests + JaCoCo
+cd projFlexMotion && mvn verify      # unit + integration + Cucumber tests (*IT, Failsafe, Testcontainers)
+cd projFlexMotion && mvn verify -Pe2e  # the above + browser tests (*E2E, Playwright + axe)
+cd fleet-simulator && mvn verify     # fleet simulator: unit + integration + Cucumber tests + JaCoCo
 ```
+
+Before the first `-Pe2e` run, install the browser in `projFlexMotion`:
+`mvn exec:java -Dexec.args="install chromium"`. To run the load tests follow
+`load-tests/README.md`: they need an empty database, so never run them on the demo instance.
 
 Run the relevant tests before declaring any step finished and report the real result.
 
@@ -103,8 +119,8 @@ and fleet simulator images, pushes them to GHCR tagged with the commit SHA, and 
 pulls them and starts the stack with `docker compose up -d --no-build --wait`. The production
 `.env` exists only on the VM (path in the `DEPLOY_ENV_FILE` repository variable) and never
 enters the repository; volumes are never removed, so data survives deploys. The VM runs the
-`demo` profile: on an empty database it seeds the demo stations, vehicles and one account per
-role, all with the password in `DEMO_PASSWORD`.
+`demo` profile: on an empty database it seeds the demo stations, vehicles, sample activity and
+one account per role, all with the password in `DEMO_PASSWORD`.
 
 ## 4. Language
 
@@ -135,7 +151,8 @@ Then:
 1. Confirm the story against `docs/user_stories.md`; flag any difference to the human.
 2. Restate the acceptance criteria and the business rules (BR*) it touches.
 3. Review the Xray Tests the human listed (Gherkin scenarios / generic tests). If none
-   exist, propose them (Gherkin from the acceptance criteria) for the human to create in Xray.
+   exist, propose the Gherkin scenarios from the acceptance criteria. Xray Tests are not created
+   by hand: CI creates them when it imports the results after the merge (section 7).
 4. Suggest the branch name for the human to create (from Jira or the CLI):
    `<type>/FM-<n>-<short-kebab-description>`, e.g. `feat/FM-12-book-ebike`.
 5. Propose a plan of small steps and wait for the human's OK.
@@ -180,21 +197,26 @@ The pull request title must also contain `FM-<n>`.
 
 ## 7. Testing rules
 
-- **Unit tests** (`*Test`, JUnit 5 + Mockito, no Spring context): mandatory for every new or
-  changed business rule in the service layer. Mock repositories and ports. Cover the exact
-  boundaries from the BR tables (e.g. battery 19% refused / 20% accepted).
+- **Unit tests** (`*Test`, JUnit 5 + Mockito, no Spring context for services and domain;
+  controllers with `@WebMvcTest`): mandatory for every new or changed business rule in the
+  service layer. Mock repositories and ports. Cover the exact boundaries from the BR tables
+  (e.g. battery 19% refused / 20% accepted).
 - **Integration tests** (`*IT`, Failsafe): repositories with Testcontainers (PostgreSQL),
-  REST API with `@SpringBootTest` + REST Assured, telemetry adapter against the agreed
-  message format, payment adapter against Stripe test mode. Never call public services
-  (e.g. OpenStreetMap) from tests: use a mocked HTTP server.
-- **Acceptance (BDD)**: core stories have Gherkin scenarios (from the Jira acceptance
-  criteria) automated with Cucumber. Feature files live under `src/test/resources`.
-- **End-to-end**: Playwright for core UI flows; not run on every build.
-- **Non-functional**: k6 load tests against the SLOs in the Product Specs report.
-- **Xray traceability**: every test must be linked to its story. Put `@Requirement("FM-<n>")`
-  on **each test method** (the listener ignores it on the class); link Cucumber scenarios to
-  the story manually in Xray. Do not rename test packages/methods casually:
-  Xray auto-provisions tests by package + method name.
+  REST API with `@SpringBootTest` + REST Assured or MockMvc, telemetry adapter against the
+  agreed message format on a RabbitMQ container, payment adapter against Stripe test mode
+  (skipped without a test key in `STRIPE_SECRET_KEY`). Apart from the Stripe sandbox, tests
+  never call external services.
+- **Acceptance (BDD)**: every story has one feature file, tagged with its keys
+  (`@FM-<n> @US-<nn>`), with at least one scenario per Jira acceptance criterion. Feature files
+  live under `src/test/resources/features` and run with Cucumber (`CucumberIT`) in `mvn verify`.
+- **End-to-end** (`*E2E`): Playwright for the main UI flows, one class per page, with axe-core
+  checks (WCAG 2.1 AA); run with `-Pe2e`, not on every build.
+- **Non-functional**: k6 load tests against SLO1–SLO7 of the Product Specs report.
+- **Xray traceability**: every test of a story must be linked to it. Put `@Requirement("FM-<n>")`
+  on **each test method** (the listener ignores it on the class); after the merge, link the
+  Cucumber scenarios to the story once in Xray. Tests of a task without a user story carry no
+  `@Requirement`. Do not rename test packages/methods casually: Xray auto-provisions tests by
+  package + method name.
 - Never weaken, skip or delete a failing test to make the build pass; report it.
 
 ## 8. Code style
@@ -210,9 +232,10 @@ The pull request title must also contain `FM-<n>`.
 ## 9. Definition of done (per story)
 
 Acceptance criteria met · unit tests for every rule · integration tests where persistence,
-API or adapters change · Gherkin scenarios for core stories · tests linked in Xray ·
-CI green and SonarQube quality gate passing · reviewed and approved by a human in a PR
-(Scrum Master or DevOps Master) · documentation/API (OpenAPI) updated.
+API or adapters change · at least one Gherkin scenario per acceptance criterion · tests linked
+in Xray · `mvn verify` passing locally before the PR · CI green and SonarQube quality gate
+passing · PR approved by a team member other than the author · story accepted by the Product
+Owner · documentation/API (OpenAPI) updated.
 
 ## 10. AI rules (course + team policy)
 
@@ -227,15 +250,14 @@ CI green and SonarQube quality gate passing · reviewed and approved by a human 
 ### Specification-driven generation (AI4)
 
 Only these stories follow the course practice AI4 (an agent produces the change from its
-Gherkin scenarios and/or OpenSpec change proposal, with the acceptance criteria as input):
+Gherkin scenarios, with the acceptance criteria as input). Both are merged:
 
-| Jira | User story |
-|---|---|
-| FM-40 | US-22 Battery-swap tasks |
-| FM-41 | US-23 Rules of use |
+| Jira | User story | Feature file | Pull request |
+|---|---|---|---|
+| FM-40 | US-22 Battery-swap tasks | `battery_swap_tasks.feature` | #27 |
+| FM-41 | US-23 Rules of use | `rules_of_use.feature` | #25 |
 
-Every other story follows the feature workflow of section 6. How the AI4 change reaches its
-pull request is agreed with the team, and written here, before the first of these stories starts.
+Every other story follows the feature workflow of section 6.
 
 How an AI4 change reaches its pull request (agreed by the team):
 1. Step 0 of section 6 still applies: story key, epic, linked Xray Tests and authorised scope.
