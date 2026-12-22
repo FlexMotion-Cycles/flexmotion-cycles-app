@@ -64,7 +64,7 @@ class ClientRulesControllerTest {
         mockMvc.perform(get(RULES_URL).with(clientManager()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.maxTripMinutes").value(90))
-                .andExpect(jsonPath("$.notice").value(RulesOfUseDto.NOTICE));
+                .andExpect(jsonPath("$.notice").value(RulesOfUseDto.CHANGES_APPLY_NOTICE));
     }
 
     @Test

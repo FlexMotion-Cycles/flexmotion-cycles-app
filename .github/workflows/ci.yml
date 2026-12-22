@@ -151,3 +151,21 @@ jobs:
           testPaths: fleet-simulator/target/failsafe-reports/TEST-*CucumberIT.xml
           projectKey: FM
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
+
+  # QA Manual Q3: checks the dependencies a pull request adds or changes, on every pull request,
+  # besides the weekly Dependabot run. Report only for now: it lists vulnerable dependencies in
+  # the job summary and never fails the build.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          warn-only: true
